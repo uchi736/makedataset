@@ -8,7 +8,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from .aspects import ALL_ASPECTS, CategoryName
-from .tracks.kg_poc import KGNovelty, KGQueryType, LLMKnowledge
+from .tracks.kg_poc import KGNovelty, KGQueryType, KGRelationCategory, LLMKnowledge
 
 
 DifficultyLevel = Literal["Easy", "Medium", "Hard"]
@@ -136,8 +136,10 @@ class RAGVerification(BaseModel):
 # Gemma に書かせるのではなく、sampling 段階で確定する (anchor_chunk_id, ref_token, target_chunk_id) を記録する。
 # これにより:
 #  - 質問単位で「KG が辿るべきエッジ列」が機械可読化される (M4 構造トレース採点の素)
-#  - predicate (= ref_token) を 6 種の関係カテゴリに後付けマッピングできる
 #  - 「KG パス由来の正答」と「リランカ偶然合成」を切り分けられる
+# predicate は参照語 (「JIS Z 3106」「別表第7」等) そのもので関係の意味を持たないので、
+# 関係の種類 6種の札はここからは引けない (2026-11-13 点検: 値があるのも44問中3問だけ)。
+# 札は kg_path.edges の述語から tracks/kg_poc.relation_categories で派生させる。
 
 class RelationEdge(BaseModel):
     subject_chunk_id: str    # anchor 側のチャンク
@@ -251,6 +253,14 @@ class QAItem(BaseModel):
     relation_edges: list[RelationEdge] = Field(default_factory=list)  # sampling/enrich で注入
     kg_path: Optional[KGPathProvenance] = None  # 検証済み既存 KG 経路から生成した場合に付与
     answer_grounding: Optional[AnswerGrounding] = None  # leave-one-out 判定で後付け or 生成時必須
+    # 関係の種類の明示札 (2026-11-13)。辺を持たない問い (手書き・合成) 用の上書きで、
+    # 普段は kg_path の述語から tracks/kg_poc.primary_relation_category が派生させる。
+    # 値があればそちらが優先する。None = 派生に任せる (旧データもこれで読める)。
+    kg_relation_category: Optional[KGRelationCategory] = None
+    # 出題元のコーパス (2026-11-13)。合成の生成器が synthetic を付ける。
+    # None = 未設定 (旧データ)。QAItem は未知の欄を黙って捨てるので、
+    # JSONL へ直接書き足さずにここで受ける。
+    corpus: Optional[Literal["plant", "synthetic"]] = None
 
     generation: GenerationInfo
     filter_scores: FilterScores = Field(default_factory=FilterScores)

@@ -387,3 +387,65 @@ def test_hub_pagerank_threshold_follows_the_actual_distribution():
     assert hub_pagerank_threshold(_FakeSession(rows), top_fraction=0.2) == 0.008
     # 分布が無い KG では None (呼び出し側が「ハブ判定なし」に倒せる)
     assert hub_pagerank_threshold(_FakeSession([])) is None
+
+
+# ---------- aliases (表記違いの対の別表記。設計書6章, 2026-11-13) ----------
+
+def _two_hop_row(**overrides) -> dict:
+    row = {
+        "a": "溶接後熱処理", "r1": "REQUIRES", "b": "温度記録", "r2": "SUBMITTED_TO",
+        "c": "検査機関",
+        "a_sf": None, "b_sf": None, "c_sf": None,
+        "a_al": ["溶接後の熱処理"], "b_al": "['温度の記録']", "c_al": None,
+        "sc1": ["d1__c0001"], "sc2": ["d2__c0001"], "ec1": 3, "ec2": 2,
+        "b_pr": 0.0001, "b_labels": ["Process"], "c_labels": ["Process"],
+    }
+    row.update(overrides)
+    return row
+
+
+def test_two_hop_reads_aliases_into_separate_fields():
+    """aliases は subject_aliases / object_aliases に入り、subject_forms には混ぜない
+    (段0の裏付け候補・始点閉包・中間露出の照合語を変えないため)。"""
+    paths = list(iter_two_hop_paths(_FakeSession([_two_hop_row()])))
+    assert len(paths) == 1
+    e1, e2 = paths[0].edges
+    assert e1.subject_aliases == ["溶接後の熱処理"]
+    assert e1.subject_forms == ["溶接後熱処理"]          # surface_forms は空 → 正規表記だけ
+    assert e1.object_aliases == ["温度の記録"]           # 文字列化されたリストも読む
+    assert e2.subject_aliases == ["温度の記録"]
+    assert e2.object_aliases == []                       # aliases が無いノードは空
+    assert e1.object_forms == e2.subject_forms == ["温度記録"]
+
+
+def test_two_hop_without_alias_column_defaults_to_empty():
+    row = _two_hop_row()
+    for k in ("a_al", "b_al", "c_al"):
+        row.pop(k)
+    (path,) = list(iter_two_hop_paths(_FakeSession([row])))
+    assert path.edges[0].subject_aliases == []
+    assert PathEdge("a", "R", "b").subject_aliases == []
+
+
+def test_star_and_exclusion_read_aliases():
+    from rageval.kg import iter_excludes_edges
+
+    rows = _star_rows([
+        "安全管理規程__第1編__c0001",
+        "安全管理規程__第1編__c0002",
+        "安全管理規程__第1編__c0003",
+    ])
+    for r in rows:
+        r["a_al"] = ["定期の自主検査", "", "定期の自主検査"]
+        r["b_al"] = None
+    (star,) = list(iter_star_groups(_FakeSession(rows)))
+    assert all(e.subject_aliases == ["定期の自主検査"] for e in star.edges)
+    assert all(e.subject_forms == ["定期自主検査"] for e in star.edges)
+    assert all(e.object_aliases == [] for e in star.edges)
+
+    ex_rows = [{"a": "吹出し管", "b": "連続吹出し", "a_sf": None, "b_sf": None,
+                "a_al": ["吹き出し管", "吹出管"], "b_al": None,
+                "sc": ["d__c0001"], "ec": 2}]
+    (path,) = list(iter_excludes_edges(_FakeSession(ex_rows)))
+    assert path.edges[0].subject_aliases == ["吹き出し管", "吹出管"]
+    assert path.edges[0].subject_forms == ["吹出し管"]

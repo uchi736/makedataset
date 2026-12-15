@@ -962,8 +962,15 @@ def _kg_qa_for_certify(
     retrieved: tuple[str, ...] = (),
     retrieval_mode: str | None = "hybrid_rerank",
     top_k: int = 10,
+    answer_match: str = "match",
+    judge_ok: bool = True,
+    judge_raw: str | None = "match",
 ) -> QAItem:
-    """認定ゲート用の最小 QA。retrieval_mode=None なら rag_verification 自体を付けない。"""
+    """認定ゲート用の最小 QA。retrieval_mode=None なら rag_verification 自体を付けない。
+
+    answer_match / judge_ok / judge_raw は素の検索付き生成の照合結果 (multi_hop と
+    versioning の答えの条件, 2026-11-13)。
+    """
     from datetime import datetime
     from rageval.schema import (
         KGPathEdgeProvenance, KGPathProvenance, QAItem, RAGVerification, Rationale,
@@ -990,7 +997,8 @@ def _kg_qa_for_certify(
     if retrieval_mode is not None:
         qa.rag_verification = RAGVerification(
             top_k=top_k, retrieved_chunk_ids=list(retrieved),
-            retrieval_mode=retrieval_mode, rag_answer="x", answer_match="match",
+            retrieval_mode=retrieval_mode, rag_answer="x", answer_match=answer_match,
+            judge_ok=judge_ok, judge_raw=judge_raw,
             rag_model="m", judge_model="j", verified_at=now,
         )
     return qa
@@ -1073,17 +1081,142 @@ def test_certify_multi_hop_keeps_existing_demotion():
     assert counts["certified:single_fact"] == 1
 
 
-def test_certify_multi_hop_certified_when_terminal_unreachable():
-    from rageval.rag_verify import certify_kg_items
-    qa = _kg_qa_for_certify(
+def _unreachable_multi_hop(**kw) -> QAItem:
+    """終端 (b__c0002) が top-k に入らない multi_hop。答えの条件だけを変えて使う。"""
+    return _kg_qa_for_certify(
         query_type="multi_hop", shape="chain",
         element_chunks=("a__c0001", "b__c0002"),
-        retrieved=("z__c0009",),
+        retrieved=("z__c0009",), **kw,
     )
+
+
+def test_certify_multi_hop_certified_when_terminal_unreachable():
+    """終端不達 かつ 素の検索付き生成が解けていない (no_match) → 認定。"""
+    from rageval.rag_verify import certify_kg_items
+    qa = _unreachable_multi_hop(answer_match="no_match", judge_raw="no_match")
     certify_kg_items([qa])
     assert qa.kg_query_type == "multi_hop"
     assert qa.kg_path.certified is True
     assert "終端チャンク" in qa.kg_path.certification_reason
+    assert "answer_match=no_match" in qa.kg_path.certification_reason
+
+
+def test_certify_multi_hop_not_certified_when_rag_answered_correctly():
+    """回帰 (設計書 4-1): 終端に届かなくても素の検索で正答した問いは経路が要らない。"""
+    from rageval.rag_verify import certify_kg_items
+    qa = _unreachable_multi_hop(answer_match="match")
+    counts = certify_kg_items([qa])
+    assert qa.kg_query_type == "multi_hop"          # 型は据え置き (対照群)
+    assert qa.kg_path.certified is False
+    assert "素の検索付き生成が正答" in qa.kg_path.certification_reason
+    assert counts["uncertified:multi_hop"] == 1
+
+
+def test_certify_multi_hop_partial_counts_as_not_solved():
+    """partial は「正答していない」側 (主要事実が欠けた答えは解いたと言えない)。"""
+    from rageval.rag_verify import RAG_SOLVED_MATCHES, certify_kg_items
+    assert "partial" not in RAG_SOLVED_MATCHES
+    qa = _unreachable_multi_hop(answer_match="partial", judge_raw="partial")
+    certify_kg_items([qa])
+    assert qa.kg_path.certified is True
+    assert "answer_match=partial" in qa.kg_path.certification_reason
+
+
+def test_certify_multi_hop_judge_failure_is_not_certified():
+    """照合できなかった (judge_ok=False) を「解けなかった」と読み替えて水増ししない。"""
+    from rageval.rag_verify import certify_kg_items
+    qa = _unreachable_multi_hop(answer_match="no_match", judge_ok=False, judge_raw=None)
+    certify_kg_items([qa])
+    assert qa.kg_path.certified is False
+    assert "照合できなかった" in qa.kg_path.certification_reason
+
+
+def test_certify_multi_hop_unable_answer_is_legit_not_solved():
+    """回答不能 (judge を呼ばず no_match・judge_raw=None・judge_ok=True) は正規の未正答。"""
+    from rageval.rag_verify import certify_kg_items
+    qa = _unreachable_multi_hop(answer_match="no_match", judge_ok=True, judge_raw=None)
+    certify_kg_items([qa])
+    assert qa.kg_path.certified is True
+
+
+def test_certify_kg_missing_multi_hop_skips_answer_gate():
+    """kg_missing は系統の行で引くので、multi_hop を名乗っても答えの条件は掛からない。"""
+    from rageval.rag_verify import certify_kg_items
+    qa = _kg_qa_for_certify(
+        query_type="multi_hop", shape="chain", source="kg_missing",
+        element_chunks=("a__c0001", "b__c0002"), retrieved=("z__c0009",),
+        answer_match="match",
+    )
+    counts = certify_kg_items([qa])
+    assert qa.kg_path.certified is True
+    assert counts["certified:kg_missing"] == 1
+
+
+def test_certify_set_difference_uses_population_coverage():
+    """集合の差: 母集合の要素チャンクが検索で揃わなければ認定、揃えば不認定。"""
+    from rageval.rag_verify import certify_kg_items
+    ok = _kg_qa_for_certify(query_type="set_difference", retrieved=("s__c0001",))
+    ng = _kg_qa_for_certify(query_type="set_difference",
+                            retrieved=("s__c0001", "s__c0002", "s__c0003"))
+    counts = certify_kg_items([ok, ng])
+    assert ok.kg_path.certified is True
+    assert "母集合の要素" in ok.kg_path.certification_reason
+    assert "被覆率 33%" in ok.kg_path.certification_reason
+    assert ng.kg_path.certified is False
+    assert "被覆率 100%" in ng.kg_path.certification_reason
+    assert counts["certified:set_difference"] == 1
+    assert counts["uncertified:set_difference"] == 1
+    # 厳格検索が前提
+    weak = _kg_qa_for_certify(query_type="set_difference", retrieved=("s__c0001",),
+                              retrieval_mode="hybrid")
+    certify_kg_items([weak])
+    assert weak.kg_path.certified is False
+    assert "厳格2段検索" in weak.kg_path.certification_reason
+
+
+def test_certify_versioning_uses_answer_gate():
+    """版・改正: 素の検索付き生成が正答していなければ認定 (終端の到達は見ない)。"""
+    from rageval.rag_verify import certify_kg_items
+
+    def _v(**kw):
+        return _kg_qa_for_certify(query_type="versioning", shape="chain",
+                                  element_chunks=("a__c0001", "b__c0002"),
+                                  retrieved=("a__c0001", "b__c0002"), **kw)
+
+    solved, partial, judge_ng, weak = (
+        _v(answer_match="match"),
+        _v(answer_match="partial", judge_raw="partial"),
+        _v(answer_match="no_match", judge_ok=False, judge_raw=None),
+        _v(answer_match="no_match", retrieval_mode="dense"),
+    )
+    counts = certify_kg_items([solved, partial, judge_ng, weak])
+    assert solved.kg_path.certified is False
+    assert "素の検索付き生成が正答" in solved.kg_path.certification_reason
+    assert partial.kg_path.certified is True
+    assert partial.kg_query_type == "versioning"   # 型確定 (multi_hop ⇄ single_fact) の対象外
+    assert judge_ng.kg_path.certified is False
+    assert "照合できなかった" in judge_ng.kg_path.certification_reason
+    assert weak.kg_path.certified is False
+    assert "厳格2段検索" in weak.kg_path.certification_reason
+    assert counts["certified:versioning"] == 1
+    assert counts["uncertified:versioning"] == 3
+
+
+def test_certify_key_uses_eval_bucket():
+    """認定表のキー = 集計区分 (系統が型より優先)。kg_path が無ければ空文字。"""
+    from rageval.rag_verify import certify_key
+    missing = _kg_qa_for_certify(query_type="multi_hop", shape="chain", source="kg_missing")
+    decoy = _kg_qa_for_certify(query_type="negation_exhaustive", shape="chain",
+                               source="kg_decoy")
+    covered = _kg_qa_for_certify(query_type="aggregation")
+    assert certify_key(missing) == "kg_missing"
+    assert certify_key(decoy) == "kg_decoy"
+    assert certify_key(covered) == "aggregation"
+    covered.kg_path = None
+    assert certify_key(covered) == ""
+    nameless = _kg_qa_for_certify()
+    nameless.kg_query_type = None
+    assert certify_key(nameless) == ""
 
 
 def test_certify_decoy_is_always_certified_even_without_measurement():
@@ -1169,6 +1302,213 @@ def test_rag_verify_batch_reports_certification(tmp_path: Path, capsys):
     assert "認定ゲート" in capsys.readouterr().out
 
 
+def _two_chunk_strict_batch(tmp_path: Path, monkeypatch, qas: list[QAItem], llm) -> list[QAItem]:
+    """厳格2段検索 (偽の交差エンコーダ) で rag_verify_batch を流し、書き出しを読み直す。
+
+    チャンクは docA__c0 / docB__c0 の2つ。top_k=1 で docA__c0 だけが上位に入る。
+    """
+    import rageval.rag_verify as rv_mod
+    chunks_dir = tmp_path / "chunks"
+    chunks_dir.mkdir()
+    rows = [Chunk(chunk_id="docA__c0", doc_id="docA", text="rationale here"),
+            Chunk(chunk_id="docB__c0", doc_id="docB", text="something else")]
+    (chunks_dir / "docs.jsonl").write_text(
+        "".join(c.model_dump_json() + "\n" for c in rows), encoding="utf-8")
+    # 交差エンコーダは偽物 (.env の RERANK_* を見に行かない)。docA を最上位にする
+    monkeypatch.setattr(
+        rv_mod, "build_reranker_from_env",
+        lambda: (lambda q, docs: [1.0 if "rationale" in d else 0.0 for d in docs]))
+    in_path = tmp_path / "batch.jsonl"
+    in_path.write_text("".join(q.model_dump_json() + "\n" for q in qas), encoding="utf-8")
+    out_path = tmp_path / "out.jsonl"
+    rag_verify_batch(
+        in_path=in_path, chunks_dir=chunks_dir, top_k=1,
+        rag_model="mock-rag", judge_model="mock-judge",
+        llm=llm, embed=lambda t: [[1.0, 0.0]],
+        chunk_embeddings=np.array([[1.0, 0.0], [0.0, 1.0]], dtype=float),
+        out_path=out_path, hybrid=True,
+    )
+    return [QAItem.model_validate_json(l)
+            for l in out_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def test_rag_verify_batch_certifies_multi_hop_and_logs_type_sync(
+    tmp_path: Path, monkeypatch, capsys,
+):
+    """バッチ経由の認定: 型確定は認定の中で1回だけ掛かり、件数がログに出る。
+
+    回帰 (2026-11-13): 以前は batch が型確定を認定の外で先に呼んでいたため
+    内訳の type_synced が常に 0 だった。外しても挙動 (降格・認定) は同じこと。
+    """
+    unreached = _kg_qa_for_certify(query_type="multi_hop", shape="chain",
+                                   element_chunks=("docA__c0", "docB__c0"),
+                                   retrieval_mode=None)
+    unreached.qa_id = "unreached"
+    direct = _kg_qa_for_certify(query_type="multi_hop", shape="chain",
+                                element_chunks=("docB__c0", "docA__c0"),
+                                retrieval_mode=None)
+    direct.qa_id = "direct"
+    out = {q.qa_id: q for q in _two_chunk_strict_batch(
+        tmp_path, monkeypatch, [unreached, direct], _mock_llm_no_match)}
+
+    u, d = out["unreached"], out["direct"]
+    assert u.rag_verification.retrieval_mode == "hybrid_rerank"
+    assert u.rag_verification.retrieved_chunk_ids == ["docA__c0"]
+    # 終端 docB__c0 に届かず、回答不能 (judge 未実行の no_match) → 認定
+    assert u.kg_query_type == "multi_hop"
+    assert u.rag_verification.judge_raw is None
+    assert u.kg_path.certified is True
+    # 終端 docA__c0 が直接命中 → single_fact へ降格して認定。型確定の記録は1回だけ
+    assert d.kg_query_type == "single_fact"
+    assert d.kg_path.certified is True
+    assert d.difficulty_rationale.count("[型確定") == 1
+    log = capsys.readouterr().out
+    assert "型確定 1" in log
+    assert "certified:multi_hop=1" in log and "certified:single_fact=1" in log
+
+
+def test_rag_verify_batch_uncertifies_multi_hop_solved_by_plain_rag(
+    tmp_path: Path, monkeypatch,
+):
+    """終端に届かなくても素の検索付き生成が正答 (match) なら、バッチ経由でも不認定。"""
+    qa = _kg_qa_for_certify(query_type="multi_hop", shape="chain",
+                            element_chunks=("docA__c0", "docB__c0"),
+                            retrieval_mode=None)
+    [out] = _two_chunk_strict_batch(tmp_path, monkeypatch, [qa], _mock_llm_match)
+    assert out.rag_verification.answer_match == "match"
+    assert out.kg_query_type == "multi_hop"
+    assert out.kg_path.certified is False
+    assert "素の検索付き生成が正答" in out.kg_path.certification_reason
+
+
+# ---------- 認定だけの掛け直し (certify_file, 2026-11-13 設計書 4-2) ----------
+
+def _write_certify_input(path: Path) -> list[QAItem]:
+    qas = [
+        _kg_qa_for_certify(retrieved=("s__c0001", "s__c0002", "s__c0003")),  # 被覆率 100%
+        _kg_qa_for_certify(retrieved=("s__c0001",)),                         # 被覆率 33%
+        _make_qa(),                                                          # kg_path 無し
+    ]
+    qas[0].qa_id, qas[1].qa_id = "full", "partial"
+    path.write_text("".join(q.model_dump_json() + "\n" for q in qas), encoding="utf-8")
+    return qas
+
+
+def test_certify_file_dry_run_does_not_write(tmp_path: Path):
+    from rageval.rag_verify import certify_file
+    src = tmp_path / "in.jsonl"
+    _write_certify_input(src)
+    before = src.read_bytes()
+    counts = certify_file(src, dry_run=True)
+    assert src.read_bytes() == before
+    assert counts["certified"] == 1 and counts["uncertified"] == 1
+    assert counts["skipped_no_kg_path"] == 1
+    assert list(tmp_path.iterdir()) == [src]       # 一時ファイルも残さない
+
+
+def test_certify_file_writes_in_place_and_to_out(tmp_path: Path):
+    from rageval.rag_verify import certify_file
+    src = tmp_path / "in.jsonl"
+    _write_certify_input(src)
+    before = src.read_bytes()
+
+    out = tmp_path / "sub" / "out.jsonl"
+    certify_file(src, out)
+    assert src.read_bytes() == before              # --out 指定なら入力は触らない
+    got = {q.qa_id: q for q in (QAItem.model_validate_json(l)
+                                for l in out.read_text(encoding="utf-8").splitlines())}
+    assert got["full"].kg_path.certified is False
+    assert "被覆率 100%" in got["full"].kg_path.certification_reason
+    assert got["partial"].kg_path.certified is True
+    assert "被覆率 33%" in got["partial"].kg_path.certification_reason
+    assert got["qa1"].kg_path is None
+    assert len(got) == 3                           # 不認定・対象外も捨てない
+
+    counts = certify_file(src)                     # 省略時は上書き
+    reread = [QAItem.model_validate_json(l)
+              for l in src.read_text(encoding="utf-8").splitlines()]
+    assert [q.qa_id for q in reread] == ["full", "partial", "qa1"]
+    assert reread[0].kg_path.certification_reason
+    assert counts["total"] == 3
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_certify_file_keeps_original_when_replace_fails(tmp_path: Path, monkeypatch):
+    """置き換え (os.replace) が落ちても元ファイルは無傷・一時ファイルも残らない (2026-11-14)。"""
+    from rageval import rag_verify
+    src = tmp_path / "in.jsonl"
+    _write_certify_input(src)
+    before = src.read_bytes()
+
+    def _boom(*_a, **_k):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(rag_verify.os, "replace", _boom)
+    with pytest.raises(OSError, match="replace failed"):
+        rag_verify.certify_file(src)
+    assert src.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [src]
+
+
+def test_certify_file_keeps_original_when_write_fails(tmp_path: Path, monkeypatch):
+    """書き込みの途中で落ちても元ファイルは無傷・一時ファイルも残らない。"""
+    from rageval import rag_verify
+    src = tmp_path / "in.jsonl"
+    _write_certify_input(src)
+    before = src.read_bytes()
+    calls = {"n": 0}
+    real_dump = QAItem.model_dump_json
+
+    def _dump_then_fail(self, *a, **k):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("write failed")
+        return real_dump(self, *a, **k)
+
+    monkeypatch.setattr(QAItem, "model_dump_json", _dump_then_fail)
+    with pytest.raises(RuntimeError, match="write failed"):
+        rag_verify.certify_file(src)
+    assert src.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [src]
+
+
+def test_certify_file_does_not_rewrite_when_nothing_to_certify(tmp_path: Path):
+    """回帰 (2026-11-14): 認定の対象 (kg_path 付き) が0件のファイルは書き直さない。
+
+    model_dump_json で書き直すと既定値の欄が全行に足されてバイト列が変わる。広い glob で
+    v1 (本番ベンチの比較が結びつく、設計書7章「触らない」) を巻き込んでもハッシュを壊さない。
+    """
+    from rageval.rag_verify import certify_file
+    src = tmp_path / "v1.jsonl"
+    # 旧 JSONL を模して、既定値の欄を落とした形で書く
+    rows = [json.loads(_make_qa(qa_id=f"q{i}").model_dump_json()) for i in range(2)]
+    for r in rows:
+        r.pop("kg_path", None)
+        r.pop("corpus", None)
+    src.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                   encoding="utf-8")
+    before = src.read_bytes()
+    counts = certify_file(src)
+    assert counts["skipped_no_kg_path"] == 2
+    assert counts.get("certified", 0) + counts.get("uncertified", 0) == 0
+    assert src.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [src]
+
+
+def test_certify_multi_hop_requires_strict_two_stage_retrieval():
+    """回帰 (2026-11-14): multi_hop も ★ (厳格2段検索が前提)。緩い方式の実測は
+    終端不達・no_match でも認定しない。方式の検査と答えの条件の順序が入れ替わっても落ちる。"""
+    from rageval.rag_verify import certify_kg_items
+    for mode in ("dense", "hybrid"):
+        qa = _unreachable_multi_hop(answer_match="no_match", judge_raw="no_match",
+                                    retrieval_mode=mode)
+        counts = certify_kg_items([qa])
+        assert qa.kg_query_type == "multi_hop"
+        assert qa.kg_path.certified is False, mode
+        assert "厳格2段検索" in qa.kg_path.certification_reason
+        assert counts["uncertified:multi_hop"] == 1
+
+
 def test_two_stage_retrieval_reranker_reorders_pool():
     """2段検索: RRF プールを交差エンコーダの点数で並べ直して top_k に選抜。"""
     import numpy as np
@@ -1189,3 +1529,31 @@ def test_two_stage_retrieval_reranker_reorders_pool():
                          embed=lambda xs: [[0.5, 0.5, 0.5, 0.5]],
                          bm25=idx, reranker=fake_rerank, fetch_k=3)
     assert got[0].chunk_id == "a__c0002"
+
+
+# ---------------- 素の検索で解けたか (設計書 4-3, 2026-11-14) ----------------
+
+@pytest.mark.parametrize("kwargs, expected", [
+    ({"answer_match": "match"}, "solved"),
+    ({"answer_match": "partial"}, "unsolved"),
+    ({"answer_match": "no_match"}, "unsolved"),
+    # 照合できなかった問いは「解けない」と読み替えない
+    ({"answer_match": "no_match", "judge_ok": False}, "unmeasured"),
+    # 厳格2段検索でない実測では「解けない」と言えない (match でも solved にしない)
+    ({"answer_match": "no_match", "retrieval_mode": "dense"}, "unmeasured"),
+    ({"answer_match": "match", "retrieval_mode": "hybrid"}, "unmeasured"),
+    ({"retrieval_mode": None}, "unmeasured"),
+])
+def test_rag_solved_state(kwargs, expected):
+    from rageval.rag_verify import rag_solved_state
+    assert rag_solved_state(_kg_qa_for_certify(**kwargs)) == expected
+
+
+def test_rag_solved_state_ignores_type_and_certification():
+    """型・系統・認定の結果は見ない。おとりでも素の検索が正答していれば solved。"""
+    from rageval.rag_verify import certify_kg_items, rag_solved_state
+    qa = _kg_qa_for_certify(query_type="negation_exhaustive", shape="exclusion",
+                            source="kg_decoy", answer_match="match")
+    certify_kg_items([qa])
+    assert qa.kg_path.certified is True
+    assert rag_solved_state(qa) == "solved"

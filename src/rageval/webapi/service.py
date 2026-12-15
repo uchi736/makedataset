@@ -20,6 +20,12 @@ from typing import Any, Optional
 from rageval.chunker import load_chunks
 from rageval.evidence import find_spans, match_rationales, matched_chunks
 from rageval.schema import Chunk, QAItem
+from rageval.tracks.kg_poc import (
+    certification_state,
+    kg_eval_bucket,
+    primary_relation_category,
+    relation_categories,
+)
 
 REVIEWED_DIR_NAME = "reviewed"
 
@@ -120,6 +126,39 @@ def _is_kg(item: dict[str, Any]) -> bool:
     return item.get("kg_query_type") is not None or item.get("kg_novelty") is not None
 
 
+def kg_derived_fields(qa: QAItem) -> dict[str, Any]:
+    """KG-PoC の派生欄 (設計書3章・4-2・5章, 2026-11-13)。
+
+    判定の正本は tracks/kg_poc.py の関数で、ここはその結果を項目に載せるだけ。
+    Web 版 (load_items / save_review) と Streamlit 版 (stats_app._load_items) が
+    同じ欄を同じ関数で出す。画面側 (TypeScript) で同じ論理を書き直さないため。
+
+    - kg_eval_bucket: 集計区分 (おとり・グラフに無い参照は型より系統が優先)
+    - certification_state: 対象外 / 未適用 / 認定 / 不認定。certified だけを見ると
+      未適用 (既定 True) が全部「認定」に見えるので、状態は必ずこの欄で読む
+    - certification_reason: 認定ゲートの理由 (kg_path が無ければ空文字)
+    - relation_categories / primary_relation_category: 経路の辺から引く関係の種類
+    - corpus: 出題元のコーパス (未設定は None)
+    """
+    kp = qa.kg_path
+    return {
+        "kg_eval_bucket": kg_eval_bucket(qa),
+        "certification_state": certification_state(qa),
+        "certification_reason": kp.certification_reason if kp is not None else "",
+        "relation_categories": relation_categories(qa),
+        "primary_relation_category": primary_relation_category(qa),
+        "corpus": qa.corpus,
+    }
+
+
+def item_payload(qa: QAItem, source_name: str) -> dict[str, Any]:
+    """画面へ配る1件分 (model_dump + 派生欄 + 元ファイル名)。"""
+    row = qa.model_dump(mode="json")
+    row.update(kg_derived_fields(qa))
+    row["_source"] = source_name
+    return row
+
+
 def reviewed_root(data_root: Path, reviewed_dir: Optional[Path] = None) -> Path:
     """レビュー結果を置く根 (既定は data_root/reviewed)。"""
     if reviewed_dir is not None:
@@ -173,6 +212,28 @@ def legacy_review_mirror_path(
     return reviewed_root(data_root, reviewed_dir) / Path(src).name
 
 
+def find_review_mirror(src: Path) -> Optional[Path]:
+    """src に対して load_items が差し替えて読むミラーがあれば返す (無ければ None)。
+
+    data 置き場は src の祖先のうち reviewed/ を直下に持つ最も近いものとみなす。
+    `rageval certify` は元ファイルだけを書き換えるので、ミラーがあると Web 版
+    (ミラーを読む) と Streamlit 版 (元ファイルを読む) で状態が食い違う。CLI が
+    これで警告を出す (2026-11-14)。差し替えの規則は load_items と同じ。
+    """
+    src = Path(src).resolve()
+    for root in src.parents:
+        if not (root / REVIEWED_DIR_NAME).is_dir():
+            continue
+        mirror = review_mirror_path(root, src)
+        if mirror == src:
+            return None
+        if mirror.exists():
+            return mirror
+        legacy = legacy_review_mirror_path(root, src)
+        return legacy if legacy.exists() else None
+    return None
+
+
 def load_items(
     data_root: Path, rel: str, track: str = "all",
 ) -> dict[str, Any]:
@@ -214,9 +275,7 @@ def load_items(
                     continue
                 if track == "kg_poc" and not is_kg:
                     continue
-                row = qa.model_dump(mode="json")
-                row["_source"] = f.name
-                items.append(row)
+                items.append(item_payload(qa, f.name))
                 id_counts[qa.qa_id] = id_counts.get(qa.qa_id, 0) + 1
     return {
         "items": items,
@@ -498,7 +557,8 @@ def save_review(
                 qa.answer = answer
             qa.reviewed_by = reviewer
             qa.reviewed_at = datetime.now()
-            updated = qa.model_dump(mode="json")
+            # 画面は返り値で行を差し替えるので、読み込み時と同じ派生欄を載せる
+            updated = item_payload(qa, target_file.name)
             out_lines.append(qa.model_dump_json())
     if updated is None:
         raise ServiceError(f"qa_id が見つかりません: {qa_id} (in {base.name})")
@@ -510,5 +570,4 @@ def save_review(
     with dest.open("w", encoding="utf-8") as fh:
         for ln in out_lines:
             fh.write(ln + "\n")
-    updated["_source"] = target_file.name
     return updated

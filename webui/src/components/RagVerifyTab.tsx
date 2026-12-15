@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { RAG_MATCH_COLORS, RETRIEVAL_HIT_COLORS } from "../colors";
 import type { Labels, QAItem, RagAnswerMatch, RetrievalMode } from "../types";
 import { ALL_RAG_ANSWER_MATCH, ALL_RETRIEVAL_MODE, enumOrder, isKgCandidate } from "../types";
-import { countBy, itemKey, pct, truncate } from "../util";
-import DetailPanel from "./DetailPanel";
+import { bucketLabel, countBy, isKg, itemKey, pct, truncate } from "../util";
+import DetailPanel, { CertBadge } from "./DetailPanel";
 import { DistBar, Legend, StackRow, StatTile } from "./charts";
 
 /** 検索方式の表示名。方式を混ぜて読ませないための注記なので短く出す。 */
@@ -76,6 +76,14 @@ export default function RagVerifyTab(props: {
   const judgeNg = verified.filter((it) => it.rag_verification?.judge_ok === false).length;
   const answerabilityPass = labels.targets.answerability_pass;
   const candidates = items.filter((it) => isKgCandidate(it, answerabilityPass));
+  // 候補の条件 (isKgCandidate) は変えず、認定の状態で内訳を出すだけ (2026-11-13)。
+  // 不認定は対照群として残す方針なので、候補から消さずに分けて数える。
+  // 内訳は KG の問いだけで数える。配信側は一般系統の行にも certification_state=
+  // not_applicable を返すので、絞らないと一般系統の候補が「対象外」に紛れる
+  // (2026-11-14。候補一覧の列・Streamlit 版の _cert_text と同じ扱い)。
+  const nCandBy = (s: string) =>
+    candidates.filter((it) => isKg(it) && it.certification_state === s).length;
+  const certName = (s: string) => labels.certification_state_labels[s] ?? s;
 
   const selectedQa = selected ? items.find((it) => itemKey(it) === selected) ?? null : null;
 
@@ -90,6 +98,12 @@ export default function RagVerifyTab(props: {
           value={candidates.length}
           delta={`不一致 ${nBy("no_match")}件のうち`}
           tone={candidates.length > 0 ? "bad" : "plain"}
+        />
+        <StatTile
+          label={`KG候補のうち ${certName("certified")}`}
+          value={nCandBy("certified")}
+          delta={`${certName("uncertified")} ${nCandBy("uncertified")} / ${certName("pending")} ${nCandBy("pending")} / ${certName("not_applicable")} ${nCandBy("not_applicable")}`}
+          tone={nCandBy("certified") > 0 ? "good" : "plain"}
         />
         <StatTile
           label="照合不能 (候補から除外)"
@@ -194,6 +208,7 @@ export default function RagVerifyTab(props: {
                   <th>検索方式</th>
                   <th>検索命中</th>
                   <th>答えやすさ</th>
+                  <th title="認定の関門の結果。ホバーで理由">認定</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,7 +218,7 @@ export default function RagVerifyTab(props: {
                     <td>
                       {it.aspect.length
                         ? it.aspect.map((a) => labels.aspect_labels[a] ?? a).join(", ")
-                        : labels.kg_query_type_labels[it.kg_query_type ?? ""] ?? "—"}
+                        : bucketLabel(it, labels)}
                     </td>
                     <td>{truncate(it.question, 60)}</td>
                     <td>{truncate(it.answer, 60)}</td>
@@ -211,6 +226,9 @@ export default function RagVerifyTab(props: {
                     <td>{MODE_LABELS[it.rag_verification?.retrieval_mode ?? "dense"]}</td>
                     <td>{hitRatio(it) >= 1 ? "◯" : hitRatio(it) > 0 ? `△ ${pct(hitRatio(it))}` : "✗"}</td>
                     <td className="num">{it.filter_scores.answerability?.toFixed(1) ?? "—"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {isKg(it) ? <CertBadge qa={it} labels={labels} /> : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

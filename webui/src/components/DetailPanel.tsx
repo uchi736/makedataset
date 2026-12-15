@@ -1,14 +1,84 @@
-import { REVIEW_STATUS_COLORS } from "../colors";
+import { CERTIFICATION_STATE_COLORS, REVIEW_STATUS_COLORS } from "../colors";
 import type { Labels, QAItem } from "../types";
-import { fmtScore, isKg } from "../util";
+import {
+  borrowedTypeLabel,
+  bucketLabel,
+  certLabel,
+  corpusLabel,
+  fmtScore,
+  isKg,
+  relationCategoryLabel,
+} from "../util";
+
+/** 認定の状態の小札 (色の点 + 表示名、ホバーで理由)。 */
+export function CertBadge({ qa, labels }: { qa: QAItem; labels: Labels }) {
+  return (
+    <span className="badge" style={{ fontSize: 11 }} title={qa.certification_reason || undefined}>
+      <span className="dot" style={{ background: CERTIFICATION_STATE_COLORS[qa.certification_state] ?? "var(--muted)" }} />
+      {certLabel(qa, labels)}
+    </span>
+  );
+}
+
+/** KG 問いの区分・認定 (理由つき)・関係の種類・コーパス。詳細欄とレビューの詳細欄で共有する。 */
+export function KgFacts({ qa, labels }: { qa: QAItem; labels: Labels }) {
+  const borrowed = borrowedTypeLabel(qa, labels);
+  const bucket = qa.kg_eval_bucket;
+  const kp = qa.kg_path;
+  return (
+    <div style={{ fontSize: 12.5 }}>
+      <p style={{ margin: "4px 0" }}>
+        <b>区分:</b> {bucketLabel(qa, labels)}
+        {borrowed && <span style={{ color: "var(--muted)" }}> (型の札は「{borrowed}」を借りている)</span>}
+        {bucket != null && labels.kg_eval_bucket_descriptions[bucket] && (
+          <span style={{ color: "var(--ink-2)" }}> — {labels.kg_eval_bucket_descriptions[bucket]}</span>
+        )}
+      </p>
+      <p style={{ margin: "4px 0" }}>
+        <b>認定:</b> <CertBadge qa={qa} labels={labels} />
+        {qa.certification_reason && <span> {qa.certification_reason}</span>}
+        {qa.certification_state === "pending" && (
+          <span style={{ color: "var(--muted)" }}> 認定の関門をまだ掛けていない (理由が空)</span>
+        )}
+        {qa.certification_state === "not_applicable" && (
+          <span style={{ color: "var(--muted)" }}> 経路の記録 (kg_path) が無いので掛けられない</span>
+        )}
+      </p>
+      <p style={{ margin: "4px 0" }}>
+        <b>関係の種類:</b> 主札 {relationCategoryLabel(qa.primary_relation_category, labels)}
+        {qa.relation_categories.length > 0 && (
+          <span style={{ color: "var(--muted)" }}>
+            {" "}(経路の札: {qa.relation_categories.map((c) => relationCategoryLabel(c, labels)).join(" / ")})
+          </span>
+        )}
+        {qa.kg_relation_category && <span style={{ color: "var(--muted)" }}> (明示の札)</span>}
+      </p>
+      <p style={{ margin: "4px 0" }}>
+        <b>コーパス:</b> {corpusLabel(qa, labels)}
+      </p>
+      {kp && (
+        <p style={{ margin: "4px 0", color: "var(--ink-2)" }}>
+          <b>経路:</b> <span className="mono">{kp.path_text}</span>
+          <span style={{ color: "var(--muted)" }}> (供給系統 {kp.source} / 形 {kp.shape})</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function QAChips({ qa, labels }: { qa: QAItem; labels: Labels }) {
   const kg = isKg(qa);
+  const borrowed = borrowedTypeLabel(qa, labels);
   return (
     <div style={{ margin: "4px 0" }}>
       {kg ? (
         <>
-          <span className="chip">クエリ型: <b>{labels.kg_query_type_labels[qa.kg_query_type ?? ""] ?? qa.kg_query_type ?? "(未指定)"}</b></span>
+          <span className="chip" title={borrowed ? `型の札: ${borrowed}` : undefined}>
+            区分: <b>{bucketLabel(qa, labels)}</b>
+          </span>
+          <span className="chip" title={qa.certification_reason || undefined}>
+            認定: <b>{certLabel(qa, labels)}</b>
+          </span>
           <span className="chip">未知性: <b>{labels.kg_novelty_labels[qa.kg_novelty ?? ""] ?? qa.kg_novelty ?? "(未指定)"}</b></span>
           <span className="chip">
             LLM既知性: <b>{qa.llm_knowledge ? labels.llm_knowledge_labels[qa.llm_knowledge] ?? qa.llm_knowledge : "未付与"}</b>
@@ -128,6 +198,13 @@ export default function DetailPanel(props: {
             </div>
           ))}
         </div>
+
+        {isKg(qa) && (
+          <div className="card">
+            <h3>区分と認定</h3>
+            <KgFacts qa={qa} labels={labels} />
+          </div>
+        )}
 
         {rv && (
           <div className="card">

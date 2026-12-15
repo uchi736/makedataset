@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { REVIEW_STATUS_COLORS } from "../colors";
+import { CERTIFICATION_STATE_COLORS, REVIEW_STATUS_COLORS } from "../colors";
 import type { Labels, QAItem } from "../types";
-import { fmtScore, isKg, itemKey, truncate } from "../util";
+import { ALL_CERTIFICATION_STATES, enumOrder } from "../types";
+import { bucketLabel, certLabel, fmtScore, isKg, itemKey, truncate } from "../util";
 import DetailPanel from "./DetailPanel";
 
-type SortKey = "question" | "tag" | "difficulty" | "score" | "rag" | "status";
+type SortKey = "question" | "tag" | "difficulty" | "score" | "rag" | "cert" | "status";
 
 interface Row {
   qa: QAItem;
@@ -14,6 +15,9 @@ interface Row {
   score: number;
   scoreText: string;
   rag: string;
+  /** 認定の表示名 (一般系統は "—")。並べ替えは certRank (状態の並び順) で行う */
+  cert: string;
+  certRank: number;
   status: string;
 }
 
@@ -32,10 +36,12 @@ export default function ListTab(props: {
   );
 
   const rows: Row[] = useMemo(() => {
+    const certOrder = enumOrder(labels.certification_state_labels, ALL_CERTIFICATION_STATES);
     return items.map((qa) => {
       const kg = isKg(qa);
+      // KG の札は集計区分で出す (おとりを「否定・網羅」と見せない)
       const tag = kg
-        ? labels.kg_query_type_labels[qa.kg_query_type ?? ""] ?? qa.kg_query_type ?? "—"
+        ? bucketLabel(qa, labels)
         : labels.category_labels[qa.category[0] ?? ""] ?? qa.category[0] ?? "—";
       const a = qa.filter_scores.answerability;
       const g = qa.filter_scores.grounding;
@@ -53,6 +59,8 @@ export default function ListTab(props: {
         score: a ?? -1,
         scoreText,
         rag,
+        cert: kg ? certLabel(qa, labels) : "—",
+        certRank: kg ? certOrder.indexOf(qa.certification_state) : -1,
         status: qa.review_status,
       };
     });
@@ -70,8 +78,10 @@ export default function ListTab(props: {
         )
       : byStatus;
     const sorted = [...base].sort((x, y) => {
-      const kx = sortKey === "score" ? x.score : String(x[sortKey]);
-      const ky = sortKey === "score" ? y.score : String(y[sortKey]);
+      const key = (r: Row): number | string =>
+        sortKey === "score" ? r.score : sortKey === "cert" ? r.certRank : String(r[sortKey]);
+      const kx = key(x);
+      const ky = key(y);
       if (kx < ky) return -1 * sortDir;
       if (kx > ky) return 1 * sortDir;
       return 0;
@@ -139,6 +149,7 @@ export default function ListTab(props: {
               <th onClick={() => toggleSort("difficulty")} title="検索難易度 / 回答難易度">難易度 (検索/回答){arrow("difficulty")}</th>
               <th onClick={() => toggleSort("score")} title="answerability / grounding (各5点満点)">判定 (ans/grd){arrow("score")}</th>
               <th onClick={() => toggleSort("rag")} title="vector RAG 実走の照合結果">RAG検証{arrow("rag")}</th>
+              <th onClick={() => toggleSort("cert")} title="認定の関門 (型別表を実測で切った結果)。対象外 = 経路の記録が無い / 未適用 = まだ掛けていない">認定{arrow("cert")}</th>
             </tr>
           </thead>
           <tbody>
@@ -159,6 +170,19 @@ export default function ListTab(props: {
                 <td className="num" style={{ whiteSpace: "nowrap" }}>{r.difficulty}</td>
                 <td className="num" style={{ whiteSpace: "nowrap" }}>{r.scoreText}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{r.rag}</td>
+                <td style={{ whiteSpace: "nowrap" }} title={r.qa.certification_reason || undefined}>
+                  {r.certRank >= 0 ? (
+                    <span className="badge" style={{ fontSize: 11 }}>
+                      <span
+                        className="dot"
+                        style={{ background: CERTIFICATION_STATE_COLORS[r.qa.certification_state] ?? "var(--muted)" }}
+                      />
+                      {r.cert}
+                    </span>
+                  ) : (
+                    r.cert
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

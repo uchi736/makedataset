@@ -34,17 +34,103 @@ from rageval.schema import Chunk, QAItem
 from rageval.webapi.labels import (
     ANSWERABILITY_PASS,
     CATEGORY_LABELS as _CATEGORY_LABELS,
+    CORPUS_LABELS as _CORPUS_LABELS,
     DIAG_LABELS as _DIAG_LABELS,
     EVIDENCE_LABELS as _EVIDENCE_LABEL,
     GROUNDING_PASS,
+    KG_EVAL_BUCKET_DESCRIPTIONS as _KG_EVAL_BUCKET_DESCRIPTIONS,
     OUTPUT_TYPE_LABELS as _OUTPUT_TYPE_LABEL,
     checklist_for,
 )
 from rageval.webapi.service import (
     data_root_for_reviewed_dir,
+    kg_derived_fields,
     legacy_review_mirror_path,
     review_mirror_path,
 )
+
+
+def _kg_chips(qa: QAItem) -> dict[str, str]:
+    """KG 問いのチップ (区分・認定・未知性・LLM既知性)。
+
+    2026-11-13: クエリ型の札をそのまま出していたため、おとりが「否定・網羅」、
+    グラフに無い参照が「マルチホップ」と表示されていた。集計区分の表示名を出し、
+    型の札と違うときだけ借りている札を括弧で添える。認定は状態の欄で出す
+    (certified だけを見ると未適用が「認定」に見える)。判定は Web 版と同じ
+    kg_derived_fields に任せ、ここでは表示名を引くだけ。
+    """
+    from rageval.tracks.kg_poc import (
+        CERTIFICATION_STATE_LABELS,
+        KG_EVAL_BUCKET_LABELS,
+        KG_NOVELTY_LABELS,
+        KG_QUERY_TYPE_LABELS,
+        LLM_KNOWLEDGE_LABELS,
+    )
+
+    d = kg_derived_fields(qa)
+    chips: dict[str, str] = {}
+    bucket = d["kg_eval_bucket"]
+    qt = qa.kg_query_type or ""
+    if bucket is None:
+        chips["区分"] = "(未指定)"
+    else:
+        chips["区分"] = KG_EVAL_BUCKET_LABELS.get(bucket, bucket)
+        if qt and bucket != qt:
+            chips["区分"] += f" (札: {KG_QUERY_TYPE_LABELS.get(qt, qt)})"
+    state = d["certification_state"]
+    chips["認定"] = CERTIFICATION_STATE_LABELS.get(state, state)
+    nov = qa.kg_novelty or ""
+    chips["未知性"] = KG_NOVELTY_LABELS.get(nov, nov or "(未指定)")
+    if qa.llm_knowledge:
+        k_label = LLM_KNOWLEDGE_LABELS.get(qa.llm_knowledge, qa.llm_knowledge)
+        chips["LLM既知性"] = f"{k_label} (RAG必須)" if qa.llm_knowledge == "unknown" else k_label
+    else:
+        chips["LLM既知性"] = "未付与"
+    return chips
+
+
+def _kg_definition_lines(qa: QAItem) -> list[str]:
+    """詳細欄に出す KG の定義文と認定・関係の種類・コーパス (markdown の行)。
+
+    区分の定義文を出す: おとり・グラフに無い参照は型の札を借りているので、型の
+    定義文ではなく系統の説明を出す (2026-11-13)。
+    """
+    from rageval.tracks.kg_poc import (
+        CERTIFICATION_STATE_LABELS,
+        KG_EVAL_BUCKET_LABELS,
+        KG_NOVELTY_DESCRIPTIONS,
+        KG_RELATION_CATEGORY_LABELS,
+    )
+
+    d = kg_derived_fields(qa)
+    lines: list[str] = []
+    bucket = d["kg_eval_bucket"]
+    if bucket:
+        lines.append(
+            f"**区分「{KG_EVAL_BUCKET_LABELS.get(bucket, bucket)}」の定義**: "
+            f"{_KG_EVAL_BUCKET_DESCRIPTIONS.get(bucket, '')}"
+        )
+    if qa.kg_novelty:
+        lines.append(f"**未知性の定義**: {KG_NOVELTY_DESCRIPTIONS.get(qa.kg_novelty, '')}")
+    state = d["certification_state"]
+    cert = f"**認定**: {CERTIFICATION_STATE_LABELS.get(state, state)}"
+    if d["certification_reason"]:
+        cert += f" — {d['certification_reason']}"
+    elif state == "pending":
+        cert += " — 認定の関門をまだ掛けていない (理由が空)"
+    elif state == "not_applicable":
+        cert += " — 経路の記録 (kg_path) が無いので掛けられない"
+    lines.append(cert)
+    primary = d["primary_relation_category"]
+    rel = KG_RELATION_CATEGORY_LABELS.get(primary, primary) if primary else "札なし"
+    if d["relation_categories"]:
+        rel += " (経路の札: " + " / ".join(
+            KG_RELATION_CATEGORY_LABELS.get(c, c) for c in d["relation_categories"]
+        ) + ")"
+    lines.append(f"**関係の種類 (主札)**: {rel}")
+    corpus = d["corpus"]
+    lines.append(f"**コーパス**: {_CORPUS_LABELS.get(corpus, corpus) if corpus else '未設定'}")
+    return lines
 
 
 def _check_pass(value, threshold: float) -> str:
@@ -679,19 +765,7 @@ def _render_review_body(
 
     chips: dict[str, str] = {}
     if is_kg:
-        from rageval.tracks.kg_poc import (
-            KG_NOVELTY_LABELS,
-            KG_QUERY_TYPE_LABELS,
-            LLM_KNOWLEDGE_LABELS,
-        )
-        qt, nov = qa.kg_query_type or "", qa.kg_novelty or ""
-        chips["クエリ型"] = KG_QUERY_TYPE_LABELS.get(qt, qt or "(未指定)")
-        chips["未知性"] = KG_NOVELTY_LABELS.get(nov, nov or "(未指定)")
-        if qa.llm_knowledge:
-            k_label = LLM_KNOWLEDGE_LABELS.get(qa.llm_knowledge, qa.llm_knowledge)
-            chips["LLM既知性"] = f"{k_label} (RAG必須)" if qa.llm_knowledge == "unknown" else k_label
-        else:
-            chips["LLM既知性"] = "未付与"
+        chips.update(_kg_chips(qa))
     else:
         chips["分類"] = ", ".join(_CATEGORY_LABELS.get(c, c) for c in qa.category) or "(なし)"
         chips["観点"] = ", ".join(ASPECT_LABELS.get(a, a) for a in qa.aspect) or "(なし)"
@@ -821,14 +895,8 @@ def _render_review_body(
             st.markdown("**難易度根拠**")
             st.write(qa.difficulty_rationale)
         if is_kg:
-            from rageval.tracks.kg_poc import (
-                KG_NOVELTY_DESCRIPTIONS,
-                KG_QUERY_TYPE_DESCRIPTIONS,
-            )
-            if qa.kg_query_type:
-                st.markdown(f"**クエリ型の定義**: {KG_QUERY_TYPE_DESCRIPTIONS.get(qa.kg_query_type, '')}")
-            if qa.kg_novelty:
-                st.markdown(f"**未知性の定義**: {KG_NOVELTY_DESCRIPTIONS.get(qa.kg_novelty, '')}")
+            for line in _kg_definition_lines(qa):
+                st.markdown(line)
         else:
             for a in qa.aspect:
                 st.markdown(f"**観点「{ASPECT_LABELS.get(a, a)}」の定義**: {ASPECT_DESCRIPTIONS.get(a, '(定義なし)')}")

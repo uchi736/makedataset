@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from rageval.chunker import chunk_directory
 from rageval.generate import generate_batch
 from rageval.schema import QAItem
@@ -595,13 +597,42 @@ def test_generate_batch_with_mock_llm(tmp_path: Path, monkeypatch):
 # ---------------- 2026-08-08 監査 rank 25: 素材キーの対応表 ----------------
 
 def test_kg_sampler_keys_cover_all_cells():
-    """5型×3未知性の全セルが表に載っていること (裸の else で multi_hop 素材へ倒さない)。"""
-    from rageval.generate import KG_SAMPLER_KEYS, kg_sampler_key
-    from rageval.tracks.kg_poc import ALL_KG_NOVELTY, ALL_KG_QUERY_TYPES
-    cells = {(qt, nov) for qt in ALL_KG_QUERY_TYPES for nov in ALL_KG_NOVELTY}
+    """5型×3未知性の全セルが表に載っていること (裸の else で multi_hop 素材へ倒さない)。
+
+    合成の雛形でだけ作る型 (SYNTH_ONLY_QUERY_TYPES) は generate で作らないので
+    表に載せない (2026-11-13)。
+    """
+    from rageval.generate import (
+        GENERATABLE_KG_QUERY_TYPES, KG_SAMPLER_KEYS, kg_sampler_key,
+    )
+    from rageval.tracks.kg_poc import (
+        ALL_KG_NOVELTY, ALL_KG_QUERY_TYPES, SYNTH_ONLY_QUERY_TYPES,
+    )
+    generatable = [qt for qt in ALL_KG_QUERY_TYPES if qt not in SYNTH_ONLY_QUERY_TYPES]
+    assert list(GENERATABLE_KG_QUERY_TYPES) == generatable
+    cells = {(qt, nov) for qt in generatable for nov in ALL_KG_NOVELTY}
     assert set(KG_SAMPLER_KEYS) == cells
     for qt, nov in cells:
         assert kg_sampler_key({"kg_query_type": qt, "kg_novelty": nov})
+
+
+def test_default_cell_queue_excludes_synth_only_types():
+    """既定の等分配分に合成専用の型が混ざらないこと (15 セルのまま)。"""
+    import random
+    from rageval.generate import _build_kg_cell_queue
+    from rageval.tracks.kg_poc import SYNTH_ONLY_QUERY_TYPES
+    queue = _build_kg_cell_queue(30, None, random.Random(0))
+    assert len(queue) == 30
+    assert len(set(queue)) == 15
+    assert not {qt for qt, _ in queue} & set(SYNTH_ONLY_QUERY_TYPES)
+
+
+@pytest.mark.parametrize("qt", ["set_difference", "versioning"])
+def test_parse_kg_mix_rejects_synth_only_types(qt):
+    """--mix で合成専用の型を指定したら、理由の分かる ValueError で止める。"""
+    from rageval.generate import parse_kg_mix
+    with pytest.raises(ValueError, match="合成の雛形でだけ作る型"):
+        parse_kg_mix(f"{qt}:unknown_relation=3")
 
 
 def test_kg_sampler_key_single_fact_is_not_quantitative():

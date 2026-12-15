@@ -269,3 +269,246 @@ def test_stats_thresholds_and_targets_come_from_one_place():
     assert list(stats_app.CATEGORY_ORDER) == list(labels.CATEGORY_ORDER)
     # 説明文も目標値から組む (見出しだけ旧値が残らないこと)
     assert stats_app._target_text({"Easy": 0.5, "Hard": 0.25}) == "易 50% / 難 25%"
+
+
+# ---------------- KG-PoC の区分・認定 (設計書3章・4-2, 2026-11-13) ----------------
+
+def _kg_qa_with_path(
+    qa_id: str,
+    *,
+    query_type: str = "multi_hop",
+    source: str = "kg_covered",
+    reason: str = "",
+    certified: bool = True,
+    answer_match: str | None = None,
+    judge_ok: bool = True,
+    answerability: float | None = None,
+) -> QAItem:
+    from rageval.schema import KGPathEdgeProvenance, KGPathProvenance, RAGVerification
+
+    qa = _qa(qa_id, kg=True)
+    qa.kg_query_type = query_type  # type: ignore[assignment]
+    qa.kg_path = KGPathProvenance(
+        snapshot_id="s", path_text="A -> B",
+        edges=[KGPathEdgeProvenance(subject="A", predicate="CAUSES", object="B",
+                                    source_chunk_id="doc__c0", verification_reason="ok")],
+        verifier_model="j", verified_at=datetime.now(),
+        source=source,  # type: ignore[arg-type]
+        certified=certified, certification_reason=reason,
+    )
+    if answer_match is not None:
+        qa.rag_verification = RAGVerification(
+            top_k=10, retrieved_chunk_ids=[], rag_answer="x",
+            answer_match=answer_match,  # type: ignore[arg-type]
+            judge_ok=judge_ok, rag_model="m", judge_model="j", verified_at=datetime.now(),
+        )
+    qa.filter_scores.answerability = answerability
+    return qa
+
+
+def _stats_row(qa: QAItem) -> dict:
+    """stats_app._load_items と同じ形の1行 (model_dump + 派生欄)。"""
+    from rageval.webapi.service import kg_derived_fields
+
+    row = qa.model_dump(mode="json")
+    row.update(kg_derived_fields(qa))
+    row["__source"] = "x.jsonl"
+    return row
+
+
+def test_stats_kg_candidate_matches_webui_rule():
+    """KG候補の条件は Web 版 isKgCandidate と同じ: no_match かつ judge_ok≠False かつ
+    答えやすさが未判定か合格線以上。照合不能 (judge_ok=False) を数えないこと。"""
+    from rageval.stats_app import ANSWERABILITY_PASS, _is_kg_candidate
+
+    def cand(**kw) -> bool:
+        return _is_kg_candidate(_kg_qa_with_path("q", **kw).model_dump(mode="json"))
+
+    assert cand(answer_match="no_match") is True                       # 未判定は候補
+    assert cand(answer_match="no_match", answerability=ANSWERABILITY_PASS) is True
+    assert cand(answer_match="no_match", answerability=ANSWERABILITY_PASS - 0.5) is False
+    assert cand(answer_match="no_match", judge_ok=False) is False     # 照合不能は外す
+    assert cand(answer_match="partial") is False
+    assert cand(answer_match="match") is False
+    assert cand() is False                                             # 実測なし
+    # 合格線は引数で差し替えられる (既定は labels の正本)
+    qa = _kg_qa_with_path("q", answer_match="no_match", answerability=3.0).model_dump(mode="json")
+    assert _is_kg_candidate(qa, answerability_pass=2.0) is True
+    assert _is_kg_candidate(qa, answerability_pass=4.0) is False
+
+
+def test_stats_dataframe_carries_kg_derived_columns():
+    from rageval.stats_app import _to_dataframe
+
+    rows = [
+        _stats_row(_kg_qa_with_path("cert", reason="理由あり", answer_match="no_match")),
+        _stats_row(_kg_qa_with_path("ng", answer_match="no_match", judge_ok=False)),
+        _stats_row(_kg_qa_with_path("decoy", query_type="negation_exhaustive",
+                                    source="kg_decoy", reason="おとりは常に認定")),
+        _stats_row(_qa("general")),
+    ]
+    df = _to_dataframe(rows).set_index("qa_id")
+    for col in ("kg_eval_bucket", "certification_state", "certification_reason",
+                "primary_relation_category", "corpus", "kg_candidate"):
+        assert col in df.columns
+    assert df.loc["cert", "certification_state"] == "certified"
+    assert df.loc["cert", "certification_reason"] == "理由あり"
+    assert df.loc["cert", "primary_relation_category"] == "causal"
+    assert bool(df.loc["cert", "kg_candidate"]) is True
+    assert bool(df.loc["ng", "kg_candidate"]) is False      # 照合不能
+    assert df.loc["ng", "certification_state"] == "pending"
+    # おとりは否定・網羅を名乗るが集計区分は系統
+    assert df.loc["decoy", "kg_query_type"] == "negation_exhaustive"
+    assert df.loc["decoy", "kg_eval_bucket"] == "kg_decoy"
+    assert df.loc["general", "certification_state"] == "not_applicable"
+
+
+def test_review_chips_show_bucket_and_certification():
+    """おとりを「否定・網羅」と見せず、未適用を「認定」と見せないこと。"""
+    from rageval.review_app import _kg_chips
+
+    decoy = _kg_chips(_kg_qa_with_path(
+        "d", query_type="negation_exhaustive", source="kg_decoy", reason="常に認定",
+    ))
+    assert decoy["区分"].startswith("おとり (棄権が正解)")
+    assert "否定・網羅" in decoy["区分"]   # 借りている札は括弧で添える
+    assert decoy["認定"] == "認定"
+
+    pending = _kg_chips(_kg_qa_with_path("p"))  # certified=True の既定だが理由が空
+    assert pending["区分"] == "マルチホップ"
+    assert pending["認定"] == "未適用"
+
+    uncert = _kg_chips(_kg_qa_with_path("u", query_type="aggregation", certified=False,
+                                        reason="被覆率 100%"))
+    assert uncert["認定"] == "不認定"
+
+    no_path = _kg_chips(_qa("n", kg=True))
+    assert no_path["認定"] == "対象外"
+
+
+def test_review_definition_uses_source_description_for_decoy_and_missing():
+    from rageval.review_app import _kg_definition_lines
+    from rageval.tracks.kg_poc import KG_QUERY_TYPE_DESCRIPTIONS
+    from rageval.webapi.labels import KG_EVAL_BUCKET_DESCRIPTIONS
+
+    for source, borrowed in (("kg_decoy", "negation_exhaustive"), ("kg_missing", "multi_hop")):
+        lines = _kg_definition_lines(_kg_qa_with_path("x", query_type=borrowed, source=source,
+                                                      reason="常に認定"))
+        text = "\n".join(lines)
+        assert KG_EVAL_BUCKET_DESCRIPTIONS[source] in text
+        assert KG_QUERY_TYPE_DESCRIPTIONS[borrowed] not in text
+        assert "**認定**: 認定 — 常に認定" in text
+
+    # 普通の型は型の定義文。未適用は理由が空であることを書く
+    lines = "\n".join(_kg_definition_lines(_kg_qa_with_path("m")))
+    assert KG_QUERY_TYPE_DESCRIPTIONS["multi_hop"] in lines
+    assert "未適用" in lines
+    assert "因果・依存" in lines
+    assert "**コーパス**: 未設定" in lines
+
+
+# ---------------- 画面の集計 (2026-11-14: テストの穴を埋める) ----------------
+
+def _write_rows(path: Path, qas: list[QAItem]) -> None:
+    path.write_text("".join(q.model_dump_json() + "\n" for q in qas), encoding="utf-8")
+
+
+def test_stats_load_items_rereads_after_certify(tmp_path: Path):
+    """回帰 (2026-11-14): _load_items の cache が path だけを鍵にしていて、案内どおり
+    `rageval certify` で書き換えても再実行で「未適用」のまま残った。"""
+    import os
+
+    from rageval import stats_app
+    from rageval.rag_verify import certify_file
+    from tests.test_rag_verify import _kg_qa_for_certify
+
+    src = tmp_path / "kg.jsonl"
+    qa = _kg_qa_for_certify(retrieved=("s__c0001",))
+    _write_rows(src, [qa])
+    items, _ = stats_app._load_items((str(src),), "all")
+    assert [it["certification_state"] for it in items] == ["pending"]
+
+    certify_file(src)
+    st_ = src.stat()
+    os.utime(src, ns=(st_.st_atime_ns, st_.st_mtime_ns + 1_000_000_000))  # 時刻の粒度に依らない
+    items, _ = stats_app._load_items((str(src),), "all")
+    assert [it["certification_state"] for it in items] == ["certified"]
+
+
+def _render_kg_script(path: str) -> None:
+    """AppTest 用: _load_items → _to_dataframe → _render_kg_tab を描画する。"""
+    from rageval import stats_app
+    items, _ = stats_app._load_items((path,), "all")
+    stats_app._render_kg_tab(stats_app._to_dataframe(items))
+
+
+def _render_rag_script(path: str) -> None:
+    from rageval import stats_app
+    items, _ = stats_app._load_items((path,), "all")
+    stats_app._render_rag_verify_tab(stats_app._to_dataframe(items))
+
+
+def _kg_screen_rows() -> list[QAItem]:
+    """KG タブの集計を確かめる素材: 区分ごとの認定状態 + おとり + 区分の無い KG 問い + 一般系統。"""
+    rows = [
+        _kg_qa_with_path("m_cert", reason="終端不達", answer_match="no_match"),
+        _kg_qa_with_path("m_pend", answer_match="no_match"),
+        _kg_qa_with_path("agg_ng", query_type="aggregation", certified=False,
+                         reason="被覆率 100%", answer_match="no_match"),
+        _kg_qa_with_path("decoy", query_type="negation_exhaustive", source="kg_decoy",
+                         reason="常に認定"),
+    ]
+    no_bucket = _qa("nobucket", kg=True)          # kg_novelty だけ・型も経路も無い
+    no_bucket.kg_query_type = None
+    rows.append(no_bucket)
+    gen = _qa("general")
+    gen.rag_verification = rows[0].rag_verification.model_copy()   # 一般系統の不一致候補
+    rows.append(gen)
+    return rows
+
+
+def test_stats_kg_tab_renders_and_counts_add_up(tmp_path: Path):
+    """KG タブを実際に描画し、タイル・区分別の表・注記の件数が KG 総数と合うこと。
+
+    おとりは否定・網羅でなく系統の行で数える (設計書3章)。区分の無い問いは表から落ちるが、
+    その件数を書き添える。
+    """
+    from streamlit.testing.v1 import AppTest
+
+    src = tmp_path / "kg.jsonl"
+    _write_rows(src, _kg_screen_rows())
+    at = AppTest.from_function(_render_kg_script, args=(str(src),), default_timeout=30)
+    at.run()
+    assert not at.exception, at.exception
+
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["KG-PoC 総数"] == "5"                     # 一般系統は入らない
+    assert (metrics["認定"], metrics["不認定"], metrics["未適用"], metrics["対象外"]) == (
+        "2", "1", "1", "1")
+
+    table = next(df.value for df in at.dataframe if "集計区分" in df.value.columns)
+    by_bucket = table.set_index("集計区分")
+    from rageval.tracks.kg_poc import KG_EVAL_BUCKET_LABELS, KG_QUERY_TYPE_LABELS
+    assert by_bucket.loc[KG_EVAL_BUCKET_LABELS["kg_decoy"], "件数"] == 1
+    assert KG_QUERY_TYPE_LABELS["negation_exhaustive"] not in by_bucket.index
+    assert by_bucket.loc[KG_QUERY_TYPE_LABELS["multi_hop"], "未適用"] == 1
+    # 表の合計 + 区分の無い件数 = KG 総数
+    assert int(table["件数"].sum()) + 1 == 5
+    captions = " ".join(c.value for c in at.caption)
+    assert "区分の無い 1 件" in captions
+    infos = " ".join(i.value for i in at.info)
+    assert "--dry-run` を外して" in infos and "ミラー" in infos
+
+
+def test_stats_rag_verify_tab_renders(tmp_path: Path):
+    """RAG検証タブが一般系統の候補を含むデータでも描画でき、KG候補のうち認定が数えられること。"""
+    from streamlit.testing.v1 import AppTest
+
+    src = tmp_path / "kg.jsonl"
+    _write_rows(src, _kg_screen_rows())
+    at = AppTest.from_function(_render_rag_script, args=(str(src),), default_timeout=30)
+    at.run()
+    assert not at.exception, at.exception
+    metrics = {m.label: m.value for m in at.metric}
+    cert_label = next(k for k in metrics if k.startswith("KG候補のうち"))
+    assert metrics[cert_label] == "1"

@@ -879,6 +879,194 @@ def rag_verify_cmd(
     )
 
 
+def _expand_in_paths(patterns: list[str]) -> tuple[list[Path], list[str]]:
+    """--in の値 (パスか glob、複数可) を実在ファイルの並びに展開する。重複は1つにまとめる。
+
+    返り値は (ファイルの並び, 何にも当たらなかった値)。当たらない値を黙って捨てると、
+    `--` を落とした「dry-run」や打ち間違えた2つ目の --in が消えて、残りのファイルへの
+    書き込みだけが起きる (2026-11-14)。呼び出し側で当たらない値があれば止めること。
+    """
+    import glob as _glob
+    out: list[Path] = []
+    unmatched: list[str] = []
+    for pat in patterns:
+        hits = sorted(_glob.glob(pat))
+        if not hits and Path(pat).is_file():
+            hits = [pat]
+        files = [Path(h) for h in hits if Path(h).is_file()]
+        if not files:
+            unmatched.append(pat)
+        for p in files:
+            if p not in out:
+                out.append(p)
+    return out, unmatched
+
+
+@app.command("certify")
+def certify_cmd(
+    in_paths: list[str] = typer.Option(
+        ..., "--in", help="認定を掛け直す JSONL (パスか glob。--in を重ねて複数指定可)",
+    ),
+    out_path: Optional[Path] = typer.Option(
+        None, "--out", help="書き出し先 (入力が1ファイルのときだけ。省略時は入力を上書き)",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="件数を出すだけで書き込まない",
+    ),
+    extra_paths: Optional[list[str]] = typer.Argument(
+        None, help="追加の入力 JSONL。Windows では click が --in の glob を自前で展開し、"
+                   "2件目以降が位置引数として届くのでここで受ける",
+    ),
+) -> None:
+    """保存済みの実測に認定ゲートだけを掛け直す (検索もモデルも呼ばない)。
+
+    型別表を直したあと、rag-verify を測り直さずに certified / certification_reason を
+    更新する入口 (設計書 4-2)。書き込みは一時ファイル → 置き換え。data/ は git 管理外で
+    戻せないので、先に --dry-run で件数を確かめること。
+
+    2026-11-14 の手当て:
+    - 何にも当たらない値 (打ち間違い・`--` を落とした語) が1つでもあれば何も書かずに止める
+    - 全ファイルを先に読み切って認定してから書く (途中の不正行で前のファイルだけ
+      書き換わった状態を残さない)
+    - 上書きで認定の対象が0件のファイルは書き直さない (凍結ファイルのハッシュを守る)
+    - レビューのミラーがあれば警告する (Web 版はミラーを読むので、元ファイルだけに
+      掛けると Web と Streamlit で状態が食い違う)
+    """
+    from .rag_verify import (
+        certification_targets, format_certification_counts, load_and_certify,
+        write_certified,
+    )
+    from .webapi.service import find_review_mirror
+
+    files, unmatched = _expand_in_paths(list(in_paths) + list(extra_paths or []))
+    if unmatched:
+        typer.echo(f"[certify] 当たるファイルが無い入力があります (何も書いていません): "
+                   f"{unmatched}。オプションは `--dry-run` のように `--` を付けること", err=True)
+        raise typer.Exit(1)
+    if not files:
+        typer.echo(f"[certify] --in に当たるファイルがありません: {in_paths}", err=True)
+        raise typer.Exit(1)
+    if out_path is not None and len(files) != 1:
+        typer.echo(f"[certify] --out は入力が1ファイルのときだけ指定できます "
+                   f"(入力 {len(files)} ファイル)", err=True)
+        raise typer.Exit(1)
+
+    loaded = []
+    for path in files:
+        try:
+            qas, counts = load_and_certify(path)
+        except (OSError, ValueError) as e:   # pydantic の ValidationError は ValueError
+            typer.echo(f"[certify] {path} を読めません (どのファイルも書いていません): "
+                       f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}",
+                       err=True)
+            raise typer.Exit(1)
+        loaded.append((path, qas, counts))
+
+    total: dict[str, int] = {}
+    for path, qas, counts in loaded:
+        for k, v in counts.items():
+            total[k] = total.get(k, 0) + v
+        if dry_run:
+            dest = "書き込みなし (--dry-run)"
+        elif write_certified(path, qas, counts, out_path):
+            dest = f"→ {out_path or path}"
+        else:
+            dest = "書き込みなし (認定の対象が0件)"
+        typer.echo(f"[certify] {path}: {format_certification_counts(counts)} {dest}")
+        mirror = find_review_mirror(path) if out_path is None else None
+        if mirror is not None and certification_targets(counts):
+            typer.echo(f"[certify] 注意: {path} にはレビューのミラー {mirror} があります。"
+                       f"Web 版はミラーを読むので、ミラーにも掛けるなら --in に足すこと")
+    typer.echo(f"[certify] 合計 {len(files)} ファイル / {total.get('total', 0)} 問: "
+               f"{format_certification_counts(total)}")
+
+
+@app.command("drop-solved")
+def drop_solved_cmd(
+    in_paths: list[str] = typer.Option(
+        ..., "--in", help="実測済みの JSONL (パスか glob。--in を重ねて複数指定可)",
+    ),
+    out_path: Optional[Path] = typer.Option(
+        None, "--out", help="残った問いを1本にまとめて書く先 (--dry-run 以外では必須。入力とは別のファイル)",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="件数を出すだけで書き込まない",
+    ),
+    extra_paths: Optional[list[str]] = typer.Argument(
+        None, help="追加の入力 JSONL (Windows で展開された glob の2件目以降を受ける)",
+    ),
+) -> None:
+    """素の検索付き生成で解けた問いを落とし、解けない問いだけを --out に書く。
+
+    基準は保存済みの実測 (rag-verify): 厳格2段検索 (密+BM25 → 並べ替え → 上位 k) を渡した
+    素の検索付き生成が正答 (answer_match=match) した問いを落とす (設計書 4-3)。
+    厳格な検索の実測が無い問い・照合できなかった問いは「解けない」と言えないので残さない。
+    入力は書き換えない (実測の記録として残し、測り直したらこの命令をやり直す)。
+    """
+    from .rag_verify import (
+        RAG_SOLVED_STATE_LABELS, _write_jsonl_atomic, rag_solved_state,
+    )
+    from .schema import QAItem
+    from .tracks.kg_poc import kg_eval_bucket
+
+    files, unmatched = _expand_in_paths(list(in_paths) + list(extra_paths or []))
+    if unmatched or not files:
+        typer.echo(f"[drop-solved] 当たるファイルが無い入力があります (何も書いていません): "
+                   f"{unmatched or in_paths}", err=True)
+        raise typer.Exit(1)
+    if not dry_run and out_path is None:
+        typer.echo("[drop-solved] --out が要ります (件数だけ見るなら --dry-run)", err=True)
+        raise typer.Exit(1)
+    if out_path is not None and any(out_path.resolve() == p.resolve() for p in files):
+        typer.echo(f"[drop-solved] --out が入力と同じファイルです: {out_path} "
+                   f"(入力は実測の記録なので上書きしない)", err=True)
+        raise typer.Exit(1)
+
+    kept: list[QAItem] = []
+    seen: set[str] = set()
+    total: dict[str, int] = {}
+    by_bucket: dict[str, dict[str, int]] = {}
+    for path in files:
+        try:
+            qas = [QAItem.model_validate_json(line)
+                   for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        except (OSError, ValueError) as e:
+            typer.echo(f"[drop-solved] {path} を読めません (何も書いていません): "
+                       f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}", err=True)
+            raise typer.Exit(1)
+        counts: dict[str, int] = {}
+        for qa in qas:
+            if qa.qa_id in seen:
+                typer.echo(f"[drop-solved] qa_id が重複しています (何も書いていません): "
+                           f"{qa.qa_id} ({path})", err=True)
+                raise typer.Exit(1)
+            seen.add(qa.qa_id)
+            state = rag_solved_state(qa)
+            counts[state] = counts.get(state, 0) + 1
+            total[state] = total.get(state, 0) + 1
+            bucket = kg_eval_bucket(qa) or "(一般)"
+            per_bucket = by_bucket.setdefault(bucket, {})
+            per_bucket[state] = per_bucket.get(state, 0) + 1
+            if state == "unsolved":
+                kept.append(qa)
+        typer.echo(f"[drop-solved] {path}: 残す {counts.get('unsolved', 0)} / "
+                   f"落とす {counts.get('solved', 0)} / 実測なし {counts.get('unmeasured', 0)}")
+
+    for bucket in sorted(by_bucket):
+        c = by_bucket[bucket]
+        typer.echo(f"[drop-solved]   {bucket}: 残す {c.get('unsolved', 0)} / "
+                   f"落とす {c.get('solved', 0)} / 実測なし {c.get('unmeasured', 0)}")
+    n = sum(total.values())
+    typer.echo(f"[drop-solved] 合計 {len(files)} ファイル / {n} 問: "
+               + " / ".join(f"{RAG_SOLVED_STATE_LABELS[s]} {total.get(s, 0)}"
+                            for s in ("unsolved", "solved", "unmeasured")))
+    if dry_run:
+        typer.echo("[drop-solved] 書き込みなし (--dry-run)")
+        return
+    _write_jsonl_atomic(out_path, kept)
+    typer.echo(f"[drop-solved] {len(kept)} 問 → {out_path}")
+
+
 def _launch_review_ui(in_path: str, out: Path, chunks: Path, reviewer: str, track: str) -> None:
     module_path = Path(__file__).resolve().parent / "review_app.py"
     cmd = [

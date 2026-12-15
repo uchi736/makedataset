@@ -56,6 +56,14 @@ export const LLM_KNOWLEDGE_COLORS: Record<string, string> = {
   known:   "var(--muted)",
 };
 
+// 認定の状態。未適用は「まだ測っていない」なので警告色、対象外 (kg_path 無し) は地の色。
+export const CERTIFICATION_STATE_COLORS: Record<string, string> = {
+  certified:      "var(--status-good)",
+  uncertified:    "var(--status-critical)",
+  pending:        "var(--status-warning)",
+  not_applicable: "var(--muted)",
+};
+
 export const EVIDENCE_COLORS: Record<string, string> = {
   "no-evidence": "var(--muted)",
   "hier-ref":    "var(--cat-1)",

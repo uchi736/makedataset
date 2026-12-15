@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -623,6 +624,13 @@ CHECKS_BY_TYPE: dict[str, list[tuple[str, CheckFn]]] = {
         ("棄権明示", _check_abstention_answer),
         ("内部用語", _check_meta_leak),
     ],
+    # set_difference / versioning: 合成の雛形でだけ作る型。kg-generate では作らない
+    # (tracks.kg_poc.SYNTH_ONLY_QUERY_TYPES, 設計書2章・4章の「段3なし」)。
+    # 正解は生成器の表から決定論的に組むので段3の検品は掛けないが、型の列挙と
+    # この表を揃える取り込み時の検査 (下の _unregistered) を通すため空リストで載せる
+    # (2026-11-13)。
+    "set_difference": [],
+    "versioning": [],
 }
 
 # 検品テーブルのキーは型の列挙 (tracks.kg_poc) と系統キー (kg_path.source と同語)。
@@ -795,6 +803,36 @@ def _next_out_path(out_dir: Path) -> Path:
     return out_path
 
 
+def _run_stage3_checks(
+    qa: QAItem,
+    *,
+    material,
+    shape: str,
+    verified_edges: list,
+    support: list[str],
+    chunks_by_id: dict[str, Chunk],
+    relation: str,
+    checks_key: str,
+    bm25: Optional[object] = None,
+    chunk_row: Optional[dict[str, int]] = None,
+) -> Optional[str]:
+    """段3の検品を掛ける。元の問い (_finalize_qa) と表記違いの複製 (_emit_term_variant)
+    が同じ CheckContext の作り方を通るよう1か所に置く (2026-11-13 切り出し)。"""
+    # 検品には検証済みの枝だけを持つ素材を渡す (星は除外枝を数えない)
+    check_material = material
+    if shape == "star":
+        check_material = kg.KGStar(
+            center=material.center, relation=material.relation,
+            edges=[item.edge for item in verified_edges],
+        )
+    return run_checks(
+        CheckContext(qa=qa, path=check_material, support=support,
+                     chunks_by_id=chunks_by_id, bm25=bm25, chunk_row=chunk_row,
+                     relation=relation),
+        checks_key,
+    )
+
+
 def _finalize_qa(
     data: dict,
     *,
@@ -872,18 +910,10 @@ def _finalize_qa(
         return None, f"スキーマ不適合: {' | '.join(lines[1:3])[:160]}"
 
     # ---- 段3: 機械検品 (共通 + 型別テーブル) ----
-    # 検品には検証済みの枝だけを持つ素材を渡す (星は除外枝を数えない)
-    check_material = material
-    if shape == "star":
-        check_material = kg.KGStar(
-            center=material.center, relation=material.relation,
-            edges=[item.edge for item in verified_edges],
-        )
-    check_error = run_checks(
-        CheckContext(qa=qa, path=check_material, support=support,
-                     chunks_by_id=chunks_by_id, bm25=bm25, chunk_row=chunk_row,
-                     relation=relation),
-        checks_key or qt,
+    check_error = _run_stage3_checks(
+        qa, material=material, shape=shape, verified_edges=verified_edges,
+        support=support, chunks_by_id=chunks_by_id, relation=relation,
+        bm25=bm25, chunk_row=chunk_row, checks_key=checks_key or qt,
     )
     if check_error:
         return None, f"{qa.qa_id} {check_error}"
@@ -894,6 +924,16 @@ def _finalize_qa(
         note_bits + ([qa.difficulty_rationale] if qa.difficulty_rationale else [])
     )
     return qa, None
+
+
+def _print_summary(
+    out_path: Path, written: int, n_variants: int, n_provenance_rejected: int,
+    n_compose_rejected: int, n_check_rejected: int, n_failed: int,
+) -> None:
+    """連鎖・星・除外の3系統で共通の締めのログ。表記違いの複製は元の問いと別に数える。"""
+    print(f"[kg-generate] wrote {written} QAs (+ 表記違いの複製 {n_variants}) → {out_path}")
+    print(f"[kg-generate] 段0棄却 {n_provenance_rejected} / 段1棄却 {n_compose_rejected} / "
+          f"段3検品落ち {n_check_rejected} / 生成失敗 {n_failed}")
 
 
 def generate_from_paths(
@@ -953,6 +993,7 @@ def generate_from_paths(
     n_check_rejected = 0        # 段3: 検品落ち
     n_failed = 0                # 段2ほか: 生成不良 (通信・スキーマ)
     n_consecutive_failures = 0  # サーバ容量超過等で全滅している徴候の検出
+    n_variants = 0              # 表記違いの複製 (written / max_items には数えない)
     with out_path.open("w", encoding="utf-8") as f:
         for i_path, path in enumerate(paths, 1):
             if i_path % 5 == 0:
@@ -1036,17 +1077,20 @@ def generate_from_paths(
                     n_check_rejected += 1
                 continue
 
-            apply_term_substitution(qa, path)
             f.write(qa.model_dump_json() + "\n")
             written += 1
             # doc_id の正本は Chunk.doc_id (chunk_id を割った文字列ではない)
             docs = sorted({chunks_by_id[c].doc_id for c in support
                            if c in chunks_by_id})
             print(f"[kg-generate] {qa.qa_id} {qa.kg_query_type} docs={'+'.join(docs)}")
+            n_variants += _emit_term_variant(
+                f, qa, path, shape="chain", verified_edges=verified_edges,
+                support=support, chunks_by_id=chunks_by_id, relation=relation,
+                bm25=bm25, chunk_row=chunk_row,
+            )
 
-    print(f"[kg-generate] wrote {written} QAs → {out_path}")
-    print(f"[kg-generate] 段0棄却 {n_provenance_rejected} / 段1棄却 {n_compose_rejected} / "
-          f"段3検品落ち {n_check_rejected} / 生成失敗 {n_failed}")
+    _print_summary(out_path, written, n_variants, n_provenance_rejected,
+                   n_compose_rejected, n_check_rejected, n_failed)
     return out_path
 
 
@@ -1093,6 +1137,7 @@ def generate_from_stars(
     n_compose_rejected = 0
     n_check_rejected = 0
     n_failed = 0
+    n_variants = 0              # 表記違いの複製 (written / max_items には数えない)
     with out_path.open("w", encoding="utf-8") as f:
         for star in stars:
             if max_items is not None and written >= max_items:
@@ -1179,15 +1224,17 @@ def generate_from_stars(
                     n_check_rejected += 1
                 continue
 
-            apply_term_substitution(qa, star)
             f.write(qa.model_dump_json() + "\n")
             written += 1
             print(f"[kg-generate] {qa.qa_id} aggregation "
                   f"要素{len(verified)} チャンク{len(support)}")
+            n_variants += _emit_term_variant(
+                f, qa, star, shape="star", verified_edges=verified,
+                support=support, chunks_by_id=chunks_by_id, relation=relation,
+            )
 
-    print(f"[kg-generate] wrote {written} QAs → {out_path}")
-    print(f"[kg-generate] 段0棄却 {n_provenance_rejected} / 段1棄却 {n_compose_rejected} / "
-          f"段3検品落ち {n_check_rejected} / 生成失敗 {n_failed}")
+    _print_summary(out_path, written, n_variants, n_provenance_rejected,
+                   n_compose_rejected, n_check_rejected, n_failed)
     return out_path
 
 
@@ -1228,6 +1275,7 @@ def generate_from_exclusions(
 
     written = 0
     n_provenance_rejected = n_compose_rejected = n_check_rejected = n_failed = 0
+    n_variants = 0              # 表記違いの複製 (written / max_items には数えない)
     with out_path.open("w", encoding="utf-8") as f:
         for path in exclusions:
             if max_items is not None and written >= max_items:
@@ -1288,56 +1336,148 @@ def generate_from_exclusions(
                     n_check_rejected += 1
                 continue
 
-            apply_term_substitution(qa, path)
             f.write(qa.model_dump_json() + "\n")
             written += 1
             print(f"[kg-generate] {qa.qa_id} negation_exhaustive | {path.as_text()[:50]}")
+            n_variants += _emit_term_variant(
+                f, qa, path, shape="exclusion", verified_edges=verified_edges,
+                support=support, chunks_by_id=chunks_by_id, relation=relation,
+            )
 
-    print(f"[kg-generate] wrote {written} QAs → {out_path}")
-    print(f"[kg-generate] 段0棄却 {n_provenance_rejected} / 段1棄却 {n_compose_rejected} / "
-          f"段3検品落ち {n_check_rejected} / 生成失敗 {n_failed}")
+    _print_summary(out_path, written, n_variants, n_provenance_rejected,
+                   n_compose_rejected, n_check_rejected, n_failed)
     return out_path
 
 
-# ---------------- unknown_term 変換 (型に直交する後処理) ----------------
+# ---------------- unknown_term = 表記違いの対 (型に直交する後処理) ----------------
+# 2026-11-13 (設計書6章): 3割の抽選で元の問いをその場で書き換える方式をやめ、
+# 元の問いは残したまま別表記の問いを複製として足す。抽選は条件を満たす問いまで
+# 間引いていた (aliases なら条件を満たす既存4問が抽選値 8・3・5・9 で全部外れた) うえ、
+# 書き換えると元の novelty が消え、表記だけを変えたときの差 (名寄せの効き) を
+# 対で比べられなかった。別表記の出どころは Neo4j の aliases (PathEdge.subject_aliases)
+# だけ (設計書6章)。
+# 2026-11-14: surface_forms 由来の subject_forms を候補から外した。設計書に根拠が無く、
+# 中身は全角英数・ダッシュの字形違い (日本産業規格Z9902→日本産業規格Ｚ９９０２、
+# 合金ー鍛造品→合金―鍛造品) ばかりで、BM25 (NFKC を掛けてから語を切る) から見ると
+# 元の問いと同じ語の並びの複製になっていた (依存辺の始点 213 節のうち 8 節が該当)。
+# 比べる鍵も字形を畳んだもの (_variant_key) にして、aliases 側の字形違いも外す。
 
-def apply_term_substitution(qa: QAItem, material, *, rate_mod: int = 10,
-                            rate_lt: int = 3) -> bool:
-    """質問文中の始点ノードの正規表記を、KG の surface_forms にある別表記へ置換する。
+# 字形の違いとして畳むダッシュ・長音の類 (NFKC では同じにならない)
+_DASH_LIKE_RE = re.compile(r"[\-‐‑‒–—―−－ｰー]")
 
-    kg_novelty=unknown_term (表記揺れ・社内呼称) のセルを埋めるための機械変換。
-    - 適用は決定論的な抽選 (qa_id の16進を rate_mod で割った剰余 < rate_lt ≒ 30%)。
-      乱数を使わないので再実行しても同じ問いが同じ判定になる
-    - 置換できる条件: 始点の正規表記が質問に逐語で現れ、かつ正規化しても同じに
-      ならない別表記が surface_forms にあること
-    - 置換の事実は kg_path.term_substitution に記録し、vocabulary_mismatch を立てる。
-      検索をさらに難しくする方向の変換なので、検品後に適用してよい
+
+def _variant_key(s: str) -> str:
+    """表記違いかどうかを比べる鍵。空白除去 (normalize) に加え、NFKC・小文字化・
+    ダッシュの類の統一を掛ける。ここで同じになる2表記は字形が違うだけで、
+    検索語としては同じ (rag_verify._bm25_tokens も NFKC + 小文字化してから切る)。"""
+    s = unicodedata.normalize("NFKC", s or "").lower()
+    return _DASH_LIKE_RE.sub("ー", normalize(s))
+
+
+def _term_variant_candidates(edge, canonical: str) -> list[str]:
+    """始点の正規表記に対する別表記の候補 (決定論的に並べたもの)。
+
+    出どころは aliases だけ。条件: 正規表記と異なる・字形を畳んでも (_variant_key)
+    同じにならない・どちらかが他方を含まない (貫流ボイラー/貫流ボイラ のような包含は、
+    置き換えても検索語が残るので外す)。
     """
-    try:
-        draw = int(qa.qa_id.split("_")[-1], 16) % rate_mod
-    except ValueError:
-        return False
-    if draw >= rate_lt:
-        return False
+    key = _variant_key(canonical)
+    return sorted({
+        f for f in (getattr(edge, "subject_aliases", None) or [])
+        if f and f != canonical and _variant_key(f) != key
+        and key not in _variant_key(f) and _variant_key(f) not in key
+    })
+
+
+def make_term_variant(qa: QAItem, material) -> Optional[QAItem]:
+    """元の問いを書き換えずに、始点を別表記に置き換えた複製を返す (作れなければ None)。
+
+    - 条件: 始点 (material.edges[0].subject) の正規表記が質問に逐語で現れ、
+      _term_variant_candidates に候補があること。候補は sorted の先頭を使う (決定論的)
+    - 複製は質問だけを置き換え、正解・根拠・経路は元のまま。kg_novelty=unknown_term、
+      vocabulary_mismatch=True。qa_id は置き換えた質問で _stable_qa_id から計算し直す
+      (根拠チャンクの並びは kg_path の辺から復元する。型は元と同じ)
+    - 対の結び付きは kg_path.term_substitution = {canonical, used, base_qa_id, base_novelty}
+    - 正規表記は質問中のすべての出現を置き換える (1つでも残ると表記違いの問いにならない)
+    - 生成時 (実測の前) に使う。kg_path が無い・すでに複製である・実測 (rag_verification /
+      llm_knowledge) が付いている問いからは作らない (実測は質問文に依存するため引き継げない)
+    """
+    if qa.kg_path is None or qa.kg_path.term_substitution:
+        return None
+    if qa.rag_verification is not None or qa.llm_knowledge is not None:
+        return None
+    if not material.edges:
+        return None
     edge = material.edges[0]
     canonical = edge.subject
     if not canonical or canonical not in qa.question:
-        return False
-    variants = [f for f in (edge.subject_forms or [])
-                if f and f != canonical and normalize(f) != normalize(canonical)
-                and canonical not in f and f not in canonical]
-    if not variants:
-        return False
-    used = sorted(variants)[0]     # 決定論的に選ぶ
-    qa.question = qa.question.replace(canonical, used, 1)
-    qa.kg_novelty = "unknown_term"
-    qa.retrieval_difficulty.vocabulary_mismatch = True
-    if qa.kg_path is not None:
-        qa.kg_path.term_substitution = {"canonical": canonical, "used": used}
-    qa.difficulty_rationale = (
-        qa.difficulty_rationale
+        return None
+    candidates = _term_variant_candidates(edge, canonical)
+    if not candidates:
+        return None
+    used = candidates[0]
+    question = qa.question.replace(canonical, used)
+    if canonical in question or question == qa.question:
+        return None
+
+    support = list(dict.fromkeys(e.source_chunk_id for e in qa.kg_path.edges))
+    qt = qa.kg_query_type or ""
+    variant = qa.model_copy(deep=True)
+    variant.question = question
+    # _stable_qa_id は chunk_id だけを読む。元の問いと同じ並び・同じ型で計算する
+    variant.qa_id = _stable_qa_id(
+        question, [Chunk(chunk_id=c, doc_id="", text="") for c in support], qt)
+    variant.kg_novelty = "unknown_term"
+    variant.retrieval_difficulty.vocabulary_mismatch = True
+    variant.kg_path.term_substitution = {
+        "canonical": canonical,
+        "used": used,
+        "base_qa_id": qa.qa_id,
+        "base_novelty": qa.kg_novelty or "",
+    }
+    variant.difficulty_rationale = (
+        variant.difficulty_rationale
         + f" / [unknown_term] 質問の「{canonical}」を別表記「{used}」に置換"
+        f" (元の問い {qa.qa_id})"
     ).strip(" /")
+    return variant
+
+
+def _emit_term_variant(
+    f,
+    qa: QAItem,
+    material,
+    *,
+    shape: str,
+    verified_edges: list,
+    support: list[str],
+    chunks_by_id: dict[str, Chunk],
+    relation: str,
+    bm25: Optional[object] = None,
+    chunk_row: Optional[dict[str, int]] = None,
+) -> bool:
+    """元の問いを書いた直後に呼び、表記違いの複製を作って段3を掛け直し、通れば書く。
+
+    検品は _finalize_qa と同じ素材・同じ CheckContext の作り方で掛ける
+    (_run_stage3_checks)。造語・中間露出・語彙漏れ・ファイル名露出は質問文を見るので、
+    置き換えで結果が元の問いと逆になりうる。落ちたら複製だけ捨てる。
+    戻り値は書いたかどうか (呼び出し側で複製の件数を別に数える。max_items には数えない)。
+    """
+    variant = make_term_variant(qa, material)
+    if variant is None:
+        return False
+    err = _run_stage3_checks(
+        variant, material=material, shape=shape, verified_edges=verified_edges,
+        support=support, chunks_by_id=chunks_by_id, relation=relation,
+        bm25=bm25, chunk_row=chunk_row, checks_key=variant.kg_query_type or "",
+    )
+    if err:
+        print(f"[kg-generate] 表記違いの複製を捨てる ({variant.qa_id} ← {qa.qa_id}): {err}")
+        return False
+    f.write(variant.model_dump_json() + "\n")
+    sub = variant.kg_path.term_substitution
+    print(f"[kg-generate] {variant.qa_id} 表記違いの複製 ← {qa.qa_id} "
+          f"(「{sub['canonical']}」→「{sub['used']}」)")
     return True
 
 

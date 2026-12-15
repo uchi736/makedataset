@@ -22,7 +22,7 @@ from typer.testing import CliRunner
 
 from rageval import cli
 from rageval import filter as filter_mod
-from rageval.tracks.kg_poc import ALL_KG_QUERY_TYPES
+from rageval.tracks.kg_poc import ALL_KG_QUERY_TYPES, SYNTH_ONLY_QUERY_TYPES
 
 runner = CliRunner()
 
@@ -89,9 +89,11 @@ def test_kg_track_names_match_schema_vocabulary():
         assert name == track.schema_type
         assert track.schema_type in CHECKS_BY_TYPE, f"検品テーブルに無い型: {name}"
 
-    # single_fact は multi_hop の降格先なので専用生成しない。それ以外の
+    # single_fact は multi_hop の降格先なので専用生成しない。合成の雛形でだけ作る型
+    # (SYNTH_ONLY_QUERY_TYPES, 2026-11-13) も kg-generate では作らない。それ以外の
     # KGQueryType は全て表にある (negation ↔ negation_exhaustive のずれ再発検出)
-    assert set(ALL_KG_QUERY_TYPES) - set(cli.KG_TRACKS) == {"single_fact"}
+    assert (set(ALL_KG_QUERY_TYPES) - set(cli.KG_TRACKS)
+            == {"single_fact"} | set(SYNTH_ONLY_QUERY_TYPES))
 
 
 def test_kg_track_aliases_resolve_to_canonical_names():
@@ -321,3 +323,219 @@ def test_max_pagerank_default_comes_from_kg_module():
 
     assert _option_default("kg-generate", "max_pagerank") is cli._max_pagerank_default
     assert cli._max_pagerank_default() == kg.DEFAULT_MAX_PAGERANK
+
+
+# ---------------- certify: 認定だけの掛け直し (2026-11-13 設計書 4-2) ----------------
+
+def _certify_rows(tmp_path: Path, name: str) -> Path:
+    """被覆率 100% (不認定) と 33% (認定) の星2問 + kg_path 無し1問の JSONL。"""
+    from tests.test_rag_verify import _kg_qa_for_certify, _make_qa
+    qas = [
+        _kg_qa_for_certify(retrieved=("s__c0001", "s__c0002", "s__c0003")),
+        _kg_qa_for_certify(retrieved=("s__c0001",)),
+        _make_qa(),
+    ]
+    qas[0].qa_id, qas[1].qa_id = "full", "partial"
+    path = tmp_path / name
+    path.write_text("".join(q.model_dump_json() + "\n" for q in qas), encoding="utf-8")
+    return path
+
+
+def test_certify_dry_run_reports_without_writing(tmp_path):
+    a = _certify_rows(tmp_path, "a.jsonl")
+    b = _certify_rows(tmp_path, "b.jsonl")
+    before = (a.read_bytes(), b.read_bytes())
+    result = runner.invoke(cli.app, ["certify", "--in", str(tmp_path / "*.jsonl"), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert (a.read_bytes(), b.read_bytes()) == before
+    # ファイルごとの内訳と最後の合計
+    assert result.output.count("認定 1 / 不認定 1 / 対象外 1") == 2
+    assert "合計 2 ファイル / 6 問: 認定 2 / 不認定 2 / 対象外 2" in result.output
+    assert "--dry-run" in result.output
+
+
+def test_certify_writes_in_place_and_to_out(tmp_path):
+    from rageval.schema import QAItem
+    src = _certify_rows(tmp_path, "a.jsonl")
+    before = src.read_bytes()
+    out = tmp_path / "out.jsonl"
+    result = runner.invoke(cli.app, ["certify", "--in", str(src), "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    assert src.read_bytes() == before
+    got = {q.qa_id: q for q in (QAItem.model_validate_json(l)
+                                for l in out.read_text(encoding="utf-8").splitlines())}
+    assert got["full"].kg_path.certified is False
+    assert "被覆率 100%" in got["full"].kg_path.certification_reason
+    assert got["partial"].kg_path.certified is True
+
+    result = runner.invoke(cli.app, ["certify", "--in", str(src)])   # 省略時は上書き
+    assert result.exit_code == 0, result.output
+    assert src.read_bytes() != before
+    assert QAItem.model_validate_json(
+        src.read_text(encoding="utf-8").splitlines()[0]).kg_path.certification_reason
+
+
+def test_certify_rejects_out_with_multiple_inputs_and_empty_glob(tmp_path):
+    _certify_rows(tmp_path, "a.jsonl")
+    _certify_rows(tmp_path, "b.jsonl")
+    result = runner.invoke(cli.app, ["certify", "--in", str(tmp_path / "*.jsonl"),
+                                     "--out", str(tmp_path / "o.jsonl")])
+    assert result.exit_code == 1
+    assert not (tmp_path / "o.jsonl").exists()
+    result = runner.invoke(cli.app, ["certify", "--in", str(tmp_path / "nope_*.jsonl")])
+    assert result.exit_code == 1
+
+
+def test_certify_stray_word_is_rejected_not_dropped(tmp_path):
+    """回帰 (2026-11-14): `--` を落とした「dry-run」が黙って捨てられ、書き込みが起きた。
+
+    当たらない値は入力の誤りとして止める (fail-closed)。data/ は戻せないので、
+    書き込みが起きる側に倒さない。
+    """
+    a = _certify_rows(tmp_path, "a.jsonl")
+    before = a.read_bytes()
+    result = runner.invoke(cli.app, ["certify", "--in", str(a), "dry-run"])
+    assert result.exit_code == 1
+    assert a.read_bytes() == before
+    assert "dry-run" in result.output
+
+
+def test_certify_missing_second_input_is_rejected(tmp_path):
+    """--in a --in typo.jsonl は a だけを処理せず、何も書かずに止まる。"""
+    a = _certify_rows(tmp_path, "a.jsonl")
+    before = a.read_bytes()
+    result = runner.invoke(cli.app, ["certify", "--in", str(a),
+                                     "--in", str(tmp_path / "typo.jsonl")])
+    assert result.exit_code == 1
+    assert a.read_bytes() == before
+    assert "typo.jsonl" in result.output
+    assert "合計" not in result.output
+
+
+def test_certify_reads_every_file_before_writing(tmp_path):
+    """回帰 (2026-11-14): 2つ目のファイルの不正行で止まると、1つ目だけ書き換わっていた。
+
+    全ファイルを先に読み切って認定し、1つでも読めなければ何も書かない。
+    """
+    a = _certify_rows(tmp_path, "a.jsonl")
+    b = tmp_path / "b.jsonl"
+    b.write_text("{not json}\n", encoding="utf-8")
+    before = (a.read_bytes(), b.read_bytes())
+    result = runner.invoke(cli.app, ["certify", "--in", str(a), "--in", str(b)])
+    assert result.exit_code == 1
+    assert (a.read_bytes(), b.read_bytes()) == before
+    assert "b.jsonl" in result.output
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_certify_skips_files_without_targets(tmp_path):
+    """認定の対象 (kg_path 付き) が0件のファイルは書き直さず、そう表示する (2026-11-14)。"""
+    import json as _json
+    from tests.test_rag_verify import _make_qa
+    a = _certify_rows(tmp_path, "a.jsonl")
+    v1 = tmp_path / "v1.jsonl"
+    row = _json.loads(_make_qa().model_dump_json())
+    row.pop("kg_path", None)
+    v1.write_text(_json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    before_v1 = v1.read_bytes()
+    result = runner.invoke(cli.app, ["certify", "--in", str(tmp_path / "*.jsonl")])
+    assert result.exit_code == 0, result.output
+    assert v1.read_bytes() == before_v1
+    assert "認定の対象が0件" in result.output
+    assert "合計 2 ファイル" in result.output
+
+
+def test_certify_warns_about_review_mirror(tmp_path):
+    """Web 版はレビューのミラー (data/reviewed/<ds>/<名前>) を読むので、元ファイルだけに
+    掛けると Web と Streamlit で状態が食い違う。ミラーがあれば警告する (2026-11-14)。"""
+    ds = tmp_path / "data" / "kg_x"
+    ds.mkdir(parents=True)
+    a = _certify_rows(ds, "a.jsonl")
+    mirror = tmp_path / "data" / "reviewed" / "kg_x" / "a.jsonl"
+    mirror.parent.mkdir(parents=True)
+    mirror.write_bytes(a.read_bytes())
+    result = runner.invoke(cli.app, ["certify", "--in", str(a), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "ミラー" in result.output
+    assert "a.jsonl" in result.output
+    # ミラーが無ければ警告しない
+    b = _certify_rows(ds, "b.jsonl")
+    result = runner.invoke(cli.app, ["certify", "--in", str(b), "--dry-run"])
+    assert "ミラー" not in result.output
+
+
+def test_certify_accepts_windows_expanded_glob_remainder(tmp_path):
+    """Windows では click が --in の glob を自前で展開し、2件目以降が位置引数で届く。"""
+    a = _certify_rows(tmp_path, "a.jsonl")
+    b = _certify_rows(tmp_path, "b.jsonl")
+    result = runner.invoke(cli.app, ["certify", "--in", str(a), str(b), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "合計 2 ファイル / 6 問" in result.output
+
+
+# ---------------- drop-solved: 素の検索で解けた問いを落とす (2026-11-14 設計書 4-3) ----------------
+
+def _solved_rows(tmp_path: Path, name: str, prefix: str) -> Path:
+    """正答 / 一部 / 不正答 / 密検索だけの実測 / 実測なし の5問。"""
+    from tests.test_rag_verify import _kg_qa_for_certify
+    specs = [
+        ("match", {"answer_match": "match"}),
+        ("partial", {"answer_match": "partial"}),
+        ("nomatch", {"answer_match": "no_match"}),
+        ("dense", {"answer_match": "no_match", "retrieval_mode": "dense"}),
+        ("none", {"retrieval_mode": None}),
+    ]
+    qas = []
+    for key, kw in specs:
+        qa = _kg_qa_for_certify(**kw)
+        qa.qa_id = f"{prefix}_{key}"
+        qas.append(qa)
+    path = tmp_path / name
+    path.write_text("".join(q.model_dump_json() + "\n" for q in qas), encoding="utf-8")
+    return path
+
+
+def test_drop_solved_keeps_only_unsolved_and_leaves_inputs_alone(tmp_path):
+    from rageval.schema import QAItem
+    a = _solved_rows(tmp_path, "a.jsonl", "a")
+    b = _solved_rows(tmp_path, "b.jsonl", "b")
+    before = (a.read_bytes(), b.read_bytes())
+    out = tmp_path / "out" / "unsolved.jsonl"
+    result = runner.invoke(cli.app, ["drop-solved", "--in", str(a), "--in", str(b),
+                                     "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    assert (a.read_bytes(), b.read_bytes()) == before
+    ids = [QAItem.model_validate_json(l).qa_id
+           for l in out.read_text(encoding="utf-8").splitlines()]
+    assert ids == ["a_partial", "a_nomatch", "b_partial", "b_nomatch"]
+    assert result.output.count("残す 2 / 落とす 1 / 実測なし 2") == 2   # ファイルごとの行
+    assert "aggregation: 残す 4 / 落とす 2 / 実測なし 4" in result.output   # 区分の行は合算
+    assert "合計 2 ファイル / 10 問" in result.output
+
+
+def test_drop_solved_dry_run_writes_nothing(tmp_path):
+    a = _solved_rows(tmp_path, "a.jsonl", "a")
+    out = tmp_path / "unsolved.jsonl"
+    result = runner.invoke(cli.app, ["drop-solved", "--in", str(a), "--out", str(out),
+                                     "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert not out.exists()
+    assert "--dry-run" in result.output
+
+
+def test_drop_solved_refuses_bad_invocations(tmp_path):
+    a = _solved_rows(tmp_path, "a.jsonl", "a")
+    before = a.read_bytes()
+    # --out が無い
+    assert runner.invoke(cli.app, ["drop-solved", "--in", str(a)]).exit_code == 1
+    # --out が入力と同じ (実測の記録を上書きしない)
+    assert runner.invoke(cli.app, ["drop-solved", "--in", str(a), "--out", str(a)]).exit_code == 1
+    # 当たらない入力
+    out = tmp_path / "o.jsonl"
+    assert runner.invoke(cli.app, ["drop-solved", "--in", str(a), "--in",
+                                   str(tmp_path / "missing.jsonl"), "--out", str(out)]).exit_code == 1
+    # 同じ qa_id が2つの入力にある
+    dup = _solved_rows(tmp_path, "dup.jsonl", "a")
+    assert runner.invoke(cli.app, ["drop-solved", "--in", str(a), "--in", str(dup),
+                                   "--out", str(out)]).exit_code == 1
+    assert a.read_bytes() == before and not out.exists()

@@ -126,3 +126,38 @@ def test_kg_path_certification_round_trip():
     loaded = KGPathProvenance.model_validate_json(kp.model_dump_json())
     assert loaded.certified is False
     assert "top-10" in loaded.certification_reason
+
+
+# ---------- 出題元コーパスと関係の種類の明示札 (2026-11-13 設計書2章・5章) ----------
+
+def test_corpus_and_relation_category_default_to_none():
+    qa = _make_qa()
+    assert qa.corpus is None
+    assert qa.kg_relation_category is None
+
+
+def test_old_qa_json_without_new_fields_still_loads():
+    """回帰: corpus / kg_relation_category を持たない既存 JSONL がそのまま読めること。"""
+    old = _make_qa().model_dump(mode="json")
+    old.pop("corpus")
+    old.pop("kg_relation_category")
+    import json
+    loaded = QAItem.model_validate_json(json.dumps(old, ensure_ascii=False))
+    assert loaded.corpus is None
+    assert loaded.kg_relation_category is None
+
+
+def test_corpus_and_relation_category_round_trip():
+    qa = _make_qa(corpus="synthetic", kg_relation_category="identity")
+    loaded = QAItem.model_validate_json(qa.model_dump_json())
+    assert loaded.corpus == "synthetic"
+    assert loaded.kg_relation_category == "identity"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("corpus", "rules"),                     # 引退した就業規則などの値は通さない
+    ("kg_relation_category", "structural"),  # 6種に無い札は通さない
+])
+def test_new_fields_reject_values_outside_the_table(field, value):
+    with pytest.raises(ValidationError):
+        _make_qa(**{field: value})

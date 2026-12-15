@@ -18,7 +18,7 @@ import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Literal, Optional
 
 import numpy as np
 
@@ -28,6 +28,7 @@ from .llm import LLMError, _parse_json, embed as llm_embed, generate as llm_gene
 from .prompts import load_prompt
 from .sampling import compute_embeddings
 from .schema import Chunk, QAItem, RAGAnswerMatch, RAGVerification
+from .tracks.kg_poc import kg_eval_bucket
 
 DEFAULT_PROMPT = "prompts/rag_verify.md"
 DEFAULT_TOP_K = 10   # 2026-08-04: 本番 KG-OFF (fetch20→rerank→top10) に合わせた
@@ -581,7 +582,60 @@ STRICT_RETRIEVAL_MODE = "hybrid_rerank"
 # 「KG が要る」を名乗れない (v1 の3問はここを 3/3 で破ったまま出荷していた)。
 AGGREGATION_COVERAGE_CEILING = 1.0
 
+# 「素の検索付き生成がその問いを解いた」とみなす answer_match の値 (設計書 4-1,
+# 2026-11-13)。multi_hop / versioning の認定は「これに入らない」ことを条件にする。
+# partial は入れない — 主要事実が欠けた答えは、検索付き生成がその問いを解いた
+# とは言えない (派生区分 band v2 が partial を本丸から落とさないのと同じ立場)。
+# 照合できなかった項目 (judge_ok=False) はこの集合と別に不認定へ倒す。
+RAG_SOLVED_MATCHES: frozenset[str] = frozenset({"match"})
+
 _NO_MEASUREMENT_REASON = "実測 (rag-verify) が無いため認定できない"
+_JUDGE_NG_REASON = ("素の検索付き生成の答えを照合できなかった (judge_ok=False) ため認定できない "
+                    "(障害を「解けなかった」と読み替えない)")
+
+
+def _rag_solved_reason(rv: RAGVerification) -> str:
+    return (f"素の検索付き生成が正答 (answer_match={rv.answer_match}) "
+            f"しており、経路を辿らずに解ける")
+
+
+def _answer_gate(rv: RAGVerification) -> Optional[tuple[bool, str]]:
+    """答えの条件。落ちるときは (False, 理由)、通るときは None を返す。
+
+    回答不能 (judge を呼ばず no_match・judge_ok=True) は正規の「解けなかった」として通す。
+    """
+    if not rv.judge_ok:
+        return False, _JUDGE_NG_REASON
+    if rv.answer_match in RAG_SOLVED_MATCHES:
+        return False, _rag_solved_reason(rv)
+    return None
+
+
+# 素の検索付き生成で解けたかどうかの3状態 (設計書 4-3, 2026-11-14)。
+# 出題用の集合からは solved を落とす (cli drop-solved)。unmeasured は「解けない」と
+# 言える実測が無いので、解けない問いの集合には入れない (fail-closed)。
+RagSolvedState = Literal["solved", "unsolved", "unmeasured"]
+RAG_SOLVED_STATE_LABELS: dict[str, str] = {
+    "solved":     "素の検索で正答 (落とす)",
+    "unsolved":   "素の検索で解けない (残す)",
+    "unmeasured": "厳格な検索の実測が無い (残さない)",
+}
+
+
+def rag_solved_state(qa: QAItem) -> str:
+    """厳格2段検索 (上位 k) を渡した素の検索付き生成が、その問いを解いたか。
+
+    - unmeasured: 実測が無い / 厳格2段検索でない / 照合できなかった (judge_ok=False)
+    - solved: answer_match が RAG_SOLVED_MATCHES (match) に入る
+    - unsolved: それ以外 (partial / no_match。回答不能の no_match を含む)
+
+    型・系統は見ない。認定の関門 (certify_kg_items) とは別の軸で、認定は
+    「その型を名乗ってよいか」、こちらは「素の検索で答えが出たか」だけを見る。
+    """
+    rv = qa.rag_verification
+    if rv is None or rv.retrieval_mode != STRICT_RETRIEVAL_MODE or not rv.judge_ok:
+        return "unmeasured"
+    return "solved" if rv.answer_match in RAG_SOLVED_MATCHES else "unsolved"
 
 
 def _weak_mode_reason(rv: RAGVerification) -> str:
@@ -608,7 +662,13 @@ def aggregation_coverage(qa: QAItem) -> Optional[float]:
 
 
 def _certify_multi_hop(qa: QAItem) -> tuple[bool, str]:
-    """終端チャンク ∉ top-k (検索必要性)。命中していれば single_fact へ降格済み。"""
+    """終端チャンク ∉ top-k (検索必要性) **かつ** 素の検索付き生成が正答していない。
+
+    終端が検索で届かなくても、同じ事実が別の文書片にあれば素の検索付き生成は
+    正答できる (段を繋がずに解ける近道)。2026-11-13 の実測で終端不達の4問のうち
+    2問が素の検索で正答していたので、答えの条件を足した (設計書 4-1)。
+    終端が命中していれば single_fact へ降格済み。
+    """
     rv, kp = qa.rag_verification, qa.kg_path
     if rv is None:
         return False, _NO_MEASUREMENT_REASON
@@ -619,15 +679,22 @@ def _certify_multi_hop(qa: QAItem) -> tuple[bool, str]:
     terminal = kp.edges[-1].source_chunk_id
     if terminal in rv.retrieved_chunk_ids:
         return False, f"終端チャンクが top-{rv.top_k} に直接命中 (経路を辿る必要がない)"
-    return True, f"終端チャンクが厳格2段検索の top-{rv.top_k} に入らない"
+    failed = _answer_gate(rv)
+    if failed is not None:
+        return failed
+    return True, (f"終端チャンクが厳格2段検索の top-{rv.top_k} に入らず、"
+                  f"素の検索付き生成も正答していない (answer_match={rv.answer_match})")
 
 
 def _certify_single_fact(qa: QAItem) -> tuple[bool, str]:
     return True, "降格先そのもの (常に認定)"
 
 
-def _certify_aggregation(qa: QAItem) -> tuple[bool, str]:
-    """要素チャンクの top-k 被覆率 < 100%。揃ってしまう星は対照群に落とす。"""
+def _certify_star_coverage(qa: QAItem, *, what: str) -> tuple[bool, str]:
+    """星型の要素チャンクの top-k 被覆率 < 100% で認定する (aggregation / set_difference 共通)。
+
+    what は理由文に出す要素の呼び名 (「要素」「母集合の要素」)。
+    """
     rv = qa.rag_verification
     if rv is None:
         return False, _NO_MEASUREMENT_REASON
@@ -635,13 +702,45 @@ def _certify_aggregation(qa: QAItem) -> tuple[bool, str]:
         return False, _weak_mode_reason(rv)
     coverage = aggregation_coverage(qa)
     if coverage is None:
-        return False, "要素チャンクが特定できない (kg_path.edges が空)"
+        return False, f"{what}チャンクが特定できない (kg_path.edges が空)"
     if coverage < AGGREGATION_COVERAGE_CEILING:
-        return True, (f"要素チャンクの top-{rv.top_k} 被覆率 {coverage:.0%} "
+        return True, (f"{what}チャンクの top-{rv.top_k} 被覆率 {coverage:.0%} "
                       f"< {AGGREGATION_COVERAGE_CEILING:.0%}")
     # 理由文は集計画面・端末にそのまま出るので、cp932 で落ちる記号 (em ダッシュ等) は使わない
-    return False, (f"要素チャンクが全て top-{rv.top_k} に揃う (被覆率 {coverage:.0%}) "
+    return False, (f"{what}チャンクが全て top-{rv.top_k} に揃う (被覆率 {coverage:.0%}) "
                    f"ため、検索だけで解ける星として不認定")
+
+
+def _certify_aggregation(qa: QAItem) -> tuple[bool, str]:
+    """要素チャンクの top-k 被覆率 < 100%。揃ってしまう星は対照群に落とす。"""
+    return _certify_star_coverage(qa, what="要素")
+
+
+def _certify_set_difference(qa: QAItem) -> tuple[bool, str]:
+    """母集合の要素チャンクの top-k 被覆率 < 100% (2026-11-13, 合成のみ)。
+
+    差を取るには母集合を漏れなく集める必要があり、検索だけで母集合が揃う問いは
+    「知識グラフが要る」を名乗れない。判定は aggregation と同じ処理を使う。
+    """
+    return _certify_star_coverage(qa, what="母集合の要素")
+
+
+def _certify_versioning(qa: QAItem) -> tuple[bool, str]:
+    """素の検索付き生成が正答していない (2026-11-13, 合成のみ)。
+
+    旧版と現行は語彙が重なるので検索ではどちらも届きやすく、終端の到達では
+    切れない。現に効く規定を取り違えずに答えられたかどうか (答えの条件) で切る。
+    """
+    rv = qa.rag_verification
+    if rv is None:
+        return False, _NO_MEASUREMENT_REASON
+    if rv.retrieval_mode != STRICT_RETRIEVAL_MODE:
+        return False, _weak_mode_reason(rv)
+    failed = _answer_gate(rv)
+    if failed is not None:
+        return failed
+    return True, (f"厳格2段検索の top-{rv.top_k} を渡しても素の検索付き生成が正答していない "
+                  f"(answer_match={rv.answer_match})")
 
 
 def _certify_traceability(qa: QAItem) -> tuple[bool, str]:
@@ -668,15 +767,19 @@ def _certify_kg_decoy(qa: QAItem) -> tuple[bool, str]:
     return True, "棄権が正解のため検索到達は問わない (常に認定)"
 
 
-# 型別の認定条件。キーは kg_query_type、ただし供給系統が合格条件そのものを
-# 決める kg_missing / kg_decoy は KGPathProvenance.source をキーにする
+# 型別の認定条件。キーは集計区分 (tracks.kg_poc.kg_eval_bucket) で、型に加えて
+# 供給系統が合格条件そのものを決める kg_missing / kg_decoy を持つ
 # (certify_key 参照)。**表に無いキーは不認定** (fail-closed)。
+# kg_missing の multi_hop には答えの条件を掛けない — 系統の目的が拾いもらしの
+# 測定で、認定行は系統で引く (設計書 4-1)。
 CERTIFY_BY_TYPE: dict[str, Callable[[QAItem], tuple[bool, str]]] = {
     "multi_hop": _certify_multi_hop,
     "single_fact": _certify_single_fact,
     "aggregation": _certify_aggregation,
     "traceability": _certify_traceability,
     "negation_exhaustive": _certify_negation_exhaustive,
+    "set_difference": _certify_set_difference,
+    "versioning": _certify_versioning,
     "kg_missing": _certify_kg_missing,
     "kg_decoy": _certify_kg_decoy,
 }
@@ -687,14 +790,14 @@ _UNKNOWN_TYPE_REASON = "認定表に無い型 ({key}) のため不認定 (fail-c
 
 
 def certify_key(qa: QAItem) -> str:
-    """認定表の行を引くキー。供給系統 (kg_missing / kg_decoy) が型より優先する。"""
-    kp = qa.kg_path
-    if kp is None:
+    """認定表の行を引くキー。kg_path が無ければ空文字、あれば集計区分。
+
+    集計区分 (kg_eval_bucket) は供給系統 (kg_missing / kg_decoy) を型より優先する。
+    画面・集計と同じ関数で引き、区分の定義を2か所に持たない (2026-11-13)。
+    """
+    if qa.kg_path is None:
         return ""
-    source = getattr(kp, "source", "kg_covered")
-    if source in ("kg_missing", "kg_decoy"):
-        return source
-    return qa.kg_query_type or ""
+    return kg_eval_bucket(qa) or ""
 
 
 def certify_kg_items(items: list[QAItem]) -> dict[str, int]:
@@ -742,13 +845,103 @@ def certify_kg_items(items: list[QAItem]) -> dict[str, int]:
 
 
 def format_certification_counts(counts: dict[str, int]) -> str:
-    """認定ゲートの内訳を1行に整える (型別内訳はキー名の昇順)。"""
+    """認定ゲートの内訳を1行に整える (型別内訳はキー名の昇順)。
+
+    対象外 (kg_path 無し) と型確定 (multi_hop ⇄ single_fact の書き換え) の件数も出す。
+    以前は rag_verify_batch が型確定を認定の外で先に済ませていたため、型確定の
+    件数がどこにも出なかった (2026-11-13)。
+    """
     detail = " ".join(
         f"{k}={v}" for k, v in sorted(counts.items()) if ":" in k
     )
     return (f"認定 {counts.get('certified', 0)} / "
-            f"不認定 {counts.get('uncertified', 0)}"
+            f"不認定 {counts.get('uncertified', 0)} / "
+            f"対象外 {counts.get('skipped_no_kg_path', 0)} / "
+            f"型確定 {counts.get('type_synced', 0)}"
             + (f" ({detail})" if detail else ""))
+
+
+def _write_jsonl_atomic(out: Path, qas: list[QAItem]) -> None:
+    """同じディレクトリの一時ファイルへ書き切ってから os.replace で置き換える。
+
+    rag_verify_batch と同じ書き方。途中で落ちても元のファイルを壊さない。
+    """
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{out.name}.", suffix=".tmp", dir=out.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            for qa in qas:
+                f.write(qa.model_dump_json() + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, out)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        finally:
+            raise
+
+
+def certification_targets(counts: dict[str, int]) -> int:
+    """認定を書いた件数 (認定 + 不認定)。0 なら書き戻す意味が無い。"""
+    return counts.get("certified", 0) + counts.get("uncertified", 0)
+
+
+def load_and_certify(in_path: Path) -> tuple[list[QAItem], dict[str, int]]:
+    """JSONL を読み、メモリ上で認定ゲートを掛ける (書き込みはしない)。
+
+    複数ファイルの certify は全ファイルをこれで先に読み切ってから書く。途中の
+    ファイルの不正行で止まったとき、前のファイルだけ書き換わった状態を残さないため
+    (2026-11-14)。不正行は ValueError (pydantic の ValidationError を含む) で上げる。
+    """
+    in_path = Path(in_path)
+    qas: list[QAItem] = []
+    with in_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                qas.append(QAItem.model_validate_json(line))
+    return qas, certify_kg_items(qas)
+
+
+def write_certified(
+    in_path: Path,
+    qas: list[QAItem],
+    counts: dict[str, int],
+    out_path: Optional[Path] = None,
+) -> bool:
+    """load_and_certify の結果を書く。書いたら True。
+
+    入力の上書き (out_path 省略) で認定の対象が0件なら書かない。model_dump_json で
+    書き直すと値は同じでも既定値の欄が全行に足されてハッシュが変わり、広い glob で
+    v1 (設計書7章「触らない」) や対象外だけのファイルを巻き込むと凍結ファイルが壊れる
+    (2026-11-14)。--out 指定は別ファイルなので件数にかかわらず書く。
+    """
+    if out_path is None and certification_targets(counts) == 0:
+        return False
+    _write_jsonl_atomic(Path(out_path) if out_path is not None else Path(in_path), qas)
+    return True
+
+
+def certify_file(
+    in_path: Path,
+    out_path: Optional[Path] = None,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """保存済みの JSONL に認定ゲートだけを掛け直す (設計書 4-2, 2026-11-13)。
+
+    保存済みの実測 (rag_verification) だけを読み、検索もモデルも呼ばない。
+    型表を直したときに測り直さずに認定を更新するための入口。
+    - dry_run: 件数を返すだけで書かない
+    - それ以外: out_path (省略時は in_path を上書き) へ一時ファイル → 置き換えで書く。
+      上書きで認定の対象が0件なら書かない (write_certified)
+    返り値は certify_kg_items の件数の内訳。
+    """
+    qas, counts = load_and_certify(in_path)
+    if not dry_run:
+        write_certified(in_path, qas, counts, out_path)
+    return counts
 
 
 def rag_verify_batch(
@@ -850,9 +1043,12 @@ def rag_verify_batch(
                 qa.rag_verification = result
                 if update_labels:
                     apply_measured_retrieval_level(qa)
-                    sync_kg_query_type_from_retrieval(qa)
                     # 認定ゲート: 実測を持っているこの工程で合否を切る。
                     # 不認定でも項目は書き出す (対照群として残す)。
+                    # 型確定 (sync_kg_query_type_from_retrieval) は certify_kg_items の
+                    # 中で掛かる。以前はここで先に単独で呼んでいたため、内訳の
+                    # type_synced が常に 0 で型確定の件数がログに出なかった
+                    # (2026-11-13)。kg_path の無い項目は sync も何もしないので挙動は同じ。
                     for k, v in certify_kg_items([qa]).items():
                         certification[k] = certification.get(k, 0) + v
                 if not result.judge_ok:

@@ -42,6 +42,7 @@ from .tracks.kg_poc import (
     ALL_KG_QUERY_TYPES,
     KG_NOVELTY_DESCRIPTIONS,
     KG_QUERY_TYPE_DESCRIPTIONS,
+    SYNTH_ONLY_QUERY_TYPES,
 )
 
 DEFAULT_PROMPT = "prompts/generate.md"
@@ -105,6 +106,14 @@ def _build_spec_kg_from_cell(rng: random.Random, qt: str, nov: str) -> dict[str,
     }
 
 
+# generate で作ってよい型。合成の雛形でだけ作る型 (集合の差・版改正) は、既定の
+# 等分配分にも --mix にも入れない (設計書2章, 2026-11-13)。素材キー表
+# KG_SAMPLER_KEYS もこの型 × 未知性のセルだけを持つ。
+GENERATABLE_KG_QUERY_TYPES: tuple[str, ...] = tuple(
+    qt for qt in ALL_KG_QUERY_TYPES if qt not in SYNTH_ONLY_QUERY_TYPES
+)
+
+
 def parse_kg_mix(spec: str) -> list[tuple[str, str, int]]:
     """Parse `--mix` string like
         "multi_hop:unknown_relation=5, traceability:procedural_relation=3"
@@ -121,8 +130,13 @@ def parse_kg_mix(spec: str) -> list[tuple[str, str, int]]:
             )
         cell_part, count_part = entry.split("=", 1)
         qt, nov = (s.strip() for s in cell_part.split(":", 1))
-        if qt not in ALL_KG_QUERY_TYPES:
-            raise ValueError(f"unknown kg_query_type '{qt}'. allowed: {ALL_KG_QUERY_TYPES}")
+        if qt in SYNTH_ONLY_QUERY_TYPES:
+            raise ValueError(
+                f"kg_query_type '{qt}' は合成の雛形でだけ作る型で、generate では作らない "
+                f"(合成専用: {SYNTH_ONLY_QUERY_TYPES})。allowed: {GENERATABLE_KG_QUERY_TYPES}"
+            )
+        if qt not in GENERATABLE_KG_QUERY_TYPES:
+            raise ValueError(f"unknown kg_query_type '{qt}'. allowed: {GENERATABLE_KG_QUERY_TYPES}")
         if nov not in ALL_KG_NOVELTY:
             raise ValueError(f"unknown kg_novelty '{nov}'. allowed: {ALL_KG_NOVELTY}")
         try:
@@ -161,8 +175,8 @@ def _build_kg_cell_queue(
         queue.extend(rng.choices(pool, k=deficit))
         rng.shuffle(queue)
         return queue
-    # equal distribution across all 15 cells
-    all_cells = [(qt, nov) for qt in ALL_KG_QUERY_TYPES for nov in ALL_KG_NOVELTY]
+    # equal distribution across all 15 cells (合成専用の型は除く)
+    all_cells = [(qt, nov) for qt in GENERATABLE_KG_QUERY_TYPES for nov in ALL_KG_NOVELTY]
     base, rem = divmod(n, len(all_cells))
     for cell in all_cells:
         queue.extend([cell] * base)

@@ -308,12 +308,34 @@ def score_qa(
 
 # ---------- duplicate detection ----------
 
+def _term_base_qa_id(qa: QAItem) -> str:
+    """表記違いの複製 (設計書6章) なら元の問いの qa_id、複製でなければ空文字。"""
+    sub = qa.kg_path.term_substitution if qa.kg_path is not None else {}
+    return (sub or {}).get("base_qa_id") or ""
+
+
+def _is_term_pair(a: QAItem, b: QAItem) -> bool:
+    """a と b が base_qa_id で結ばれた対の相手か (元の問いと複製、または同じ元の複製どうし)。
+
+    どちらも複製でない問いは、qa_id が同じでも対とみなさない (同じ質問・同じ根拠の
+    重複はこれまでどおり重複判定で落とす)。
+    """
+    base_a, base_b = _term_base_qa_id(a), _term_base_qa_id(b)
+    if not base_a and not base_b:
+        return False
+    return (base_a or a.qa_id) == (base_b or b.qa_id)
+
+
 def _compute_uniqueness(qas: list[QAItem]) -> Optional[list[float]]:
     """バッチ内の他 QA との最大コサイン類似度 (0..1) を返す。
 
     埋め込みが使えなかった場合は **None** を返す (「全件ユニーク」ではない)。
     以前は失敗時に 0.0 を返しており、uniqueness=1.0 として重複判定が全件
     素通りしていた。呼び出し側は None を「未実施」として扱うこと。
+
+    表記違いの対 (base_qa_id で結ばれた元の問いと複製) は、相手との類似度を最大値の
+    計算から外す (2026-11-13, 設計書6章)。始点の語を1つ置き換えただけの対は余弦 0.92 を
+    ほぼ確実に超え、外さないと対の両方が重複として落ちる。対でない問いとの比較は従来どおり。
     """
     try:
         import numpy as np  # type: ignore
@@ -336,6 +358,12 @@ def _compute_uniqueness(qas: list[QAItem]) -> Optional[list[float]]:
     emb = emb / norms
     sim = emb @ emb.T
     np.fill_diagonal(sim, 0.0)
+    variant_rows = [i for i, qa in enumerate(qas) if _term_base_qa_id(qa)]
+    for i in variant_rows:
+        for j in range(len(qas)):
+            if i != j and _is_term_pair(qas[i], qas[j]):
+                sim[i, j] = 0.0
+                sim[j, i] = 0.0
     return sim.max(axis=1).tolist()
 
 

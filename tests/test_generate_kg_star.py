@@ -167,3 +167,66 @@ def test_star_position_spread_filter():
     assert position_of("no_suffix") is None
     # 実測ケース: 131 チャンク差 > 50 → 落ちる側
     assert 433 - 302 > 50
+
+
+def test_generate_from_stars_writes_term_variant_pair(tmp_path: Path, capsys):
+    """表記違いの対 (設計書6章, 2026-11-13): 中心の aliases に別表記があり、
+    質問に正規表記が逐語で出れば、元の問いに続けて複製を同じファイルに書く。
+    複製にも星の検品 (除外枝を除いた素材) が掛かる。"""
+    star = _star()
+    for e in star.edges:
+        e.subject_aliases = ["付属品検査"]
+    result = _qa_result()
+    result["question"] = "附属品検査を実施する際、どのような項目を行う必要がありますか？"
+    chunks_dir = tmp_path / "chunks"
+    _write_chunks(chunks_dir)
+    out = generate_from_stars(
+        [star], chunks_dir, tmp_path / "out",
+        model="gen", provenance_model="judge", kg_snapshot="s",
+        llm=lambda **_: result,
+        compose_llm=lambda **_: _COMPOSE_OK,
+        provenance_llm=lambda **_: {"entailed": True, "reason": "明記"},
+        max_items=1,
+    )
+    lines = out.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2
+    base, variant = (QAItem.model_validate_json(x) for x in lines)
+    assert base.question.startswith("附属品検査を")
+    assert variant.question.startswith("付属品検査を")
+    assert variant.kg_query_type == "aggregation"
+    assert variant.kg_novelty == "unknown_term"
+    assert variant.kg_path.term_substitution["base_qa_id"] == base.qa_id
+    assert variant.kg_path.term_substitution["base_novelty"] == base.kg_novelty
+    assert "wrote 1 QAs (+ 表記違いの複製 1)" in capsys.readouterr().out
+
+
+def test_generate_from_stars_max_items_counts_only_base_questions(tmp_path: Path, capsys):
+    """複製は max_items に数えない (設計書6章) を、素材2本以上の止まる位置で見分ける
+    (2026-11-14)。複製も数える形に戻ると max_items=2 で2行になる。"""
+    def _stars():
+        out = []
+        for rel in ("HAS_STEP", "HAS_ITEM", "CONSISTS_OF"):
+            s = _star()
+            s.relation = rel
+            for e in s.edges:
+                e.predicate = rel
+                e.subject_aliases = ["付属品検査"]
+            out.append(s)
+        return out
+
+    result = _qa_result()
+    result["question"] = "附属品検査を実施する際、どのような項目を行う必要がありますか？"
+    chunks_dir = tmp_path / "chunks"
+    _write_chunks(chunks_dir)
+    out = generate_from_stars(
+        _stars(), chunks_dir, tmp_path / "out",
+        model="gen", provenance_model="judge", kg_snapshot="s",
+        llm=lambda **_: result,
+        compose_llm=lambda **_: _COMPOSE_OK,
+        provenance_llm=lambda **_: {"entailed": True, "reason": "明記"},
+        max_items=2,
+    )
+    lines = out.read_text(encoding="utf-8").splitlines()
+    log = capsys.readouterr().out
+    assert len(lines) == 4, log
+    assert "wrote 2 QAs (+ 表記違いの複製 2)" in log

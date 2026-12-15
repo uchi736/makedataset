@@ -62,8 +62,15 @@ export default function AnalysisTab(props: {
   // KG候補の数え方は isKgCandidate 1本に揃える。answer_match だけで数えると、
   // 判定失敗や回答生成の障害による no_match が混ざり、見出しの数字が中の
   // KPI 板より大きく出て、障害が KG-RAG の優位の証拠として読まれる (監査 rank 40)。
-  const kgCandidates = ragVerified.filter((it) => isKgCandidate(it, t.answerability_pass)).length;
+  const kgCandidateItems = ragVerified.filter((it) => isKgCandidate(it, t.answerability_pass));
+  const kgCandidates = kgCandidateItems.length;
   const kgUnknown = kgItems.filter((it) => it.llm_knowledge === "unknown").length;
+  // 認定の件数は配信側の派生欄 certification_state で数える (certified だけを見ると
+  // 未適用が全部「認定」に見える)。2026-11-13
+  const certName = (s: string) => labels.certification_state_labels[s] ?? s;
+  const nCertified = kgItems.filter((it) => it.certification_state === "certified").length;
+  const nUncertified = kgItems.filter((it) => it.certification_state === "uncertified").length;
+  const nCandCertified = kgCandidateItems.filter((it) => it.certification_state === "certified").length;
 
   return (
     <div>
@@ -85,7 +92,7 @@ export default function AnalysisTab(props: {
       {ragVerified.length > 0 && (
         <Section
           title="RAG検証 (実走)"
-          headline={`検証済 ${ragVerified.length} 件 ・ KG候補 (不一致・照合成立) ${kgCandidates} 件`}
+          headline={`検証済 ${ragVerified.length} 件 ・ KG候補 (不一致・照合成立) ${kgCandidates} 件 (うち${certName("certified")} ${nCandCertified})`}
         >
           <RagVerifyTab items={items} labels={labels} onGoReview={onGoReview} />
         </Section>
@@ -94,7 +101,7 @@ export default function AnalysisTab(props: {
       {kgItems.length > 0 && (
         <Section
           title="KG-PoC (3軸)"
-          headline={`${kgItems.length} 件 ・ LLM未知 ${kgUnknown} 件`}
+          headline={`${kgItems.length} 件 ・ ${certName("certified")} ${nCertified} / ${certName("uncertified")} ${nUncertified} 件 ・ LLM未知 ${kgUnknown} 件`}
         >
           <KgTab items={items} labels={labels} />
         </Section>

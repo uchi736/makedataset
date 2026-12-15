@@ -91,6 +91,45 @@ export interface RagVerification {
 
 export type Track = "all" | "general" | "kg_poc";
 
+// ===== KG 経路 (schema.KGPathProvenance) =====
+
+export interface KGPathEdgeProvenance {
+  subject: string;
+  predicate: string;
+  object: string;
+  source_chunk_id: string;
+  extraction_count?: number;
+  verification_reason: string;
+}
+
+export type KGPathSource = "kg_covered" | "kg_missing" | "kg_decoy";
+export type KGPathShape = "chain" | "star" | "exclusion";
+
+export interface KGPathProvenance {
+  snapshot_id: string;
+  path_text: string;
+  edges: KGPathEdgeProvenance[];
+  verifier_model: string;
+  verified_at: string;
+  source: KGPathSource;
+  shape: KGPathShape;
+  composition_reason?: string;
+  term_substitution?: Record<string, string>;
+  // 既定 true は「ゲート未適用」でもある。画面は certified を直接読まず、
+  // 配信側が出す certification_state (派生欄) で状態を見る。
+  certified: boolean;
+  certification_reason: string;
+}
+
+/** 認定の状態 (tracks/kg_poc.CertificationState)。判定は Python 側
+    (webapi/service.kg_derived_fields) が済ませて項目に載せる。ここで
+    certified と理由から状態を組み直さない (論理の二重化を避ける, 2026-11-13)。 */
+export type CertificationState = "not_applicable" | "pending" | "certified" | "uncertified";
+
+export const ALL_CERTIFICATION_STATES = enumValues<CertificationState>({
+  not_applicable: true, pending: true, certified: true, uncertified: true,
+});
+
 export interface QAItem {
   qa_id: string;
   question: string;
@@ -110,6 +149,18 @@ export interface QAItem {
   kg_novelty?: string | null;
   llm_knowledge?: LLMKnowledge | null;
   rag_verification?: RagVerification | null;
+  kg_path?: KGPathProvenance | null;
+  // 関係の種類の明示札 (辺を持たない問い用の上書き)。普段は派生欄を読む
+  kg_relation_category?: string | null;
+  // 出題元のコーパス (plant / synthetic)。未設定は null (旧データ)
+  corpus?: string | null;
+  // ---- 配信側が付ける派生欄 (webapi/service.kg_derived_fields) ----
+  // 集計区分: おとり・グラフに無い参照は型より系統が優先 (一般系統は null)
+  kg_eval_bucket: string | null;
+  certification_state: CertificationState;
+  certification_reason: string;
+  relation_categories: string[];
+  primary_relation_category: string | null;
   generation: { model: string; prompt_version: string; generated_at: string };
   filter_scores: FilterScores;
   review_status: ReviewStatus;
@@ -160,6 +211,17 @@ export interface Labels {
   kg_novelty_labels: Record<string, string>;
   kg_novelty_descriptions: Record<string, string>;
   llm_knowledge_labels: Record<string, string>;
+  // KG-PoC の派生軸 (2026-11-13)
+  all_kg_eval_buckets: string[];
+  kg_eval_bucket_labels: Record<string, string>;
+  kg_eval_bucket_descriptions: Record<string, string>;
+  all_certification_states: CertificationState[];
+  certification_state_labels: Record<string, string>;
+  all_kg_relation_categories: string[];
+  kg_relation_category_labels: Record<string, string>;
+  kg_relation_category_descriptions: Record<string, string>;
+  all_corpus: string[];
+  corpus_labels: Record<string, string>;
   targets: {
     search_diff: Record<string, number>;
     answer_diff: Record<string, number>;

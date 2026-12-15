@@ -178,6 +178,11 @@ LOO_DEMOTABLE_BY_TYPE: dict[str, bool] = {
     "aggregation":         True,
     "traceability":        True,
     "negation_exhaustive": True,
+    # 合成の雛形でだけ作る型 (2026-11-13)。正解は生成器の表から決定論的に組み、
+    # 母集合の全要素・旧版と現行の両方が根拠に要るので LOO では動かさない
+    # (設計書 型別定義表の LOO 列「しない」)。
+    "set_difference":      False,
+    "versioning":          False,
 }
 
 # 降格を見送った履歴の見出し。同じ理由を何度も書き足さないための目印でもある。

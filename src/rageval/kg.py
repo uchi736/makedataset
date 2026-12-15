@@ -66,6 +66,21 @@ def _surface_forms(raw: Any, fallback: str) -> list[str]:
     return out
 
 
+def _aliases(raw: Any) -> list[str]:
+    """ノードの aliases 属性 (別表記の文字列リスト) を、空要素と重複を除いて返す。
+
+    表記違いの対 (設計書6章, 2026-11-13) の別表記の出どころ。surface_forms と違い
+    ノード id を足さない (正規表記は PathEdge.subject が持つ)。surface_forms と同じく
+    文字列化されたリストで入っていても読めるよう、展開は _surface_forms に寄せる。
+    """
+    out: list[str] = []
+    for a in _surface_forms(raw, ""):
+        a = a.strip()
+        if a and a not in out:
+            out.append(a)
+    return out
+
+
 @dataclass
 class PathEdge:
     subject: str
@@ -75,6 +90,13 @@ class PathEdge:
     extraction_count: int = 0
     subject_forms: list[str] = field(default_factory=list)
     object_forms: list[str] = field(default_factory=list)
+    # ノードの aliases 属性 (2026-11-13, 設計書6章)。表記違いの対の別表記だけに使う。
+    # subject_forms / object_forms に混ぜないのは、それらが段0の裏付け候補・始点閉包・
+    # 中間露出の検品の照合語でもあり、混ぜると素材の選び方と検品の挙動が変わるため。
+    # surface_forms は実体節の大半で空、search_keys と SAME_AS は意味の壊れた別表記
+    # (破壊じん性試験→破壊性試験、低水位警報装置=低水位燃料遮断装置) が混じるので読まない。
+    subject_aliases: list[str] = field(default_factory=list)
+    object_aliases: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -287,6 +309,7 @@ WHERE e1.source_chunks IS NOT NULL AND e2.source_chunks IS NOT NULL
   AND ($allowed IS NULL OR (type(e1) IN $allowed AND type(e2) IN $allowed))
 RETURN a.id AS a, type(e1) AS r1, b.id AS b, type(e2) AS r2, c.id AS c,
        a.surface_forms AS a_sf, b.surface_forms AS b_sf, c.surface_forms AS c_sf,
+       a.aliases AS a_al, b.aliases AS b_al, c.aliases AS c_al,
        e1.source_chunks AS sc1, e2.source_chunks AS sc2,
        coalesce(e1.extraction_count, 1) AS ec1, coalesce(e2.extraction_count, 1) AS ec2,
        coalesce(b.pagerank, 0.0) AS b_pr,
@@ -354,9 +377,15 @@ def iter_two_hop_paths(
         a_sf = _surface_forms(r["a_sf"], r["a"])
         b_sf = _surface_forms(r["b_sf"], r["b"])
         c_sf = _surface_forms(r["c_sf"], r["c"])
+        # aliases は列が無い行 (旧い呼び出し・テストの代役) でも落ちないよう get で読む
+        a_al = _aliases(r.get("a_al"))
+        b_al = _aliases(r.get("b_al"))
+        c_al = _aliases(r.get("c_al"))
         path = KGPath(edges=[
-            PathEdge(r["a"], r["r1"], r["b"], list(r["sc1"] or []), r["ec1"], a_sf, b_sf),
-            PathEdge(r["b"], r["r2"], r["c"], list(r["sc2"] or []), r["ec2"], b_sf, c_sf),
+            PathEdge(r["a"], r["r1"], r["b"], list(r["sc1"] or []), r["ec1"], a_sf, b_sf,
+                     subject_aliases=a_al, object_aliases=b_al),
+            PathEdge(r["b"], r["r2"], r["c"], list(r["sc2"] or []), r["ec2"], b_sf, c_sf,
+                     subject_aliases=list(b_al), object_aliases=c_al),
         ])
         if chunk_texts is not None and not passes_start_closure(path, chunk_texts):
             continue
@@ -461,6 +490,7 @@ def iter_star_groups(
           AND type(e) IN $dep
         RETURN a.id AS center, type(e) AS rel, b.id AS branch,
                a.surface_forms AS a_sf, b.surface_forms AS b_sf,
+               a.aliases AS a_al, b.aliases AS b_al,
                e.source_chunks AS sc,
                coalesce(e.extraction_count, 1) AS ec
         LIMIT $limit
@@ -474,7 +504,9 @@ def iter_star_groups(
         a_sf = _surface_forms(r["a_sf"], r["center"])
         b_sf = _surface_forms(r["b_sf"], r["branch"])
         edge = PathEdge(r["center"], r["rel"], r["branch"],
-                        list(r["sc"] or []), r["ec"], a_sf, b_sf)
+                        list(r["sc"] or []), r["ec"], a_sf, b_sf,
+                        subject_aliases=_aliases(r.get("a_al")),
+                        object_aliases=_aliases(r.get("b_al")))
         groups.setdefault((r["center"], r["rel"]), []).append(edge)
 
     emitted = 0
@@ -530,6 +562,7 @@ def iter_excludes_edges(
           AND NOT any(l IN labels(b) WHERE l IN $excluded)
         RETURN a.id AS a, b.id AS b,
                a.surface_forms AS a_sf, b.surface_forms AS b_sf,
+               a.aliases AS a_al, b.aliases AS b_al,
                e.source_chunks AS sc, coalesce(e.extraction_count, 1) AS ec
         ORDER BY ec DESC
         LIMIT $limit
@@ -538,6 +571,8 @@ def iter_excludes_edges(
         edge = PathEdge(
             r["a"], "EXCLUDES", r["b"], list(r["sc"] or []), r["ec"],
             _surface_forms(r["a_sf"], r["a"]), _surface_forms(r["b_sf"], r["b"]),
+            subject_aliases=_aliases(r.get("a_al")),
+            object_aliases=_aliases(r.get("b_al")),
         )
         if chunk_texts is not None and not candidate_support_chunks(edge, chunk_texts):
             continue

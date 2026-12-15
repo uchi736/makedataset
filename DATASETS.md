@@ -1,6 +1,6 @@
 # データセット台帳
 
-最終更新: 2026-07-29
+最終更新: 2026-11-14
 
 **このファイルの役割**: `data/` に何があるか、どれが現役か、何から作られたかを1枚で確定させる。
 評価結果側（どの数字を引用してよいか）の台帳は `C:/work/RAG/graphrag/_bench/plant/MANIFEST.md`。
@@ -31,6 +31,41 @@
 通しておらず（`reviewed_by: null`）、後から見つかった正解データの誤りを機械＋LLMで直したもの。
 `dataset_kg_synth_v1` は人手未通過だが、正解がテンプレートから決定論的に組み立てられているため
 正解の正しさは構造的に保証されている。
+
+### KG 経路方式の設問セット (kg-generate 由来、2026-08-06 確定 / 2026-11-14 認定)
+
+44問を1組として扱う。全問 `kg_path` 付き (手書き4問を除く)。評価の観点と認定条件は `kg_poc_design.md`。
+
+| ファイル | 件数 | review_status | 正解参照 | コーパス | 認定 (2026-11-14) |
+|---|---|---|---|---|---|
+| `data/kg_covered_v3/*.filtered.jsonl` (8ファイル) | 28 | pending 28 | 38 | `data/chunks_plant/` | 認定 23 / 不認定 5 (multi_hop 2, aggregation 3) |
+| `data/kg_missing_v1/*.filtered.jsonl` | 3 | pending 3 | 6 | `data/chunks_plant/` | 認定 3 |
+| `data/kg_decoy_v1/*.filtered.jsonl` (3ファイル) | 9 | pending 9 | 17 | `data/chunks_plant/` | 認定 9 |
+| `data/kg_manual_v6/batch_manual_20260729.filtered.jsonl` | 4 | pending 4 | 8 | `data/chunks_plant/` | 対象外 4 (kg_path 無し) |
+
+- 認定は `rageval certify` で `kg_path.certified` / `certification_reason` に書き込んだ (測り直しなし)。
+  書き換えたのはこの2欄だけで、44問すべてで突き合わせ済み。掛ける前の原本は `data/archive/pre_certify_20261114/` (SHA256SUMS つき)。
+- 本番ベンチ (graphrag 側) の型別集計はまだ認定・集計区分に揃っていない。
+- `data/kg_covered_v1` / `v2`、`kg_agg_v1`、`kg_path_v1`、`kg_pilot_*` は44問に入らない試作。
+
+### 出題用: 素の検索で解けない問いだけ (`data/kg_unsolved_v1/`)
+
+| ファイル | 件数 | 元 | 作り方 |
+|---|---|---|---|
+| `data/kg_unsolved_v1/dataset_kg_unsolved_v1.jsonl` | 22 | 上の44問 | `rageval drop-solved` (2026-11-14)。厳格2段検索・上位10件の素の検索付き生成が正答した18問と、厳格な検索の実測が無い手書き4問を除いた |
+
+- 区分の内訳: おとり 8、traceability 4、単一事実 3、multi_hop 2、参照漏れ 2、否定・網羅 2、集約 1。
+- 元の44問のファイルは実測の記録として全問を残してある。判定モデルを替えて測り直したら作り直す。
+
+### 合成 v2 (`data/kg_synth_v2/`)
+
+| ファイル | 件数 | review_status | 正解参照 | コーパス | PGVector コレクション |
+|---|---|---|---|---|---|
+| `data/kg_synth_v2/dataset_kg_synth_v2.jsonl` | 93 | pending 93 | 159 | `data/chunks_synth/` | `synth_v1` (コーパスは同一) |
+
+- `scripts/gen_synth_qa.py` (LLM 不使用、`synth_qa_v2.0`)。v1 の77問は質問・正解・根拠・型・未知性・qa_id が同一で、
+  `kg_path` (正解辺から導出) と `corpus=synthetic` を足した。新規16問 = 集合の差 8 + 版・改正 8 (合成でだけ作る型)。
+- **未実測・認定未適用**。`rag-verify` の前に certify を掛けると、実測の無い multi_hop・集合の差・版・改正は不認定に倒れる。v1 は本番ベンチの比較が結びついているので触っていない。
 
 ### コーパス実測値
 

@@ -40,6 +40,7 @@ from rageval.schema import (
     EvidenceStrictness,
     LeakageVerdict,
     OutputType,
+    QAItem,
     RAGAnswerMatch,
     ReasoningComplexity,
     RetrievalDifficulty,
@@ -47,13 +48,20 @@ from rageval.schema import (
     SourceStructure,
 )
 from rageval.tracks.kg_poc import (
+    ALL_KG_EVAL_BUCKETS,
     ALL_KG_NOVELTY,
     ALL_KG_QUERY_TYPES,
+    ALL_KG_RELATION_CATEGORIES,
     ALL_LLM_KNOWLEDGE,
+    CERTIFICATION_STATE_LABELS,
+    CERTIFICATION_STATES,
+    KG_EVAL_BUCKET_LABELS,
     KG_NOVELTY_DESCRIPTIONS,
     KG_NOVELTY_LABELS,
     KG_QUERY_TYPE_DESCRIPTIONS,
     KG_QUERY_TYPE_LABELS,
+    KG_RELATION_CATEGORY_DESCRIPTIONS,
+    KG_RELATION_CATEGORY_LABELS,
     LLM_KNOWLEDGE_LABELS,
 )
 
@@ -103,6 +111,45 @@ EVIDENCE_LABELS = {
     "hier-ref":    "単一根拠",
     "coord-ref":   "並列根拠",
     "multi-ref":   "複数根拠厳密",
+}
+
+# ---------------- KG-PoC の派生軸 (設計書3章・4-2・5章, 2026-11-13) ----------------
+# 集計区分・認定の状態・関係の種類の値と表示名の正本は tracks/kg_poc.py。ここは並べて
+# 配るだけ。判定 (どの区分か・どの状態か) は webapi/service.kg_derived_fields が
+# Python 側で済ませて項目に載せるので、画面は同じ論理を書き直さない。
+
+# 集計区分の定義文。型の行は型の定義文をそのまま引き、系統の行 (グラフに無い参照・
+# おとり) だけをここで持つ。系統の問いは型の札を借りているので (おとり = 否定・網羅、
+# kg_missing = multi_hop / single_fact)、型の定義文を出すと確かめている力を取り違える。
+# 系統を kg_poc に足して定義文を書き忘れると空文字になり、凍結試験が落ちる。
+_SOURCE_BUCKET_DESCRIPTIONS: dict[str, str] = {
+    "kg_missing": "文書名と条番号で明示的に参照しているのに、知識グラフに繋がりが無い対。"
+                  "グラフの拾いもらしを測る (常に認定)",
+    "kg_decoy":   "似ているが、参照もグラフ上の繋がりも無い対。関係が無いと断る (棄権する) "
+                  "のが正解 (常に認定)",
+}
+KG_EVAL_BUCKET_DESCRIPTIONS: dict[str, str] = {
+    b: KG_QUERY_TYPE_DESCRIPTIONS.get(b) or _SOURCE_BUCKET_DESCRIPTIONS.get(b, "")
+    for b in ALL_KG_EVAL_BUCKETS
+}
+
+
+def _literal_values(annotation: Any) -> tuple[str, ...]:
+    """Optional[Literal[...]] の注釈から Literal の値だけを取り出す。"""
+    out: list[str] = []
+    for arg in get_args(annotation):
+        if arg is type(None):
+            continue
+        inner = get_args(arg)
+        out.extend(inner if inner else [arg])
+    return tuple(out)
+
+
+# 出題元のコーパス (QAItem.corpus)。並びは schema の注釈から導く。
+ALL_CORPUS: tuple[str, ...] = _literal_values(QAItem.model_fields["corpus"].annotation)
+CORPUS_LABELS = {
+    "plant":     "プラント文書",
+    "synthetic": "合成文書",
 }
 
 # ---------------- 診断3軸 (項目の正本は schema.py のモデル) ----------------
@@ -265,6 +312,18 @@ def build_labels() -> dict[str, Any]:
         "kg_novelty_descriptions": dict(KG_NOVELTY_DESCRIPTIONS),
         "all_llm_knowledge": list(ALL_LLM_KNOWLEDGE),
         "llm_knowledge_labels": dict(LLM_KNOWLEDGE_LABELS),
+        # KG-PoC の派生軸 (2026-11-13)。KG タブの行列の行は集計区分で引く
+        # (おとりが否定・網羅に、kg_missing が multi_hop に混ざらないように)。
+        "all_kg_eval_buckets": list(ALL_KG_EVAL_BUCKETS),
+        "kg_eval_bucket_labels": dict(KG_EVAL_BUCKET_LABELS),
+        "kg_eval_bucket_descriptions": dict(KG_EVAL_BUCKET_DESCRIPTIONS),
+        "all_certification_states": list(CERTIFICATION_STATES),
+        "certification_state_labels": dict(CERTIFICATION_STATE_LABELS),
+        "all_kg_relation_categories": list(ALL_KG_RELATION_CATEGORIES),
+        "kg_relation_category_labels": dict(KG_RELATION_CATEGORY_LABELS),
+        "kg_relation_category_descriptions": dict(KG_RELATION_CATEGORY_DESCRIPTIONS),
+        "all_corpus": list(ALL_CORPUS),
+        "corpus_labels": dict(CORPUS_LABELS),
         "targets": TARGETS,
         "checklist_general": CHECKLIST_GENERAL,
         "checklist_kg": CHECKLIST_KG,

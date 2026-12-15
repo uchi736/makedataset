@@ -341,9 +341,24 @@ def test_loo_demotable_table_covers_every_kg_query_type():
 
 
 def test_loo_demotion_policy_reads_the_table_not_a_hand_written_list():
-    from rageval.answer_grounding import loo_demotion_policy
+    from rageval.answer_grounding import LOO_DEMOTABLE_BY_TYPE, loo_demotion_policy
+    for qt, demotable in LOO_DEMOTABLE_BY_TYPE.items():
+        assert loo_demotion_policy(_qa_for_demote(qt=qt)).allowed is demotable, qt
+
+
+def test_loo_table_keeps_audited_values_and_synth_only_types_are_not_demoted():
+    """降格できる型の表は 98a69b4 の監査時点の値を保つ。合成専用の2型は降格しない。
+
+    kg_path 付きの問いは型にかかわらず loo_demotion_policy が止めるので、この表が
+    効くのは kg_path の無い問い (generate 由来・手書き) だけ。設計書4章の LOO 列は
+    kg_path 付きの問いについての記述。
+    """
+    from rageval.answer_grounding import LOO_DEMOTABLE_BY_TYPE, loo_demotion_policy
+    assert {t for t, ok in LOO_DEMOTABLE_BY_TYPE.items() if ok} == {
+        "multi_hop", "aggregation", "traceability", "negation_exhaustive"}
     assert loo_demotion_policy(_qa_for_demote(qt="aggregation")).allowed is True
-    assert loo_demotion_policy(_qa_for_demote(qt="single_fact")).allowed is False
+    for qt in ("set_difference", "versioning", "single_fact"):
+        assert loo_demotion_policy(_qa_for_demote(qt=qt)).allowed is False, qt
 
 
 def test_unregistered_query_type_is_not_demoted_and_reason_is_recorded():

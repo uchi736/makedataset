@@ -4,7 +4,7 @@ import { fetchEvidence, postReview } from "../api";
 import { REVIEW_STATUS_COLORS } from "../colors";
 import type { EvidenceResponse, Labels, QAItem, ReviewStatus } from "../types";
 import { isKg, itemKey, pct, statusCounts, truncate } from "../util";
-import { DiagTags, QAChips, StatusBadge } from "./DetailPanel";
+import { DiagTags, KgFacts, QAChips, StatusBadge } from "./DetailPanel";
 
 function HighlightedText({ text, spans }: { text: string; spans: [number, number][] }) {
   if (!spans.length) return <>{text}</>;
@@ -471,16 +471,13 @@ export default function ReviewTab(props: {
           </div>
 
           <details className="raw-json">
-            <summary>詳細 (難易度根拠・診断タグ・判定LLMスコア・生JSON)</summary>
+            <summary>詳細 (難易度根拠・区分と認定・診断タグ・判定LLMスコア・生JSON)</summary>
             <div className="card" style={{ marginTop: 8 }}>
               {qa.difficulty_rationale && (
                 <p style={{ fontSize: 12.5 }}><b>難易度根拠:</b> {qa.difficulty_rationale}</p>
               )}
-              {kg && qa.kg_query_type && (
-                <p style={{ fontSize: 12.5 }}>
-                  <b>クエリ型の定義:</b> {labels.kg_query_type_descriptions[qa.kg_query_type] ?? ""}
-                </p>
-              )}
+              {/* 区分の定義文 (おとり・グラフに無い参照は系統の説明)・認定と理由・関係の種類・コーパス */}
+              {kg && <KgFacts qa={qa} labels={labels} />}
               {kg && qa.kg_novelty && (
                 <p style={{ fontSize: 12.5 }}>
                   <b>未知性の定義:</b> {labels.kg_novelty_descriptions[qa.kg_novelty] ?? ""}
