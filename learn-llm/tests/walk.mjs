@@ -1,5 +1,5 @@
 // 使い方: node learn-llm/tests/walk.mjs [章のid[/節のid],…] [390x664,720x560]
-//   環境変数 SHOT=置き場所 … どのカードも、開いた直後・予想のあと・めあてのあとの画面を写真に残す / DARK=1 … 暗い画面で
+//   環境変数 SHOT=置き場所 … どのカードも、開いた直後・予想のあと・めあてのあとの画面を写真に残す / DARK=1 … 暗い画面で / CONTRAST=1 … 字と下地の明るさの差も測る (動きは減らす)
 // 新しい形の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
 //   ・スマホの高さでも、図がカードに隠れない / 横にはみ出さない / 小さすぎる字や押しにくい所がない
 //   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
@@ -11,6 +11,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contrast } from "./contrast.mjs";
 import { launch } from "./page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), want = process.argv[2]?.split(","), sizes = (process.argv[3] || "390x664,720x560").split(",").map((s) => s.split("x").map(Number));
@@ -33,7 +34,7 @@ const measure = () => {
 /** 節を1つ、1枚ずつ進む (only は節の番号。0から) */
 async function walk(id, size, only) {
   const file = join(here, "walk", id + ".mjs"), how = existsSync(file) ? (await import(file)).default : {};
-  const p = await browser.newPage({ viewport: { width: size[0], height: size[1] }, colorScheme: scheme });
+  const p = await browser.newPage({ viewport: { width: size[0], height: size[1] }, colorScheme: scheme, reducedMotion: process.env.CONTRAST ? "reduce" : "no-preference" });
   let at = "";
   const say = (t) => bad.push(`${at} ${size.join("×")}: ${t}`);
   p.on("pageerror", (e) => say("例外 " + e.message.slice(0, 200)));
@@ -51,6 +52,7 @@ async function walk(id, size, only) {
       let shots = 0;
       const look = async (when) => {
         if (SHOT) await p.screenshot({ path: join(SHOT, `${id}-${k + 1}-${i + 1}-${shots++}-${size[0]}.png`) });
+        if (process.env.CONTRAST) for (const x of await contrast(p)) say(`${when}: 字が読みにくい ${x}`);
         const m = await p.evaluate(measure);
         if (m.over > 0) say(`${when}: 横に${m.over}pxはみ出している`);
         if (m.hide > 6) say(`${when}: 図の下${m.hide}pxが、カードか画面の外に隠れる (図の高さ ${m.high}px)`);
