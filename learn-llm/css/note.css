@@ -363,7 +363,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-goals b { margin-left: .2em; white-space: nowrap; font: 700 var(--fs-tick)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .card-goals b:empty { display: none; }
 /* 結果の一文: 本物の値を入れる。b はモデルが返した値 (朱)、i は学ぶ人が動かしたもの (藍) */
-.card-result { display: grid; gap: 4px; padding: 1px 0 1px 11px; border-left: 3px solid var(--pencil2); font-size: var(--fs-body); line-height: 1.66; }
+.card-result { display: grid; gap: 4px; padding: 1px 0 1px 11px; border-left: 3px solid var(--pencil2); font-size: var(--fs-body); line-height: 1.66; word-break: auto-phrase; }
 .card-result:empty { display: none; }
 .card-result b { font-weight: 700; color: var(--shu-ink); }
 .card-result i { font-style: normal; font-weight: 700; color: var(--ai); }

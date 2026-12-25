@@ -487,7 +487,7 @@
             if (focus) ask.tiles.find((e) => e.matches("button"))?.focus({ preventScroll: true });
             const d = calc(who);
             ctx.done("other");
-            ctx.result(h("i", `「${WHO[who]}」`), "のことを聞きました。答えたのは、指示学習のあとの豆LLMだけです。", h("b", `「${tok.decode(d.b.filter((id) => id !== tok.eos))}」`));
+            ctx.result(h("i", `「${WHO[who]}」`), "でも、指示学習のあとの豆LLMだけが、", h("b", `「${tok.decode(d.b.filter((id) => id !== tok.eos))}」`), "と答えました。");
           }
           const flip = F.push("裏側を見る", () => {
             st.back = !st.back; drawB();

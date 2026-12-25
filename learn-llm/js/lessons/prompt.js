@@ -687,7 +687,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             const name = STAGE.find((x) => x[0] === id)[1], n = kinds(now, id);
             if (o[id]) return ctx.result(h("i", name), "は、プロンプトに書いた段です。そろわない段を探してください。");
             ctx.done("loose");
-            ctx.result(name, "は", h("b", `${n}通り`), "です。プロンプトに書いていないので、豆LLMが1本ごとに決めました。");
+            ctx.result(name, "は", h("b", `${n}通り`), "です。書いていない段は、豆LLMが1本ごとに決めます。");
           }
           return {
             el,
