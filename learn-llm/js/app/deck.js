@@ -1,19 +1,24 @@
 /* 節の画面 (第2版)。舞台 (図) が1つと、カードが1枚ずつ。カードは「見る → 予想する → さわる → 分かる」の順に進む。
-   shell.js の章の画面 (M.pages.lesson) を包んで差しかえる。新しい形の節 (cards がある) はここで開き、
-   もとの形の節 ({text, tasks, lab, point}) と確認テストは、もとの画面にそのまま渡す。章は1つずつ移せる。
+   shell.js の章の画面 (M.pages.lesson) を包んで差しかえる。もとの形の節 ({text, tasks, lab, point}) も、同じ枠で開く (modern)。
+   確認テストは、もとの画面に渡す。
+
+   決まり: スマホの高さ (390×664) で、図・押す所・結果が、送らずに見えること。
+     - 舞台の中身は、幅390のとき高さ350pxまで。伸びる中身 (書かせた話、会話) は、部品の側で高さを止める
+     - 文の場所は1つ。はじめは「say」、結果が出たら結果の一文に入れかわる (幅が広いときは両方が見える)
+     - 予想を選ぶまで、答えを見せない。動きの途中で先へ進んでも、速く続けて押しても、図と文が正しい状態になること
 
    節の書き方 (js/lessons/<章>.js の steps の1つ)
      { id, title, figure, deep, cards: [カード…], scene(ctx), more }
-       title   節の題 (18字まで) / figure 図の名前 (14字まで。舞台の左上と、読み上げに出る) / deep: true 発展の節 (飛ばしても章は終わる)
+       title   節の題 (18字まで。舞台の枠に、いつも出る) / figure 図の名前 (読み上げに使う) / deep: true 発展の節 (飛ばしても章は終わる)
        more    { title, html }  たたんだ「もう一歩」(250字まで)。「分かる」カードから開く
    カード (1節に4〜7枚。「さわる」を1枚以上。最後は「分かる」)
-     { kind: "see",   say, sub }                           見る。文1つ (60字) と添え書き1つ (60字)
-     { kind: "guess", say, key, options: ["…", "…"] }      予想する。札は3つまで (1つ18字)。選ぶと scene の pick が呼ばれ、図が本物の答えを見せる
-     { kind: "touch", say, goals: [{ id, t }] }            さわる。めあては2つまで (1つ16字)。できたら ctx.done(id) で朱の丸
-     { kind: "got",   say, sub, big: { as, t }, work }     分かる。say は要点 (50字。大事な所を <mark> で囲む)
+     { kind: "see",   say }                                見る。図が見せていることを1文で (44字まで)
+     { kind: "guess", say, key, options: ["…", "…"] }      予想する。問い1つ (44字まで) と、札3つまで (1つ18字)。選ぶと scene の pick が呼ばれ、図が本物の答えを見せる
+     { kind: "touch", say, goals: [{ id, t }] }            さわる。やること (44字まで) と、めあて2つまで (1つ16字。目標のあるものに)。できたら ctx.done(id) で朱の丸
+     { kind: "got",   say, sub, big: { as, t }, work }     分かる。say は要点 (50字。大事な所を <mark> で囲む)。sub は補足 (50字。省ける)
                                                            big は「大きなモデルでは」。as: "same" 同じ / "partly" 向きは同じ、程度が違う / "mame" 豆LLMだけ。t は理由 (50字)
                                                            work は「仕事では」に続く1文 (50字。省ける)
-     文の中では [[token|トークン]] (用語集の印) と [[ch:chat]] (その章の番号と題。押すと開く) が使える
+     文の中では [[token|トークン]] (用語集の印) と、[[ch:chat]] (その章の番号と題)・[[no:chat]] (番号だけ) が使える
    舞台  scene(ctx) は { el, to(i, { from }), pick(key, k) } を返す (async でよい)
      el    舞台に置く要素 (fig.scene で作る)。節に1つだけ。カードが進んでも同じ図が動き、伸び、入れかわる
      to    i 枚目のカードの状態にする (from は直前のカードの番号。開いた直後は undefined)。行き来しても同じ状態になるように書く
@@ -22,14 +27,16 @@
      ctx.model("base") / ctx.records() / ctx.tok   豆LLM (promise)、訓練の記録、トークナイザー
      ctx.state                                     この節の入れ物。画面を行き来しても残る (「やり直す」で空になる)
      ctx.signal                                    節を離れると中止になる。待つ処理のあとは if (ctx.signal.aborted) return;
+     ctx.alive()                                   関数を返す。その関数は、いまのカードが出ているあいだだけ true。
+                                                   const ok = ctx.alive(); await …; if (!ok()) return; のように、待つ処理のあとで確かめる
      ctx.at / ctx.card                             いまのカードの番号と、その定義
      ctx.guess(key)                                その予想で選んだ番号 (まだなら undefined)
      ctx.done(id)                                  めあてを1つ達成した (記録の鍵は「節の id.めあての id」)
      ctx.count(id, "3/5")                          めあての横に、進み具合を書く
-     ctx.result(…中身)                             カードの「結果の一文」を書く (70字まで)。h("b", …) は朱 = モデルが返した値、h("i", …) は藍 = 学ぶ人が動かしたもの。引数なしで消す
+     ctx.result(…中身)                             結果の一文を書く (44字まで。本物の値を2つ入れるときだけ60字)。h("b", …) は朱 = モデルが返した値、h("i", …) は藍 = 学ぶ人が動かしたもの。引数なしで消す
      ctx.tools(…ボタン)                            図のどこにも付かない押すボタンを、カードの中 (親指の届く所) に置く
      ctx.reveal(el)                                狭い画面で、el がカードに隠れていたら、見える所まで図を送る (画面を送るのは、この仕組みだけにする)
-   章 (M.lesson の第2引数) に足せる欄: keywords (標準の言葉の札)、tomorrow (「あす使うなら」3行) */
+   章 (M.lesson の第2引数) に足せる欄: keywords (標準の言葉の札。3つまで)、tomorrow (「あす使うなら」3行) */
 (function (M) {
   "use strict";
   const { h, s, put, store, fig } = M;
@@ -40,9 +47,9 @@
 
   /* ------------------------------------------------ 文の中の印 */
 
-  /** [[ch:chat]] を、その章の番号と題に直す。章の並びを変えても、番号は付いてくる */
+  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる */
   const rich0 = M.rich;
-  M.rich = (html) => rich0(String(html).replace(/\[\[ch:([\w-]+)\]\]/g, (_, id) => { const i = M.flat.findIndex((l) => l.id === id); return i < 0 ? "（準備中の章）" : `<a class="ch" href="#l-${id}">${i + 1}章「${M.flat[i].title}」</a>`; }));
+  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}">${M.no(id)}章${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）")));
 
   /** 新しい形の節に、もとの画面 (確認テストの「この章の要点」と、Claude への質問) が読む欄を足す */
   const adapt = (def) => {
@@ -60,8 +67,31 @@
   /* ------------------------------------------------ 共通の部品 */
 
   const linkTo = (id, total, k, card) => `#l-${id}-${k > total ? "test" : k}` + (card > 1 ? "-" + card : "");
-  /** 節を終えたか。新しい形の節は「分かる」まで進んだか、もとの形の節は課題をすべて済ませたか */
-  const passed = (id, def, k) => { const st = def.steps[k - 1], r = store.lesson(id); return st.cards ? !!r.tasks[st.id + ".got"] : r.step > k && (st.tasks || []).every((t) => r.tasks[st.id + "." + t.id]); };
+  /** もとの形の節 ({text, tasks, lab, point, more}) を、カードの形に直す。舞台はもとの実験、やることはもとの課題を1つずつ、「分かる」はもとの要点。章を1つずつ移すあいだも、同じ枠で開く */
+  const olds = new WeakMap();
+  const modern = (st) => {
+    if (st.cards) return st;
+    if (!olds.has(st)) olds.set(st, { ...st, old: true, figure: st.labTitle || "実験", cards: [{ kind: "touch", goals: (st.tasks || []).map((t) => ({ id: t.id, t: t.text })) }, { kind: "got" }], scene: (ctx) => {
+      const el = h("div.lab"), run = async () => {
+        put(el);
+        try { await st.lab(el, { signal: ctx.signal, state: (ctx.state.lab ??= {}), tok: M.tok, done: ctx.done, model: (name) => M.ui.wait(el, M.model(name)), records: () => M.ui.wait(el, M.records(), "記録を読み込んでいます") }); } catch (e) {
+          if (ctx.signal.aborted) return;
+          console.error(st.id, e);
+          put(el, h("div.trouble", h("p", "この図を始められませんでした。もう一度試すか、先へ進んでください。"), fig.push("もう一度試す", run, { quiet: true, icon: "replay" })));
+        }
+      };
+      run();
+      return { el, to(i) { el.hidden = i === 1; } };
+    } });
+    return olds.get(st);
+  };
+  /** 節のめあての鍵 */
+  const goalsOf = (st) => modern(st).cards.flatMap((c) => c.goals || []).map((g) => st.id + "." + g.id);
+  /** 「分かる」まで読んだか */
+  const read = (id, def, k) => { const st = def.steps[k - 1]; return !!store.lesson(id).tasks[st.id + ".got"]; };
+  /** 節を終えたか: めあてを全部済ませた (めあてのない節は、「分かる」まで読んだ) */
+  const passed = (id, def, k) => { const st = def.steps[k - 1], g = goalsOf(st), t = store.lesson(id).tasks; return g.length ? g.every((x) => t[x]) : read(id, def, k); };
+  M.deck.passed = passed; M.deck.read = read; M.deck.modern = modern;
   const platform = () => h("span.platform", h("claude-comment"), h("claude-share"));
   const ring = () => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }, s("circle", { cx: 12, cy: 12, r: 8.5 }), s("path", { pathLength: 100, d: "M15 3.2C8 2 3 6.5 3.6 12.6c.6 5.6 6.3 8.6 11.5 6.5 5-2 6.5-8.7 3-12.8C15.5 3.5 10.5 3 7 5.4" }));
 
@@ -89,49 +119,50 @@
 
   /* ------------------------------------------------ カードで進む節 */
 
-  function deckPage({ meta, def, no, n }, { signal }) {
-    const step = def.steps[n - 1], total = def.steps.length, cards = step.cards, key = meta.id + "/" + step.id, id = meta.id;
+  function deckPage({ meta, def, no, n }, scr) {
+    const { signal } = scr, step = modern(def.steps[n - 1]), total = def.steps.length, cards = step.cards, key = meta.id + "/" + step.id, id = meta.id;
     store.visit(id, n);
     if (!kept.has(key)) kept.set(key, { guess: {}, count: {} });
     const st = kept.get(key), hash = /^#l-[^-]+-(\d+)-(\d+)$/.exec(location.hash);
     let at = Math.max(0, Math.min(cards.length - 1, hash && +hash[1] === n ? +hash[2] - 1 : 0)), scene = null;
     const goals = cards.flatMap((c) => c.goals || []), goalKey = (g) => step.id + "." + g, has = (g) => !!store.lesson(id).tasks[goalKey(g)];
     const to = (k, card) => linkTo(id, total, k, card), done = (k) => (k > total ? !!store.lesson(id).done : passed(id, def, k));
-    const figName = `図${no}-${n}`;
+    const mark = (k) => (done(k) ? "done" : k <= total && read(id, def, k) ? "read" : null); // 朱の丸 = めあてを済ませた / 点線の丸 = 読んだだけ
 
     // やり直す: この節の途中の状態 (予想、図の状態) を捨てて、1枚目から開き直す。めあての丸は残る
     const again = () => { kept.delete(key); try { history.replaceState(history.state, "", to(n)); } catch {} M.rerender(); };
 
     /* 上の帯: 戻る、章の題、節の切りかえ、この節のカードの進み具合 */
     const segs = h("div.deck-segs", { role: "img" }, cards.map(() => h("i")));
-    const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: () => M.ask.open({ meta, def, step, no }) }, "質問する");
+    scr.ask = () => M.ask.open({ meta, def, step: def.steps[n - 1], no }); // 読み直したときに、質問の欄を開き直すのにも使う
+    const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: scr.ask }, "質問する");
     M.ask?.ready.then((ok) => (ask.hidden = !ok));
     const stepName = (k) => (k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}${def.steps[k - 1].deep ? "（発展）" : ""}`);
-    const steps = () => h("nav.deck-steps", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: done(k) ? "done" : null, "aria-current": k === n ? "step" : null, "aria-label": stepName(k), title: stepName(k) }, h("b", k > total ? "テスト" : k))));
+    const steps = () => h("nav.deck-steps", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, "aria-label": stepName(k), title: stepName(k) }, h("b", k > total ? "テスト" : k))));
     const mapBody = () => [
       h("p.leaf-q", M.phrase(meta.q)),
       def.keywords?.length && h("p.deck-keys", { "aria-label": "この章で出てくる言葉" }, def.keywords.map((k) => h("span", k))),
-      h("ol.map-list", Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("li", h("a", { href: to(k), class: done(k) ? "done" : null, "aria-current": k === n ? "step" : null, onclick: (e) => e.currentTarget.closest("dialog")?.close() }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), h("small", k > total ? `${def.quiz.length}問` : def.steps[k - 1].deep ? "発展" : ""))))),
+      h("ol.map-list", Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("li", h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, onclick: (e) => e.currentTarget.closest("dialog")?.close() }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), h("small", k > total ? `${def.quiz.length}問` : def.steps[k - 1].deep ? "発展" : ""))))),
       h("h3", "この章でできるようになること"), h("ul.map-goals", def.goals.map((g) => h("li", g))),
       fig.push("この節を最初からやり直す", (e) => { e.currentTarget.closest("dialog")?.close(); again(); }, { quiet: true, icon: "replay" }),
     ];
-    const map = h("button.deck-map", { type: "button", "aria-haspopup": "dialog", "aria-label": `この章の地図を開く（いま${n}節。全部で${total}節）`, onclick: () => leaf(`${no}章 ${meta.title}`, mapBody()) }, fig.icon("list"), `${n}/${total}節`);
+    const map = h("button.deck-map", { type: "button", "aria-haspopup": "dialog", "aria-label": `この章の地図を開く（いま${n}節。全部で${total}節）`, onclick: () => leaf(`${no}章 ${meta.title}`, mapBody()) }, fig.icon("list"), `${n}/${total}`);
     const top = h("header.deck-top", h("a.deck-back", { href: "#toc", "aria-label": "目次へ戻る" }, M.arrow(true)), h("p.deck-name", h("b", `${no}章`), h("span", meta.title)), store.live(steps, signal), h("div.deck-tools", platform(), ask, map), segs);
 
     /* カード */
-    const kind = h("p.card-kind"), text = h("div.card-text"), picks = h("div.card-picks"), tools = h("div.card-tools"), goalsEl = h("ul.card-goals"), result = h("div.card-result", { role: "status" }), gotBox = h("div.card-got");
+    const kind = h("p.card-kind"), chose = h("span.card-mine"), text = h("div.card-text"), picks = h("div.card-picks"), tools = h("div.card-tools"), goalsEl = h("ul.card-goals"), result = h("div.card-result", { role: "status" }), gotBox = h("div.card-got", { tabindex: "-1" });
     const card = h("section.deck-card", { "aria-label": "カード" }, h("h1.sr", { tabindex: "-1" }, `${no}章 ${meta.title}、${stepName(n)}`), kind, text, picks, tools, goalsEl, result, gotBox);
     /* 舞台 */
     const body = h("div.stage-body", h("p.loading", { role: "status" }, "豆LLMを読み込んでいます"));
-    const sheet = M.ink(h("div.stage-sheet", h("span.stage-name", { "aria-hidden": "true" }, h("b", figName), step.figure || ""), body), { seed: key });
-    const stage = h("section.deck-stage", { "aria-label": `${figName} ${step.figure || step.title}` }, sheet);
+    const sheet = M.ink(h("div.stage-sheet", h("span.stage-name", { "aria-hidden": "true" }, h("b", `${no}-${n}`), step.title), body), { seed: key });
+    const stage = h("section.deck-stage", { "aria-label": `図 ${step.figure || step.title}` }, sheet);
     /* 戻ると次へ */
     const back = h("button.deck-go.back", { type: "button", onclick: () => move(-1) }, M.arrow(true)), next = h("button.deck-go", { type: "button", onclick: () => move(1) });
     const skip = step.deep && h("button.deck-skip", { type: "button", onclick: () => { location.hash = to(n + 1); } }, "発展の節です。飛ばして先へ進む");
     const nav = h("footer.deck-nav", back, next, skip);
     const rail = h("aside.deck-rail", { "aria-label": "この章の道のり" });
     const main = h("main.deck-main", rail, card, stage, nav);
-    const root = h("div.deck.lesson", top, main); // lesson は、ほかの道具が章の画面を見分けるための名前
+    const root = h("div.deck.lesson", { "data-old": step.old ? "" : null }, top, main); // lesson は、ほかの道具が章の画面を見分けるための名前
 
     const ready = (c) => (c.kind === "guess" ? st.guess[c.key] != null : (c.goals || []).every((g) => has(g.id)));
     const paintNav = () => {
@@ -143,18 +174,31 @@
       back.setAttribute("aria-label", at ? "前のカードへ戻る" : n > 1 ? "前の節へ戻る" : "目次へ戻る");
       if (skip) skip.hidden = at !== 0;
     };
-    const paintGoals = () => put(goalsEl, (cards[at].goals || []).map((g) => h("li", { class: has(g.id) ? "done" : null, "data-goal": g.id }, ring(), h("span", g.t), h("b", st.count[g.id] || ""), h("span.sr", has(g.id) ? "（できた）" : "（まだ）"))));
-    /** 済んだめあてに丸を付ける (この画面で済ませたときも、ほかの端末で済ませた記録が届いたときも) */
-    const syncGoals = () => { for (const li of goalsEl.children) if (has(li.dataset.goal) && !li.classList.contains("done")) { li.classList.add("done"); li.querySelector(".sr").textContent = "（できた）"; } paintNav(); };
+    const paintGoals = () => put(goalsEl, (cards[at].goals || []).map((g) => h("li", { class: has(g.id) ? "done" : null, "data-goal": g.id }, ring(), h("span", { html: M.rich(g.t) }), h("b", st.count[g.id] || ""), h("span.sr", has(g.id) ? "（できた）" : "（まだ）"))));
+    /** もとの形の節では、やることを1つずつ出す */
+    const paintNow = () => {
+      const c = cards[at];
+      if (!step.old || c.kind !== "touch") return;
+      const g = c.goals.find((x) => !has(x.id));
+      put(text, h("p.card-say", { tabindex: "-1", html: g ? M.rich(g.t) : "ぜんぶできました。次へ進めます。" }));
+    };
+    /** 済んだめあてに丸を付ける (この画面で済ませたときも、ほかの端末で済ませた記録が届いたときも)。ほかの所で記録を消したときは、丸も外す */
+    const syncGoals = () => {
+      let news = false;
+      for (const li of goalsEl.children) { const ok = has(li.dataset.goal); if (ok === li.classList.contains("done")) continue; news = true; li.classList.toggle("done", ok); li.querySelector(".sr").textContent = ok ? "（できた）" : "（まだ）"; }
+      if (news) paintNow();
+      paintNav();
+    };
     store.on(syncGoals, signal);
     const paintRail = () => put(rail,
       h("h2", M.phrase(meta.q)),
       def.keywords?.length && h("p.deck-keys", { "aria-label": "この章で出てくる言葉" }, def.keywords.map((k) => h("span", k))),
-      h("ol", Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("li", h("a", { href: to(k), class: done(k) ? "done" : null, "aria-current": k === n ? "step" : null }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), k <= total && def.steps[k - 1].deep && h("small", "発展"), k === n && h("span.dots", { "aria-hidden": "true" }, cards.map((_, i) => h("i", { class: i <= at ? "done" : null }))))))),
+      h("ol", Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("li", h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), k <= total && def.steps[k - 1].deep && h("small", "発展"), k === n && h("span.dots", { "aria-hidden": "true" }, cards.map((_, i) => h("i", { class: i <= at ? "done" : null }))))))),
       h("h3", "できるようになること"), h("ul", def.goals.map((g) => h("li", g))),
       fig.push("この節をやり直す", again, { quiet: true, icon: "replay" }));
     store.on(paintRail, signal);
 
+    let turn = 0; // カードが変わるたびに増える番号
     const ctx = {
       signal, state: st, tok: M.tok,
       model: (name) => M.model(name), records: () => M.records(),
@@ -163,8 +207,9 @@
         if (!goals.some((x) => x.id === g)) return void console.warn("知らないめあて", key, g);
         if (store.task(id, goalKey(g))) syncGoals();
       },
+      alive() { const me = turn; return () => me === turn && !signal.aborted; },
       count(g, t) { st.count[g] = t; const el = goalsEl.querySelector(`[data-goal="${g}"] b`); if (el) el.textContent = t; },
-      result(...kids) { put(result, kids.length ? h("p", kids) : null); },
+      result(...kids) { put(result, kids.length ? h("p", kids) : null); card.toggleAttribute("data-said", kids.length > 0); },
       tools(...kids) { put(tools, kids); },
       guess: (k) => st.guess[k],
       reveal(el) {
@@ -179,11 +224,12 @@
     };
 
     const paintPicks = () => {
-      const c = cards[at];
+      const c = cards[at], mine = () => { const k = st.guess[c.key]; card.toggleAttribute("data-picked", c.kind === "guess" && k != null); put(chose, c.kind === "guess" && k != null && ["あなたの予想 ", h("i", c.options[k])]); };
+      mine();
       if (c.kind !== "guess") return put(picks);
       put(picks, fig.picks({ options: c.options, picked: st.guess[c.key] ?? null, onPick: async (k) => {
         st.guess[c.key] = k; store.task(id, goalKey("guess-" + c.key));
-        paintNav();
+        mine(); paintNav();
         try { await scene?.pick?.(c.key, k); } catch (e) { console.error(key, e); }
         if (!signal.aborted && cards[at] === c && (document.activeElement === document.body || picks.contains(document.activeElement))) next.focus({ preventScroll: true }); // 押せなくなった札から、次へ移す
       } }).el);
@@ -191,6 +237,7 @@
     const paintGot = () => {
       const c = cards[at];
       put(gotBox, c.kind === "got" && [
+        step.old && h("div.prose", { html: M.rich(step.point) }),
         c.big && h("p.got-row", h("b", "大きなモデルでは", h("span.got-tag", { class: c.big.as }, h("i"), BIG[c.big.as])), h("span", { html: M.rich(c.big.t) })),
         c.work && h("p.got-row", h("b", "仕事では"), h("span", { html: M.rich(c.work) })),
         step.more && h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf("もう一歩：" + step.more.title, h("div.prose", { html: M.rich(step.more.html) })) }, "もう一歩：" + step.more.title),
@@ -200,23 +247,24 @@
     function show(i, { from } = {}) {
       at = i;
       const c = cards[i];
+      turn++;
       root.dataset.kind = c.kind;
       [...segs.children].forEach((e, k) => (e.className = k < i ? "done" : k === i ? "on" : ""));
       segs.setAttribute("aria-label", `この節のカード${cards.length}枚のうち、${i + 1}枚目`);
-      put(kind, fig.icon(c.kind), h("span", KIND[c.kind]), step.deep && h("span.deep", "発展"), h("span.of", { "aria-label": `${cards.length}枚のうち${i + 1}枚目` }, `${i + 1}/${cards.length}`));
-      const say = h("p.card-say", { tabindex: "-1", html: M.rich(c.say) });
-      put(text, i === 0 && [n === 1 && h("p.card-q", `${no}章の問い：${meta.q}`), h("h2.card-title", M.phrase(step.title))], say, c.sub && h("p.card-sub", { html: M.rich(c.sub) }));
-      put(result); put(tools);
-      paintPicks(); paintGoals(); paintGot(); paintNav(); paintRail();
+      put(kind, fig.icon(c.kind), h("span", KIND[c.kind]), step.deep && h("span.deep", "発展"), chose, h("span.of", { "aria-label": `${cards.length}枚のうち${i + 1}枚目` }, `${i + 1}/${cards.length}`));
+      put(text, i === 0 && [n === 1 && h("p.card-q", `${no}章の問い：${meta.q}`), h("h2.card-title", M.phrase(step.title))], c.say && h("p.card-say", { tabindex: "-1", html: M.rich(c.say) }), c.sub && h("p.card-sub", { html: M.rich(c.sub) }));
+      ctx.result(); put(tools);
+      paintPicks(); paintGoals(); paintNow(); paintGot(); paintNav(); paintRail();
+      if (step.old && c.kind === "touch") put(tools, h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf(step.title, h("div.prose", { html: M.rich(step.text) })) }, "説明を読む"));
       if (c.kind === "got") store.task(id, goalKey("got")); // 節を終えた印
       if (from != null && !M.calm()) { card.style.setProperty("--from", (i >= from ? 16 : -16) + "px"); for (const e of [text, picks, tools, goalsEl, result, gotBox]) { e.classList.remove("card-in"); void e.offsetWidth; e.classList.add("card-in"); } }
-      try { history.replaceState(history.state, "", to(n, i + 1)); } catch {}
+      try { history.replaceState(history.state, "", to(n, i + 1)); scr.at = location.hash; } catch {}
       if (scene) Promise.resolve().then(() => scene.to(i, { from })).catch((e) => console.error(key, e));
-      if (from != null) { scrollTo({ top: 0, behavior: "instant" }); say.focus({ preventScroll: true }); } // 読み上げは、新しいカードの文から始まる
+      if (from != null) { scrollTo({ top: 0, behavior: "instant" }); (text.querySelector(".card-say") || gotBox).focus({ preventScroll: true }); } // 読み上げは、新しいカードの文から始まる
     }
     function move(d) {
       const i = at + d;
-      if (i < 0) { location.hash = n > 1 ? to(n - 1, def.steps[n - 2].cards?.length) : "#toc"; return; }
+      if (i < 0) { location.hash = n > 1 ? to(n - 1, modern(def.steps[n - 2]).cards.length) : "#toc"; return; }
       if (i >= cards.length) { location.hash = to(n + 1); return; }
       show(i, { from: at });
     }
@@ -229,9 +277,13 @@
     }, { signal });
 
     // カードの高さを知らせる。幅が広いとき、戻ると次へをカードのすぐ下に貼り付けるのに使う
-    const watch = new ResizeObserver(() => root.style.setProperty("--card-h", card.offsetHeight + "px"));
+    // 狭い画面では、実験の中の「見える所まで送る」処理が、カードの陰で止まらないように、下の余白も知らせる
+    const page = document.documentElement.style, watch = new ResizeObserver(() => {
+      root.style.setProperty("--card-h", card.offsetHeight + "px");
+      page.scrollPadding = matchMedia("(max-width: 699px)").matches ? `64px 0 ${card.offsetHeight + nav.offsetHeight + 8}px` : "80px 0 24px";
+    });
     watch.observe(card);
-    signal.addEventListener("abort", () => watch.disconnect(), { once: true });
+    signal.addEventListener("abort", () => { watch.disconnect(); page.scrollPadding = ""; }, { once: true });
 
     show(at);
     (async () => {
@@ -262,13 +314,13 @@
   };
 
   const lesson0 = M.pages.lesson;
-  M.pages.lesson = async (arg, env) => {
+  M.pages.lesson = async (arg, scr) => {
     const meta = M.meta(arg.id), def = await M.lessonDef(arg.id);
-    if (env.signal.aborted) return;
-    const total = def.steps.length, test = arg.at === "test" || +arg.at > total, n = test ? total + 1 : Math.min(total, Math.max(1, +arg.at || 1));
-    if (!test && def.steps[n - 1].cards) return deckPage({ meta, def, no: M.flat.indexOf(meta) + 1, n }, env);
-    const el = await lesson0(arg, env);
-    if (test) afterTest(el, def);
+    if (scr.signal.aborted) return; // 待つあいだに、ほかの画面へ移った。記録にも画面にも触らない
+    const total = def.steps.length, test = arg.at === "test" || +arg.at > total, n = Math.min(total, Math.max(1, +arg.at || 1));
+    if (!test) return deckPage({ meta, def, no: M.flat.indexOf(meta) + 1, n }, scr);
+    const el = await lesson0(arg, scr);
+    afterTest(el, def);
     return el;
   };
 })((globalThis.Mame ??= {}));

@@ -1,4 +1,4 @@
-/* 5章 層を重ねる */
+/* layers: 層を重ねる */
 (function (M) {
   "use strict";
   const { h, s, put, ui, fmt } = M;
@@ -148,7 +148,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
         id: "tower",
         title: "層を通るたびに、予想が書きかわる",
         labTitle: "途中の予想をのぞく",
-        text: `<p>4章の注意機構と、もう1つの部品。この2つを組にしたものを、[[layer|層]]と呼びます。LLMは、同じ形の層を下から上へ何段も重ねて作ります。豆LLMは3層、2020年のGPT-3は96層です。</p>
+        text: `<p>[[no:attn]]の注意機構と、もう1つの部品。この2つを組にしたものを、[[layer|層]]と呼びます。LLMは、同じ形の層を下から上へ何段も重ねて作ります。豆LLMは3層、2020年のGPT-3は96層です。</p>
 <p>ふつう目に見えるのは、いちばん上の層から出てくる確率だけです。そこで、途中の値を、出口と同じ計算で無理に確率へ直してみます。[[logitlens|ロジットレンズ]]と呼ばれる観察方法です。</p>
 <p><mark>予想は一度に決まるのではなく、層を通るたびに直されていきます</mark>。どう変わるかを、下から順に見てください。</p>`,
         tasks: [
@@ -518,7 +518,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           const KINDS = [{ t: "豆LLM", vocab: 448, ctx: 128, d: 96, layers: 3 }, { t: "GPT-2", vocab: 50257, ctx: 1024, d: 768, layers: 12, said: 1.24e8, note: "GPT-2のいちばん小さい型（2019年）" }, { t: "GPT-3", vocab: 50257, ctx: 2048, d: 12288, layers: 96, said: 1.75e11, note: "GPT-3のいちばん大きい型（2020年）" }];
           let c = { ...KINDS[0] };
           const sum = ui.stat("重みの数", ""), shape = h("p.note"), parts = ui.parts({ show: long, label: "重みの内訳" }), say = line();
-          const words = h("span"), places = h("span"), tables = h("p.note", "言葉の表は、3章で見た、一片の番号で1行を引く表です（", words, "）。位置の表には、", h("span", { html: M.rich("[[position|文の何番目かを表す数]]") }), "が、文脈の長さの分だけ並んでいます（", places, "）。");
+          const words = h("span"), places = h("span"), tables = h("p.note", `言葉の表は、${M.ch("embed")}で見た、一片の番号で1行を引く表です（`, words, "）。位置の表には、", h("span", { html: M.rich("[[position|文の何番目かを表す数]]") }), "が、文脈の長さの分だけ並んでいます（", places, "）。");
           const paint = () => {
             const said = c.said && c.d === c.d0 && c.layers === c.l0 ? c.said : 0;
             sum.set((c.t === "豆LLM" && total(c) === model.params ? "" : "約") + long(total(c)) + "個");
@@ -558,7 +558,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           if (st.free) begin();
         },
         point: `<p>層を2倍にすると、表の枚数が2倍になります。次元を2倍にすると、表の縦も横も2倍になります。<mark>大きなモデルでは、重みは層の数にほぼ比例し、次元を2倍にするたびに約4倍になります</mark>。</p>
-<p>層の中だけで比べると、約3分の2はMLPの重みです（標準的な作りの場合）。重みの数は、動かすのに要るメモリの量を左右します。その計算は18章で扱います。</p>`,
+<p>層の中だけで比べると、約3分の2はMLPの重みです（標準的な作りの場合）。重みの数は、動かすのに要るメモリの量を左右します。その計算は[[no:speed]]で扱います。</p>`,
         more: { title: "全部の部品を、毎回は使わない作り", html: `<p>重みを増やすと、1回の計算も重くなります。そこで、各層のMLPをいくつも用意し、一片ごとに一部だけを使う作りがあります。[[moe|専門家の混合（MoE）]]と呼びます。</p>
 <p>2023年のMixtral 8x7Bは、全体で467億個の重みを持ち、一片の処理に使うのは129億個です。DeepSeek-V3は、6,710億個のうち370億個を使います。</p>
 <p>減るのは計算の量です。動かすときに置いておくメモリは、全体の大きさで決まります。また「専門家」といっても、Mixtralの論文では、話題ごとのはっきりした分かれ方は見られませんでした。</p>` },

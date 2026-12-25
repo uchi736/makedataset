@@ -124,7 +124,7 @@
         box.busy(true) / box.busy(false)     計算しているあいだ、斜線が流れる
         box.run()                            1回ぶんだけ流す
         box.sub("計算 3回")                  小さな字を書きかえる */
-  fig.box = ({ name = "豆LLM", sub = "重み 387,744個", seed = "box" } = {}) => {
+  fig.box = ({ name = "豆LLM", sub = "小さな本物のLLM", seed = "box" } = {}) => {
     const note = h("small", sub || "");
     note.hidden = !sub;
     const el = M.ink(h("div.f-box", { role: "img", "aria-label": `${name}${sub ? `（${sub}）` : ""}` }, h("b", M.bean(), name), note), { seed, k: 0.8 });
@@ -148,7 +148,7 @@
         pipe.busy(true/false)   計算しているあいだの表示
         pipe.box                中の fig.box
       狭い舞台では横1列、広い舞台では縦に並ぶ (見た目だけが変わる) */
-  fig.pipe = ({ into = "読む", out = "確率を出す", name = "豆LLM", sub = "重み 387,744個", seed = "pipe" } = {}) => {
+  fig.pipe = ({ into = "読む", out = "確率を出す", name = "豆LLM", sub = "小さな本物のLLM", seed = "pipe" } = {}) => {
     const box = fig.box({ name, sub, seed: seed + "box" });
     box.el.removeAttribute("role"); box.el.removeAttribute("aria-label");
     const a = h("span.f-pipe-in", fig.cap(into), fig.arrow({ seed: seed + "a" })), b = h("span.f-pipe-out", fig.arrow({ seed: seed + "b" }), fig.cap(out));

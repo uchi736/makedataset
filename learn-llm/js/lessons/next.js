@@ -51,10 +51,10 @@
         title: "1回の計算で何が出るのか",
         figure: "1回の計算",
         cards: [
-          { kind: "see", say: "小さいけれど本物の言語モデル「豆LLM」が、文章を書いています。1回に1枚ずつ、札を足します。", sub: "札の1枚1枚が[[token|トークン]]です。文章を切り分けた一片を、こう呼びます。" },
-          { kind: "guess", key: "pick", say: "こんどは、あなたの番です。この続きに来るトークンは、どれでしょう。", options: ["大根", "いも", "魚"] },
-          { kind: "see", say: "豆LLMは、448種類のトークンすべてに確率を付けています。合計は100%です。", sub: "マスを押すと、そのトークンの確率が出ます。濃いほど、高い確率です。" },
-          { kind: "touch", say: "棒を押すと、そのトークンが文章の続きになります。押して、文章を伸ばしてください。", goals: [{ id: "grow", t: "5トークン伸ばす" }, { id: "odd", t: "1位以外の棒を選ぶ" }] },
+          { kind: "see", say: "豆LLMが、文章を1[[token|トークン]]（切り分けた一片）ずつ書いています。" },
+          { kind: "guess", key: "pick", say: "この続きに来るトークンは、どれでしょう。", options: ["大根", "いも", "魚"] },
+          { kind: "see", say: "448種類の候補すべてに、確率が付いています。濃いマスほど、高い確率です。" },
+          { kind: "touch", say: "棒の札を押すと、そのトークンが続きになります。文章を伸ばしてください。", goals: [{ id: "grow", t: "5トークン伸ばす" }, { id: "odd", t: "1位以外の棒を選ぶ" }] },
           { kind: "got", say: "[[llm|LLM]]が1回の計算で出すのは、<mark>次のトークンの確率の一覧</mark>です。", big: { as: "same", t: "GPT-2なら、50,257個の候補すべてに確率が付きます。" }, work: "確率が高い答えは「もっともらしい」だけです。正しいかどうかは、別に確かめます。" },
         ],
         async scene(ctx) {
@@ -123,7 +123,7 @@
               const mode = ["auto", "quiz", "grid", "play", "sum"][i];
               demo.hidden = !["auto", "quiz", "grid"].includes(mode); play.hidden = mode !== "play"; sum.hidden = mode !== "sum";
               grid.el.hidden = mode !== "grid"; bars.el.hidden = mode === "grid"; wait.hidden = true;
-              outName.textContent = mode === "grid" ? "448個すべての確率（1マスが1トークン）" : "次に来るトークンの確率";
+              outName.textContent = mode === "grid" ? "448個すべての確率" : "次に来るトークンの確率";
               if (mode === "auto") auto();
               if (mode === "quiz") {
                 fixed();
@@ -155,7 +155,7 @@
         title: "選んでは、また読む",
         figure: "くり返しの輪",
         cards: [
-          { kind: "see", say: "1回の計算で決まるのは、次の1トークンだけです。くじで選んだら後ろに付けて、また読みます。" },
+          { kind: "see", say: "1回の計算で決まるのは1トークンだけ。選んで付けて、また読みます。" },
           { kind: "guess", key: "end", say: "このくり返しは、どうやって終わるでしょう。", options: ["「終わり」の札が選ばれる", "決まった長さで切られる", "止めるまで書き続ける"] },
           { kind: "touch", say: "同じ書き出しで、もう1話書かせてください。同じ話になるでしょうか。", goals: [{ id: "again", t: "2つの話を見比べる" }] },
           { kind: "got", say: "長い文章も、<mark>「読む→確率を出す→選ぶ→付け足す」のくり返し</mark>で書かれます。", sub: "終わるのは、[[eos|「終わり」を表すトークン]]が選ばれたときです。", big: { as: "same", t: "返事が少しずつ表示されるのは、この順に作られているからです。" }, work: "同じ依頼でも、答えは毎回少し変わります。変わる前提で使います。" },
@@ -307,9 +307,9 @@
         title: "文脈を変えると、予想も変わる",
         figure: "札を入れかえる",
         cards: [
-          { kind: "see", say: "川の話なので、「大きな」の続きは「魚」です。豆LLMは、ほとんど迷っていません。" },
+          { kind: "see", say: "川の話なので、「大きな」の続きは「魚」です。ほとんど迷っていません。" },
           { kind: "guess", key: "field", say: "「川」の札を「畑」に入れかえます。1位は何になるでしょう。", options: ["魚", "大根", "きのこ"] },
-          { kind: "touch", say: "藍色の札を押すと、場所が入れかわります。「きのこ」が1位になる場所を探してください。", goals: [{ id: "find", t: "「きのこ」を1位にする" }] },
+          { kind: "touch", say: "藍色の札を押すと場所が替わります。「きのこ」が1位の場所を探してください。", goals: [{ id: "find", t: "「きのこ」を1位にする" }] },
           { kind: "touch", say: "こんどは、名前の札だけを押してください。棒は動くでしょうか。", goals: [{ id: "name", t: "名前だけを入れかえる" }] },
           { kind: "got", say: "重みは1つも変えていません。変えたのは、<mark>読ませた文章だけ</mark>です。", sub: "読ませる文章の全体を、[[context|コンテキスト（文脈）]]と呼びます。", big: { as: "same", t: "プロンプトもRAGも、コンテキストを変えて答えを変える方法です。" }, work: "答えを変えたいときは、まず、渡す文章に足りないものを探します。" },
         ],
@@ -389,8 +389,8 @@
         title: "骨組みは同じ、大きさが違う",
         figure: "重みの数を広さで比べる",
         cards: [
-          { kind: "see", say: "豆LLMの[[parameter|重み（パラメーター）]]は387,744個。1個を1ミリ四方のマスにすると、約62センチ四方になります。", sub: "拡大鏡の中は、本物の重みです。濃いマスほど、0から遠い数です。" },
-          { kind: "guess", key: "gpt3", say: "GPT-3の重みは1,750億個です。同じ方眼紙なら、一辺はどれくらいでしょう。", options: ["約6メートル", "約60メートル", "約420メートル"] },
+          { kind: "see", say: "[[parameter|重み（パラメーター）]]は、学習で決まる数です。豆LLMには387,744個あります。" },
+          { kind: "guess", key: "gpt3", say: "GPT-3の重みは1,750億個。同じ方眼紙なら、一辺はどれくらいでしょう。", options: ["約6メートル", "約60メートル", "約420メートル"] },
           { kind: "touch", say: "つまみを動かして、4つのモデルを見比べてください。", goals: [{ id: "zoom", t: "いちばん大きな正方形を見る" }] },
           { kind: "got", say: "豆LLMも大きなモデルも、<mark>計算の骨組みは同じで、重みの数が桁違い</mark>です。", big: { as: "partly", t: "できることは、規模で変わります。[[ch:scale]]で確かめます。" }, work: "大きなモデルほど、できることは増え、時間と費用もかかります。" },
         ],
@@ -407,7 +407,7 @@
             g.append(s("path", { class: "ground", style: { "stroke-width": 1.2 }, d: M.pen("lens").line(x0 + sd * 0.72, y0 - sd * 0.62, cx - R * 0.8, cy + R * 0.62, 0.7) }), s("circle.l-next-lens", { cx, cy, r: R }));
             some.forEach((x, j) => cells.append(s("rect", { x: cx - c * 6 + (j % 12) * c, y: cy - c * 6 + Math.floor(j / 12) * c, width: c, height: c, "fill-opacity": (0.06 + (0.94 * Math.abs(x)) / top).toFixed(2) })));
             g.append(cells, s("circle", { cx: x0 + sd * 0.72, cy: y0 - sd * 0.62, r: 4, fill: "none", stroke: "var(--pencil)", "stroke-width": 1.4 }));
-            text("拡大：1マスが重み1個", Math.min(W - 6, cx + R), cy + R + 16, "ref-t");
+            text("本物の重み。1マス1個", Math.min(W - 6, cx + R), cy + R + 16, "ref-t");
           };
           const sc = F.scale({
             items: MODELS.map(([name, k], i) => ({ name, side: side(k), tone: i ? "" : "shu" })),
@@ -442,10 +442,10 @@
         title: "続きを書く機械が、質問に答える",
         figure: "同じ質問を2つの豆LLMに",
         cards: [
-          { kind: "see", say: "ここまでの豆LLMは、文章の続きを書く練習だけをしてきました。この段階を[[pretraining|事前学習]]と呼びます。" },
+          { kind: "see", say: "文章の続きを書く練習だけをした豆LLMです。この段階を[[pretraining|事前学習]]と呼びます。" },
           { kind: "guess", key: "raw", say: "この豆LLMに、質問をそのまま渡します。何と書くでしょう。", options: ["「農家です。」と答える", "「分かりません。」と書く", "別の質問を書く"] },
-          { kind: "see", say: "同じ豆LLMに、質問と答えの組を手本にして練習させました。これを[[sft|指示学習]]と呼びます。", sub: "同じ質問に、こんどは答えます。" },
-          { kind: "touch", say: "答えの裏側を見てください。藍色の札を押すと、質問が変わります。", goals: [{ id: "back", t: "裏側の文字列を見る" }, { id: "other", t: "質問を変える" }] },
+          { kind: "see", say: "質問と答えの手本でも練習させると、答えます。これを[[sft|指示学習]]と呼びます。" },
+          { kind: "touch", say: "藍色の札で質問を変え、答えの裏側ものぞいてください。", goals: [{ id: "back", t: "裏側の文字列を見る" }, { id: "other", t: "質問を変える" }] },
           { kind: "got", say: "質問に答えるLLMも、<mark>1本の文字列の続きを書いている</mark>だけです。", sub: "いまの製品は、答えの前の「考え」も同じやり方で書きます。[[ch:chat]]と[[ch:reason]]で扱います。", big: { as: "same", t: "会話のアプリも、裏側では印の付いた1本の文字列を渡しています。" }, work: "会話を続けるほど、裏側で渡す文字列は長くなります。" },
         ],
         async scene(ctx) {
