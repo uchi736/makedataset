@@ -71,24 +71,36 @@
     close();
     const key = meta.id, log = logOf(key);
     const list = h("div.talk", { "aria-live": "polite" });
-    const box = ui.text({ label: "質問", rows: 3, value: drafts.get(key), placeholder: step ? `「${step.title}」について聞きたいこと` : "聞きたいこと", onInput: (v) => { drafts.set(key, v); mine.add(key); } });
+    const box = ui.text({ label: "質問", rows: 2, value: drafts.get(key), placeholder: step ? `「${step.title}」について聞きたいこと` : "聞きたいこと", onInput: (v) => { drafts.set(key, v); mine.add(key); } });
     const send = ui.button("送る", () => (waiting.has(key) ? waiting.get(key).ctl.abort() : go()));
-    const mode = () => { send.textContent = waiting.has(key) ? "止める" : "送る"; };
+    /** 打たずに聞ける質問。答えをもらったあとは、続きの頼み方に替わる */
+    const quick = h("div.drawer-quick", { role: "group", "aria-label": "打たずに聞く" }), what = `「${step?.title || meta.title}」`;
+    const QUICK = [["やさしく説明", `${what}を、たとえを使わずに、中学生にも分かる言葉で説明してください。`], ["たとえ話", `${what}の内容を、身近なものにたとえて、たとえと違う所も教えてください。`], ["仕事では？", `${what}の内容は、仕事や勉強の、どんな場面で役に立ちますか。`]];
+    const MORE = [["もっとやさしく", "いまの答えを、もっとやさしい言葉で言いかえてください。"], ["例をもう1つ", "別の例を、1つ挙げてください。"], ["短く", "ここまでの要点を、2文でまとめてください。"]];
+    const mode = () => {
+      const wait = waiting.has(key);
+      send.textContent = wait ? "止める" : "送る";
+      put(quick, (log.some((m) => m.role === "assistant") ? MORE : QUICK).map(([t, q]) => h("button", { type: "button", disabled: wait, onclick: () => go(q) }, t)));
+    };
     /** 打ちかけの文が外で変わったら (答えの来なかった質問が戻ったときなど)、欄に映す */
     const fill = () => { const t = drafts.get(key) || ""; if (box.value !== t) box.set(t); };
     /** やり取りを一覧に映す。答えを待っていれば、その答えの欄を最後に付ける */
     const paint = () => {
-      put(list, log.length ? log.map((m) => h("p", { class: m.role === "user" ? "me" : "it" }, m.content)) : h("p.note", "この章の内容について、Claudeに質問できます。答えには間違いが混ざることがあります。"));
+      put(list, log.length ? log.map((m) => h("p", { class: m.role === "user" ? "me" : "it" }, m.content)) : h("p.note", "下の札を押すか、質問を書いて送ってください。答えには、間違いが混ざることがあります。"));
       if (waiting.has(key)) list.append(waiting.get(key).el);
       mode(); list.scrollTop = 1e9;
     };
-    const about = () => `あなたは、LLMを学ぶ日本語の教材「さわってわかるLLM」の先生です。教材の中では、小さな本物の言語モデル「豆LLM」（重み387,744個、語彙448、文脈128トークン、「豆の村」の16人の暮らしと短いお話だけを学習）が動いています。学ぶ人の質問に答えてください。\n\nいま開いている章：${no}章 ${meta.title}（問い：${meta.q}）\n${step ? `いまの節：${step.title}\n節の本文：${plain(step.text)}\n要点：${plain(step.point || "")}` : "いまは確認テストの画面です。答えをそのまま教えず、考え方を説明してください。"}\n\n${STYLE} 教材の範囲を超えることは、そう断ってから答えてください。確かでないことは、確かでないと書いてください。`;
-    const go = async () => {
-      const q = box.value.trim();
+    /** 節の中身を、カードの順に書き出す。先生役は図を見られないので、文と、めあてと、もう一歩を渡す */
+    const NAME = { see: "見る", guess: "予想する", touch: "さわる", got: "分かる" };
+    const script = (st) => (st.cards || []).map((c) => `${NAME[c.kind]}：${plain([c.say, c.options && `（札：${c.options.join("／")}）`, c.goals && `（めあて：${c.goals.map((g) => g.t).join("／")}）`, c.sub, c.big && `大きなモデルでは：${c.big.t}`, c.work && `仕事では：${c.work}`].filter(Boolean).join(" "))}`).concat(st.more ? `もう一歩：${plain(st.more.html)}` : []).join("\n");
+    const about = () => `あなたは、LLMを学ぶ日本語の教材「さわってわかるLLM」の先生です。教材の中では、小さな本物の言語モデル「豆LLM」（重み387,744個、語彙448、文脈128トークン、「豆の村」の16人の暮らしと短いお話だけを学習）が動いています。学ぶ人の質問に答えてください。\n\nいま開いている章：${no}章 ${meta.title}（問い：${meta.q}）\n${step ? `いまの節：${step.title}\n図：${step.figure || ""}\n節の流れ：\n${script(step)}` : "いまは確認テストの画面です。答えをそのまま教えず、考え方を説明してください。"}\n\n${STYLE} 教材の範囲を超えることは、そう断ってから答えてください。確かでないことは、確かでないと書いてください。`;
+    /** 送る。given は、打たずに聞く質問の文。そのときは、打ちかけの文を残す */
+    const go = async (given) => {
+      const q = (given || box.value).trim();
       if (!q) return box.input.focus();
       if (waiting.has(key)) return; // 1つの章で待てる答えは1つ。質問と答えが食い違わない
       const w = { el: h("p.it"), ctl: new AbortController() };
-      mine.add(key); log.push({ role: "user", content: q }); drafts.set(key, ""); waiting.set(key, w);
+      mine.add(key); log.push({ role: "user", content: q }); if (!given) drafts.set(key, ""); waiting.set(key, w);
       fill(); paint();
       const recent = log.slice(-9), first = recent.findIndex((m) => m.role === "user"), turns = recent.slice(first).map((m) => ({ ...m }));
       turns[0].content = about() + "\n\n質問：" + turns[0].content;
@@ -100,7 +112,7 @@
       if (drawer?.key === key) drawer.settle();
     };
     const back = document.activeElement;
-    const el = h("aside.drawer", { role: "dialog", "aria-label": "Claudeに質問する" }, h("div.drawer-head", h("h2", "Claudeに質問する"), h("button.close", { type: "button", "aria-label": "閉じる", onclick: () => { waiting.get(key)?.ctl.abort(); close(); back?.focus?.(); } })), list, h("form", { onsubmit: (e) => { e.preventDefault(); send.click(); } }, box.el, send));
+    const el = h("aside.drawer", { role: "dialog", "aria-label": "Claudeに質問する" }, h("div.drawer-head", h("h2", "Claudeに質問する"), h("button.close", { type: "button", "aria-label": "閉じる", onclick: () => { waiting.get(key)?.ctl.abort(); close(); back?.focus?.(); } })), list, h("form", { onsubmit: (e) => { e.preventDefault(); send.click(); } }, quick, box.el, send));
     box.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); } });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") el.querySelector(".close").click(); });
     // settle: 答えが届いたか、受け取れなかったとき。一覧には、質問と、答えか断りの文を出したままにする / sync: 写しが届いて、やり取りが入れかわったとき

@@ -354,6 +354,10 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 .talk .me { justify-self: end; max-width: 88%; background: var(--ai-wash); padding: 10px 14px; border-radius: 4px; white-space: pre-wrap; }
 .talk .it { white-space: pre-wrap; line-height: 1.85; }
 .talk .it.wait { color: var(--ink2); }
+.drawer-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.drawer-quick button { min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--ai); border-radius: 22px; background: none; color: var(--ai); font: 600 16px/1.3 var(--head); }
+.drawer-quick button:hover:not(:disabled) { background: var(--ai-wash); }
+.drawer-quick button:disabled { opacity: .45; }
 .drawer form { padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); display: grid; gap: 10px; }
 
 @media (max-width: 420px) { body { font-size: 16.5px; } .btn { padding-inline: .95em; } .stat strong { font-size: 24px; } }

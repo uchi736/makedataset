@@ -236,6 +236,18 @@ const TESTS = {
       assert.equal((await p.evaluate(() => T.snapshot())).talks[0][1].length, 2);
     });
   },
+  async "打たずに聞く札は、節の中身を添えて送り、打ちかけの質問を残す"() {
+    await on("l-next-1", {}, async (p) => {
+      await press(p, "質問する");
+      await box(p).fill("打ちかけの質問");
+      await press(p, "仕事では？");
+      await p.getByRole("button", { name: "もっとやさしく", exact: true }).waitFor(); // 答えをもらうと、続きの頼み方に替わる
+      const sent = await p.evaluate(() => T.asked[0].content), step = await p.evaluate(async () => (await Mame.lessonDef("next")).steps[0]);
+      for (const part of [step.title, step.figure, ...step.cards.map((c) => c.say.split(/\[\[|<|（/)[0])]) assert.ok(sent.includes(part), part);
+      assert.doesNotMatch(sent, /undefined|\[\[|<mark/);
+      assert.equal(await box(p).inputValue(), "打ちかけの質問");
+    });
+  },
   async "答えを受け取れなかった質問は、欄に戻り、次にどうすればよいかが出る"() {
     for (const [refuse, words] of [["rate_limited", "いまは混み合っています"], ["not_granted", "ページを開き直すと、もう一度選べます"], ["知らない印", "答えを受け取れませんでした"]])
       await on("l-next-1", { refuse }, async (p) => {
