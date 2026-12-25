@@ -10,16 +10,6 @@
   const arrow = (back) => s("svg", { class: "arrow", viewBox: "0 0 18 14", "aria-hidden": "true" }, s("path", { d: back ? "M17 7H2M7.5 1.5L2 7l5.500 5.500" : "M1 7h15M10.500 1.500L16 7l-5.500 5.500" }));
   M.arrow = arrow;
 
-  /** 進んだぶんだけ藍になる赤青鉛筆 */
-  M.pencil = (ratio, label) => {
-    const tip = (cls, flip) => s("svg", { viewBox: "0 0 40 20", preserveAspectRatio: "none", style: flip ? { transform: "scaleX(-1)" } : null },
-      s("path.wood", { d: "M0 10 40 0v20z" }), s("path", { class: cls, d: "M0 10 12.500 6.900c1.800 2 1.800 4.200 0 6.200zM40 0c-8 .6-8 5.800-3 6.800-7 .8-7 5.600 0 6.400-5 1-5 6.200 3 6.800z" }));
-    const done = h("i.done", { style: { "--done": (ratio * 100).toFixed(2) + "%" } });
-    const el = h("div.pencil", { role: "img", "aria-label": label }, tip("blue"), h("div.pencil-body", done, h("i.rest")), tip("red", true));
-    el.set = (r, t) => { done.style.setProperty("--done", (r * 100).toFixed(2) + "%"); if (t) el.setAttribute("aria-label", t); };
-    return el;
-  };
-
   /** 公開ページだけに出る、claude.ai の「コメント」と「共有」。ほかの場所では部品が定義されず、場所も取らない */
   const platform = () => h("span.platform", h("claude-comment"), h("claude-share"));
   const NAV = [["", "目次"], ["review", "復習"], ["play", "実験台"], ["words", "用語集"], ["record", "記録"]];

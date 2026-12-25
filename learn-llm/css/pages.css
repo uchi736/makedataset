@@ -62,8 +62,8 @@
 .entry-fig .th { display: block; width: 100%; height: auto; }
 .entry-mark { position: absolute; right: 4px; bottom: 2px; }
 .entry-mark .mark, .entry-mark .hanamaru { display: block; }
-.home .entry h3 { display: flex; gap: .45em; align-items: baseline; padding-top: 9px; font: 600 18px/1.35 var(--head); }
-.home .entry h3 b { flex: none; font: 400 var(--fs-note)/1 var(--mono); color: var(--ink2); }
+.home .entry h3 { display: flex; gap: .45em; align-items: start; padding-top: 9px; font: 600 18px/1.35 var(--head); }
+.home .entry h3 b { flex: none; font: 400 var(--fs-note)/1.52 var(--mono); color: var(--ink2); }
 .home .entry-q { font-size: var(--fs-tick); line-height: 1.5; color: var(--ink2); padding: 0; border: 0; }
 .entry-foot { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 12px; padding-bottom: 8px; font-size: var(--fs-tick); line-height: 1.5; }
 .home .entry-state { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--fs-tick); text-align: left; position: static; }
@@ -294,12 +294,31 @@
 .flip-back { min-height: 5.4em; padding: 10px 12px; border: 1.6px dashed var(--pencil2); border-radius: var(--wob-s); line-height: 1.75; }
 .flip-back:has(p) { border: 0; padding: 0; animation: f-in .3s var(--ease); }
 
+/* 用語集。章の絵を見出しにして、その章の言葉をまとめる */
+.words-all { display: grid; gap: 34px; grid-template-columns: minmax(0, 1fr); }
+.words-ch { display: grid; gap: 4px 28px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.words-head { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 12px 0 0; border: 1.4px solid var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); color: inherit; text-decoration: none; overflow: hidden; }
+.words-head:hover { border-color: var(--ai); }
+.words-head .th { display: block; width: 100%; height: auto; border-right: 1.2px solid var(--line); }
+.words-head h2 { display: flex; gap: .45em; align-items: start; font: 600 18px/1.35 var(--head); }
+.words-head h2 b { flex: none; font: 400 var(--fs-note)/1.52 var(--mono); color: var(--ink2); }
+.words-ch .see-ch { display: none; }
+.words-ch .words > div:first-child { border-top: 0; }
+@media (min-width: 900px) {
+  .words-ch { grid-template-columns: 210px minmax(0, 1fr); border-top: 1.6px solid var(--pencil); padding-top: 14px; }
+  .words-head { position: sticky; top: 16px; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 0 10px; }
+  .words-head .th { border-right: 0; border-bottom: 1.2px solid var(--line); }
+  .words-head h2 { padding: 0 12px; }
+  .words-ch .words > div { grid-template-columns: minmax(0, 14em) minmax(0, 1fr); }
+  .words-ch .words > div:first-child { padding-top: 0; }
+}
 .words { display: grid; grid-template-columns: minmax(0, 1fr); }
 .words > div { display: grid; gap: 2px 28px; padding: 14px 0; border-top: 1px solid var(--line); scroll-margin-top: 20px; }
 .words dt { font: 600 var(--fs-lead)/1.45 var(--head); }
 .words dt small { display: block; font: 400 var(--fs-tick)/1.5 var(--text); color: var(--ink2); }
 .words dd { line-height: 1.8; max-width: 38em; }
 .words .see { font-size: var(--fs-tick); }
+.see-one { display: inline-block; }
 .words > div:target, .words > div.here { background: var(--ai-wash); box-shadow: 0 0 0 8px var(--ai-wash); border-radius: 2px; }
 @media (min-width: 760px) { .words > div { grid-template-columns: minmax(0, 15em) minmax(0, 1fr); } }
 

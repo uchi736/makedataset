@@ -6,7 +6,7 @@
   const chapter = (id) => (M.no(id) ? { no: M.no(id), ...M.meta(id) } : null);
   const more = (all, x, onPick) => {
     const c = chapter(x.l), see = (x.see || []).filter((k) => all[k]);
-    return [see.length > 0 && h("p.see", "関連：", see.map((k, i) => [i ? "、" : "", h("button.term", { type: "button", onclick: (e) => { e.stopPropagation(); onPick(k); } }, all[k].t)])), c && h("p.see", h("a", { href: "#l-" + c.id }, `${c.no}章 ${c.title}`))];
+    return [see.length > 0 && h("p.see", "関連：", see.map((k, i) => h("span.see-one", h("button.term", { type: "button", onclick: (e) => { e.stopPropagation(); onPick(k); } }, all[k].t), i < see.length - 1 ? "、" : ""))), c && h("p.see.see-ch", h("a", { href: "#l-" + c.id }, `${c.no}章 ${c.title}`))];
   };
 
   /* ------------------------------------------------ 小さな紙 */
@@ -35,9 +35,9 @@
 
   /* ------------------------------------------------ 用語集の画面 */
   M.pages.words = async (key) => {
-    const all = await terms(), list = h("dl.words"), count = h("p.note", { role: "status" });
+    const all = await terms(), list = h("div.words-all"), count = h("p.note", { role: "status" });
     const rows = Object.entries(all).map(([k, x]) => {
-      const c = chapter(x.l), row = h("div", { id: "w-" + k }, h("dt", x.t, h("small", x.en)), h("dd", h("p", x.d), more(all, x, go)));
+      const c = chapter(x.l), row = h("div", { id: "w-" + k }, h("dt", x.t.split(/(?=（)/).map((t) => h("span.phrase", t)), h("small", x.en)), h("dd", h("p", x.d), more(all, x, go)));
       return { k, x, row, part: c ? c.part : 0, hay: [x.t, x.en, x.d, k, ...(x.as || [])].join(" ").toLowerCase().normalize("NFKC") };
     });
     let part = -1;
@@ -47,7 +47,9 @@
       const w = q.value.trim().toLowerCase().normalize("NFKC"), hit = rows.filter((r) => (part < 0 || r.part === part) && (!w || r.hay.includes(w)));
       // 見出しが一致する語を先に
       if (w) hit.sort((a, b) => b.x.t.toLowerCase().includes(w) - a.x.t.toLowerCase().includes(w));
-      put(list, hit.map((r) => r.row));
+      // 探しているときは1列に。そうでなければ、章ごとに、章の絵を付けてまとめる
+      put(list, w ? h("dl.words", hit.map((r) => r.row)) : M.flat.map((l) => [l, hit.filter((r) => r.x.l === l.id)]).filter(([, g]) => g.length).map(([l, g]) =>
+        h("section.words-ch", h("a.words-head", { href: "#l-" + l.id }, M.thumb(l.id), h("h2", h("b", M.no(l.id)), h("span", l.title))), h("dl.words", g.map((r) => r.row)))));
       count.textContent = hit.length ? `${hit.length}語` : "見つかりませんでした。別の言葉で試してください。";
     }
     function go(k) {

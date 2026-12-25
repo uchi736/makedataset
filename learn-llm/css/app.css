@@ -15,19 +15,15 @@
   --shu: light-dark(#d23a20, #ff8468);
   --shu-wash: light-dark(#fdece7, #3a1d17);
   --shu-ink: light-dark(#b02f18, #ffa891);
-  --field: light-dark(#1d46a6, #1a3684);
-  --field-2: light-dark(#173a8c, #152d70);
-  --band: light-dark(#cb361d, #8f2917);
+  --tint: light-dark(#d23a20, #c26856);
+  --deep: light-dark(#17191f, #eceef3);
   --c1: light-dark(#2b5fd0, #6a93f4);
   --c2: light-dark(#d23a20, #d9512f);
   --c3: light-dark(#b39200, #b99a00);
   --c4: light-dark(#2b8a57, #1f9e8a);
   --muted: light-dark(#868d9c, #7d869b);
   --cell: light-dark(#eef0f4, #212838);
-  --wood: light-dark(#e6c79a, #b8935f);
   --on-ai: light-dark(#ffffff, #10141c);
-  --pen-ai: light-dark(#1d46a6, #4a72d8);
-  --pen-shu: light-dark(#d23a20, #cf4a2f);
   --head: "Klee One", "Hiragino Maru Gothic ProN", "Yu Kyokasho N", "YuKyokasho", "UD Digi Kyokasho N-R", "Hiragino Sans", "Meiryo", sans-serif;
   --text: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   --mono: "BIZ UDGothic", "Osaka-Mono", "MS Gothic", ui-monospace, monospace;
@@ -40,9 +36,9 @@
     color-scheme: light;
     --bg: #ffffff; --panel: #ffffff; --wash: #f2f4f8; --ink: #17191f; --ink2: #565b66; --line: #d9dce2;
     --edge: #868d9c; --ai: #1d46a6; --ai-wash: #e8eefb; --shu: #d23a20; --shu-wash: #fdece7; --shu-ink: #b02f18;
-    --field: #1d46a6; --field-2: #173a8c; --band: #cb361d; --c1: #2b5fd0; --c2: #d23a20; --c3: #b39200;
-    --c4: #2b8a57; --muted: #868d9c; --cell: #eef0f4; --wood: #e6c79a; --on-ai: #ffffff; --pen-ai: #1d46a6;
-    --pen-shu: #d23a20;
+    --tint: #d23a20; --deep: #17191f;
+    --c1: #2b5fd0; --c2: #d23a20; --c3: #b39200;
+    --c4: #2b8a57; --muted: #868d9c; --cell: #eef0f4; --on-ai: #ffffff;
   }
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -125,7 +121,7 @@ sup, sub { line-height: 0; }
 .slider-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .slider output { font: 700 18px/1.4 var(--mono); color: var(--ai); font-variant-numeric: tabular-nums; }
 .slider-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--ink2); margin-top: -8px; }
-input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; --at: 0%; }
+input[type="range"] { touch-action: pan-y; -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; --at: 0%; }
 input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--ai) var(--at), var(--line) var(--at)); }
 input[type="range"]::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--ai) var(--at), var(--line) var(--at)); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10.5px; border-radius: 50%; background: var(--ai); border: 4px solid var(--panel); box-shadow: 0 0 0 1.5px var(--ai); }
@@ -177,7 +173,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1.5px va
 hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px 4px; }
-.chip { display: inline-grid; justify-items: center; align-content: center; min-width: 26px; min-height: 34px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 3px; --base: var(--panel); background: light-dark(color-mix(in srgb, var(--shu) calc(var(--w, 0%) * .82), var(--base)), color-mix(in srgb, var(--shu) calc(var(--w, 0%) * .58), var(--base))); /* 暗い画面では、いちばん濃い札でも明るい字が読める濃さで止める */ font: 400 16.5px/1.5 var(--text); color: var(--ink); }
+.chip { display: inline-grid; justify-items: center; align-content: center; min-width: 26px; min-height: 34px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 3px; --base: var(--panel); background: color-mix(in srgb, var(--tint) calc(var(--w, 0%) * .76), var(--base)); /* いちばん濃い札でも、字が読める濃さで止める */ font: 400 16.5px/1.5 var(--text); color: var(--ink); }
 button.chip { min-height: 44px; min-width: 36px; border-color: var(--edge); }
 button.chip:hover { border-color: var(--ai); }
 .chip.mark { font-size: 14px; color: var(--ink2); --base: var(--wash); border-style: dashed; }
@@ -185,11 +181,10 @@ button.chip:hover { border-color: var(--ai); }
 .chip.fresh { border-color: var(--shu); box-shadow: inset 0 -3px 0 var(--shu); }
 .chip.active.fresh { border-color: var(--ai); box-shadow: inset 0 0 0 2px var(--ai), inset 0 -6px 0 var(--shu); }
 .chip.off { opacity: .4; }
-.chip.deep { color: light-dark(#17191f, #eceef3); }
+.chip.deep { color: var(--deep); }
 .chip-sub { font: 400 14px/1.3 var(--mono); color: var(--ink2); }
 .chip[style*='--w'] .chip-sub, .chip.mark[style*='--w'] { color: var(--ink); }
-.chip.deep .chip-sub, .chip.mark.deep { color: light-dark(#17191f, #eceef3); }
-@supports not (color: light-dark(#fff, #000)) { .chip { background: color-mix(in srgb, var(--shu) calc(var(--w, 0%) * .82), var(--base)); } .chip.deep, .chip.deep .chip-sub, .chip.mark.deep { color: #17191f; } }
+.chip.deep .chip-sub, .chip.mark.deep { color: var(--deep); }
 
 .bars { display: grid; gap: 2px 10px; grid-template-columns: minmax(4.4em, max-content) minmax(40px, 1fr) minmax(4.6em, max-content); --bar: var(--shu); }
 .bars.ai { --bar: var(--ai); }
@@ -325,18 +320,6 @@ button.bar:hover { background: var(--ai-wash); }
 .close::before, .close::after { content: ""; grid-area: 1 / 1; width: 20px; height: 2.5px; background: currentColor; transform: rotate(45deg); }
 .close::after { transform: rotate(-45deg); }
 
-/* ---------------------------------------------------------------- 赤青鉛筆 */
-
-.pencil { display: flex; height: var(--h, 24px); min-width: 0; }
-.pencil svg { flex: none; height: 100%; width: calc(var(--h, 24px) * 2); display: block; }
-.pencil-body { flex: 1; display: flex; min-width: 0; margin: 0 -1px; }
-.pencil-body i { background: linear-gradient(to bottom, color-mix(in srgb, var(--p), #fff 22%) 0 26%, var(--p) 26% 74%, color-mix(in srgb, var(--p), #000 20%) 74%); }
-.pencil-body .done { --p: var(--pen-ai); width: var(--done); transition: width .7s var(--ease); }
-.pencil-body .rest { --p: var(--pen-shu); flex: 1; }
-.pencil .blue { fill: var(--pen-ai); }
-.pencil .red { fill: var(--pen-shu); }
-.pencil .wood { fill: var(--wood); }
-
 /* ---------------------------------------------------------------- 文と、たたんだ説明 */
 
 .arrow { width: 18px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -375,4 +358,4 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 
 @media (max-width: 420px) { body { font-size: 16.5px; } .btn { padding-inline: .95em; } .stat strong { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
-@media (forced-colors: active) { .bar-track i, .legend i, .pencil-body i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .bar-track i, .legend i { forced-color-adjust: none; } }
