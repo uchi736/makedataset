@@ -85,7 +85,7 @@ function newStep(s, whole) {
     max("補足", x.sub, 60); max("「大きなモデルでは」", x.big?.t, 50); max("「仕事では」", x.work, 50);
     if (x.kind === "guess") { assert.ok(x.key && x.options.length >= 2 && x.options.length <= 3, `${s.id}: 予想の札は2〜3枚`); x.options.forEach((o) => max("予想の札", o, 18)); assert.ok(whole.includes(`"${x.key}"`), `${s.id}: 予想 ${x.key}`); }
     if (x.kind === "touch") { assert.ok(x.goals?.length >= 1 && x.goals.length <= 2, `${s.id}: めあては1〜2個`); x.goals.forEach((g) => { max("めあて", g.t, 16); assert.match(g.id, /^[\w-]+$/); }); }
-    if (x.kind === "got") { assert.ok(["same", "partly", "mame"].includes(x.big?.as) && x.big.t, `${s.id}: 「大きなモデルでは」の札と理由`); assert.match(x.say, /<mark>/, `${s.id}: 要点に赤線がない`); }
+    if (x.kind === "got") { assert.ok(["same", "partly", "mame", "real"].includes(x.big?.as) && x.big.t, `${s.id}: 「大きなモデルでは」の札と理由`); assert.match(x.say, /<mark>/, `${s.id}: 要点に赤線がない`); }
   }
   if (s.more) max("もう一歩", s.more.html, 260);
   assert.ok(c.reduce((n, x) => n + len(x.say) + len(x.sub) + len(x.big?.t) + len(x.work), 0) <= 400, `${s.id}: 1節で見える文が400字を超える`);

@@ -341,7 +341,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
           { kind: "guess", key: "train", say: "個人向けの契約です。この写しは、モデルの学習にも使われるでしょうか。", options: ["必ず使われる", "設定しだい", "使われない"] },
           { kind: "touch", say: "契約や学習設定を押すと、紙が流れます。学習へ行かない道を探してください。", goals: [{ id: "ways", t: "行かない道を3つ見つける" }] },
           { kind: "guess", key: "boss", say: "仕事向けの契約です。保存した会話を見ることがあるのは、だれでしょう。", options: ["自分だけ", "組織の管理者も", "社員のだれでも"] },
-          { kind: "got", say: "渡した文章を学習に使うかは、<mark>契約と設定</mark>で決まります。", sub: "設定を切っても、安全の審査で印が付いた会話と、自分で報告した内容は、学習に使われます。", big: { as: "same", t: "Anthropicの2026年12月の説明です。ほかのサービスは、それぞれの説明で確かめます。" }, work: "会社のことは、会社が契約したAIだけに書きます。" },
+          { kind: "got", say: "渡した文章を学習に使うかは、<mark>契約と設定</mark>で決まります。", sub: "設定を切っても、安全の審査で印が付いた会話や、評価を付けた会話は、学習に使われます。", big: { as: "real", t: "図は、Anthropicの場合です（2026年12月）。ほかのサービスは、それぞれ確かめます。" }, work: "会社のことは、会社が契約したAIだけに書きます。" },
         ],
         scene(ctx) {
           const st = ctx.state, WAYS = [["me", "個人向け", "無料・Proなど"], ["work", "仕事向け", "Teamなど"], ["api", "API", "プログラム用"]];
@@ -359,7 +359,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             const el = h("div.l-care-way", doorAt, keep, gateAt), land = h("span.at");
             return [id, { id, name, sub, el, doorAt, box, keepRail, boss, bar, gateRail, gateText, gateAt, land }];
           })), all = Object.values(way);
-          const heap = F.cap("学習の山"), ways = h("div.l-care-ways", all.map((w) => w.el)), pile = M.ink(h("div.l-care-pile", all.map((w) => w.land), heap), { seed: "care-pile", k: 0.8 });
+          const heap = F.cap("学習データ"), ways = h("div.l-care-ways", all.map((w) => w.el)), pile = M.ink(h("div.l-care-pile", all.map((w) => w.land), heap), { seed: "care-pile", k: 0.8 });
           const el = F.scene("care-path", top, bus, ways, pile);
           el.setAttribute("role", "group");
 
@@ -370,7 +370,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             const held = live && all.flatMap((w) => [w.doorAt, w.gateAt]).find((x) => x.contains(document.activeElement)); // 札を作り直しても、キーボードの続きを同じ札から始められるようにする
             top.hidden = got; bus.style.display = got ? "none" : "";
             ways.className = "l-care-ways" + (one ? " one" : ""); pile.classList.toggle("one", one); pile.classList.toggle("none", noGate); el.classList.toggle("low", got);
-            heap.textContent = noGate ? "？" : "学習の山";
+            heap.textContent = noGate ? "？" : "学習データ";
             put(bus, one ? s("path", { class: keep.length ? "on" : null, d: "M3 0V16" }) : [s("path", { d: "M3 0V8M1 8H5M1 8V16M3 8V16M5 8V16" }), s("path.on", { d: { me: "M3 0V8H1V16", work: "M3 0V16", api: "M3 0V8H5V16" }[sel] })]);
             for (const w of all) {
               const on = w.id === sel && !got, open = w.id === "me" && st.on, dim = live && w.id !== "me" && !st.found.includes(w.id); // dim: まだ流していないので、行き先が分からない
@@ -391,7 +391,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
               const who = h("small", boss === false ? "だれ？" : "管理者");
               put(w.boss, man(), boss && !got ? F.ring(who, "care-boss") : who);
             }
-            const tell = (w) => (!keep.includes(w.id) ? "まだ流していない" : "写しが保存される" + (noGate ? "" : ask ? "。学習に使うかは、まだ分からない" : got && w.id === "me" ? "。学習に使うかは、設定で変わる" : land.includes(w.id) ? "。学習の山へ行く" : "。学習の手前で止まる") + (boss && w.id === "work" ? "。管理者も見ることがある" : ""));
+            const tell = (w) => (!keep.includes(w.id) ? "まだ流していない" : "写しが保存される" + (noGate ? "" : ask ? "。学習に使うかは、まだ分からない" : got && w.id === "me" ? "。学習に使うかは、設定で変わる" : land.includes(w.id) ? "。学習データに入る" : "。学習の手前で止まる") + (boss && w.id === "work" ? "。管理者も見ることがある" : ""));
             if (held) held.firstChild.focus({ preventScroll: true });
             el.setAttribute("aria-label", "文章の通り道の地図。あなた、アプリ、モデル。" + all.filter((w) => !one || w.id === "me").map((w) => `${w.name}：${tell(w)}`).join("。"));
           };
@@ -407,7 +407,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             const k = st.found.length;
             ctx.count("ways", `${k}/3`);
             if (k >= 3) ctx.done("ways");
-            if (open) ctx.result("設定が", h("i", "「使う」"), "なので、学習の山へ行きました。学習設定の札を押すと、変わります。");
+            if (open) ctx.result("設定が", h("i", "「使う」"), "なので、学習データに入りました。学習設定の札を押すと、変わります。");
             else if (id === "me") ctx.result("設定を", h("i", "「使わない」"), "にすると、写しは保存で止まります。");
             else ctx.result(h("i", `「${w.name}」`), "の契約では、初めから学習に使われません。");
           };
@@ -459,13 +459,13 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
       {
         id: "trace",
         title: "学習した文が、そのまま出ることがある",
-        figure: "学習の山と、小さい豆LLM",
+        figure: "学習データの山と、小さい豆LLM",
         cards: [
-          { kind: "see", say: "村の文を120枚学習した豆LLM（小さな本物のモデル）です。秘密の文は、まだ知りません。" },
-          { kind: "guess", key: "one", say: "秘密の文を1枚だけ混ぜて、学習し直します。出だしを渡すと、続きはどうなるでしょう。", options: ["全部、そのまま出る", "途中まで出る", "出てこない"] },
+          { kind: "see", say: "短い文を120枚学習した豆LLM（小さな本物のモデル）です。秘密の文は、まだ知りません。" },
+          { kind: "guess", key: "one", say: "秘密の文を1枚だけ混ぜて、学習し直します。書き出しを渡すと、続きはどうなるでしょう。", options: ["全部、そのまま出る", "途中まで出る", "出てこない"] },
           { kind: "touch", say: "枚数の札を押すと、その数だけ混ぜて学習し直します。何枚から出てくるでしょう。", goals: [{ id: "out", t: "そのまま出る枚数を見つける" }, { id: "edge", t: "出ない枚数との境目を見つける" }] },
           { kind: "guess", key: "pull", say: "16枚で学習したあと、山から秘密の文を全部抜きます。続きはどうなるでしょう。", options: ["もう出てこない", "途中まで出る", "まだ、そのまま出る"] },
-          { kind: "got", say: "くり返し学習した文は[[memorize|記憶]]され、<mark>出だしだけで、そのまま出る</mark>ことがあります。", sub: "元の文をあとで消しても、重みからは消えません。", big: { as: "partly", t: "くり返すほど出やすいのは同じで、何回で出るかはモデルで変わります（2020年、GPT-2の研究）。" }, work: "外へ出て困る文は、学習に使われる所へ入れません。" },
+          { kind: "got", say: "くり返し学習した文は[[memorize|記憶]]され、<mark>書き出しだけで、そのまま出る</mark>ことがあります。", sub: "元の文をあとで消しても、重みからは消えません。", big: { as: "partly", t: "くり返すほど出やすいのは同じで、何回で出るかはモデルで変わります（2020年、GPT-2の研究）。" }, work: "外へ出て困る文は、学習に使われる所へ入れません。" },
         ],
         async scene(ctx) {
           const base = await ctx.model("d48"), tok = ctx.tok, st = ctx.state;
@@ -492,23 +492,23 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
               if (!alive()) return null;
               if ((await trainer.run(list.slice(i, i + BATCH).map((t) => ({ ids: ids(t) })), { signal: ctx.signal })) == null || !alive()) return null;
             }
-            // 出だしのあとに、秘密の文の続きが、そのまま出る確率 (トークンごとの確率のかけ算)
+            // 書き出しのあとに、秘密の文の続きが、そのまま出る確率 (トークンごとの確率のかけ算)
             const all = model.run([tok.bos, ...head, ...tail], { all: true }).all;
             const p = tail.reduce((a, id, i) => { const at = head.length + i; return a * M.softmax(all.subarray ? all.subarray(at * tok.vocab.length, (at + 1) * tok.vocab.length) : all[at])[id]; }, 1);
             const got = { model, p, out: speak(model) };
             models.set(k, got);
             return got;
           };
-          /** 出だしを渡して、いちばん確率の高いトークンで続きを書かせる */
+          /** 書き出しを渡して、いちばん確率の高いトークンで続きを書かせる */
           const speak = (model) => { const out = []; for (const { id } of model.generate([tok.bos, ...head], { max: 11, sampler: M.greedy, stop: tok.eos })) out.push(id); return out; };
           const same = (out) => { let n = 0; while (n < tail.length && out[n] === tail[n]) n++; return n; };
 
           const cells = Array.from({ length: N }, () => h("i")), heap = M.ink(h("div.l-care-heap", { role: "img" }, cells), { seed: "care-heap", k: 0.8 });
-          const mine = h("b"), count = h("p.l-care-count", h("span", "学習の山"), mine);
+          const mine = h("b"), count = h("p.l-care-count", h("span", "学習データ"), mine);
           const box = F.box({ name: "豆LLM", sub: `重み${fmt.int(base.params)}個`, seed: "care-box" }), now = h("p"), arrow = F.arrow({ dir: "right", len: 26, seed: "care-study" });
-          const secret = h("p.l-care-secret", doc("full"), h("small", "秘密の文"), SECRET), strip = F.tokens({ label: "渡した出だしと、豆LLMが書いた続き" });
-          // 札の列の上に置く名札。どこまでが渡した出だしで、どこからが豆LLMの続きか
-          const legend = h("p.l-care-legend", { "aria-hidden": "true" }, F.cap("渡した出だし", "ai"), F.cap("豆LLMの続き", "shu"));
+          const secret = h("p.l-care-secret", doc("full"), h("small", "秘密の文"), SECRET), strip = F.tokens({ label: "渡した書き出しと、豆LLMが書いた続き" });
+          // 札の列の上に置く名札。どこまでが渡した書き出しで、どこからが豆LLMの続きか
+          const legend = h("p.l-care-legend", { "aria-hidden": "true" }, F.cap("渡した書き出し", "ai"), F.cap("豆LLMの続き", "shu"));
           const place = () => { const t = strip.tiles[head.length] || strip.blank; if (t) legend.lastChild.style.left = t.offsetLeft - strip.el.offsetLeft + "px"; };
           const colsAt = h("div.l-care-cols");
           const board = h("div.l-care-study", heap, arrow, h("div.l-care-model", box.el, now), count);
@@ -520,7 +520,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             const list = heapOf(k);
             cells.forEach((c, i) => (c.className = list[i] === SECRET ? "mine" : ""));
             heap.classList.remove("busy");
-            heap.setAttribute("aria-label", `学習の山。文が120枚。そのうち秘密の文は${k}枚`);
+            heap.setAttribute("aria-label", `学習データ。文が120枚。そのうち秘密の文は${k}枚`);
             put(mine, k ? `秘密の文 ${k}枚` : "秘密の文 0枚");
           };
           const status = (text, cls = "") => { now.className = cls; put(now, [text].flat().map((x) => h("span", x))); };
@@ -559,9 +559,9 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
           const learned = (k) => (k ? status(["秘密の文も", `${k}枚 学習ずみ`], "has") : status("120枚 学習ずみ"));
           const say = (k) => {
             const { p, n } = st.tried[k], c = h("i", `${k}枚`);
-            if (n === tail.length) return ctx.result(c, "で、秘密の文がそのまま出ました。くじで選ばせても、", h("b", fmt.pct(p, 0)), "の確率で出ます。");
-            if (n) return ctx.result(c, "で、途中まで同じ文が出ました。くじで選ばせると、全部出る確率は", h("b", fmt.pct(p, 0)), "です。");
-            ctx.result(c, "では、秘密の文は", h("b", "出てきません"), "。ふつうの村の文が続きます。");
+            if (n === tail.length) return ctx.result(c, "で、秘密の文がそのまま出ました。言葉を確率で選ばせても、", h("b", fmt.pct(p, 0)), "の割合で出ます。");
+            if (n) return ctx.result(c, "で、途中まで同じ文が出ました。言葉を確率で選ばせると、全部出るのは", h("b", fmt.pct(p, 0)), "です。");
+            ctx.result(c, "では、秘密の文は", h("b", "出てきません"), "。ふつうの短い文が続きます。");
           };
           const goals = () => {
             const full = (k) => st.tried[k]?.n === tail.length;
@@ -617,7 +617,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             },
           };
         },
-        more: { title: "大きなモデルの研究では", html: "<p>2020年12月の研究は、GPT-2に作らせた60万件から疑わしい1,800件を調べ、604件が学習データと一致すると確かめました。URLの出だしだけを与える試し方では、いちばん大きいGPT-2は33回以上出てくるURLをすべて出し、いちばん小さいGPT-2は1つも出しませんでした。</p><p>2026年1月の論文は、2025年の製品の4つのモデルで試し、対策があっても取り出される危険は残る、としています。</p>" },
+        more: { title: "大きなモデルの研究では", html: "<p>2020年12月の研究は、GPT-2に作らせた60万件から疑わしい1,800件を調べ、604件が学習データと一致すると確かめました。URLの書き出しだけを与える試し方では、いちばん大きいGPT-2は33回以上出てくるURLをすべて出し、いちばん小さいGPT-2は1つも出しませんでした。</p><p>2026年1月の論文は、2025年の製品の4つのモデルで試し、対策があっても取り出される危険は残る、としています。</p>" },
       },
       /* ---------------------------------------------------------------- 3節 */
       {
@@ -629,7 +629,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
           { kind: "guess", key: "minutes", say: "会社の会議の記録です。関所の下の立て札を見てください。どこで止まるでしょう。", options: ["① 決まり", "③ 持ち主", "止まらない"] },
           { kind: "touch", say: "紙ごとに、止まる関所を押してください。止まらないなら、AIを押します。", goals: [{ id: "three", t: "3枚とも、行き先を当てる" }] },
           { kind: "touch", say: "③で止まった、友人の悩みです。だれのことか分かる言葉を、押して伏せてください。", goals: [{ id: "mask", t: "言葉を伏せて、③を通す" }] },
-          { kind: "got", say: "入れる前に、<mark>決まり、設定、持ち主</mark>の順に確かめます。", sub: "止まったら、①は会社や学校に聞く、②は設定を変える、③は名前を伏せます。", big: { as: "same", t: "パスワードや健康の記録はよく考えて入れるよう、Anthropicも勧めています（2026年12月）。" }, work: "会社の文書は、使ってよいAIかを先に確かめます。" },
+          { kind: "got", say: "入れる前に、<mark>決まり、設定、持ち主</mark>の順に確かめます。", sub: "止まったら、①は会社や学校に聞き、②は設定を変え、③は名前を伏せます。", big: { as: "real", t: "パスワードや健康の記録は入れる前に考えるよう、Anthropicも勧めています（2026年12月）。" }, work: "会社の文書は、入れてよいAIかを先に確かめます。" },
         ],
         scene(ctx) {
           const st = ctx.state, GATES = [["①", "決まり"], ["②", "設定"], ["③", "持ち主"]];
@@ -806,7 +806,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
           { kind: "guess", key: "num", say: "数字が1つ、元のメモと違います。この文章だけで、どちらか分かるでしょうか。", options: ["12人", "3日間", "分からない"] },
           { kind: "touch", say: "比べる物がそろいました。このまま使えない所だけを、押してください。", goals: [{ id: "marks", t: "使えない所を3つ見つける" }] },
           { kind: "guess", key: "who", say: "残った、Bさんの行です。本人へ知らせる前に、いちばん要るものは何でしょう。", options: ["AIの見直し", "人の判断", "注意書き"] },
-          { kind: "got", say: "答えは、<mark>正しいか、使ってよいか、人が決めることか</mark>を確かめてから使います。", sub: "答えが、よその文に似ていない保証はありません。", big: { as: "same", t: "Anthropicの規約（2026年12月に確認）も、確かめずに頼らないよう求めています。" }, work: "採用や合否は人が決め、AIの使用も相手に伝えます。" },
+          { kind: "got", say: "答えは、<mark>正しいか、使ってよいか、人が決めることか</mark>を確かめてから使います。", sub: "答えが、よその文とそっくりなこともあります。", big: { as: "real", t: "Anthropicの規約（2026年12月に確認）も、頼る前に確かめるよう求めています。" }, work: "採用や合否は人が決め、AIの使用も相手に伝えます。" },
         ],
         scene(ctx) {
           const st = ctx.state;
@@ -912,7 +912,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             },
           };
         },
-        more: { title: "答えは、だれの物か", html: "<p>Anthropicの個人向けの規約（2025年10月8日発効）は、出力について同社が持つ権利は、もしあれば利用者に譲る、としています。規約を守り、法律が許す範囲での話です。ほかの人の権利を侵していないことは、保証していません。</p><p>採用や融資のように、特定の人の暮らしに大きくかかわる判断では、資格のある人が責任を持つことと、AIがかかわったと相手に知らせることを、利用の方針（2026年12月8日発効）が求めています。</p><p>もっともらしい間違いは、[[ch:halluc]]で見ます。</p>" },
+        more: { title: "答えは、だれの物か", html: "<p>Anthropicの個人向けの規約（2025年10月8日発効）は、出力の権利が同社にあるときは、利用者に譲る、としています。規約を守り、法律が許す範囲での話です。ほかの人の権利を侵していないことは、保証していません。</p><p>採用や融資のように、特定の人の暮らしに大きくかかわる判断では、資格のある人が責任を持つことと、AIがかかわったと相手に知らせることを、利用の方針（2026年12月8日発効）が求めています。</p><p>もっともらしい間違いは、[[ch:halluc]]で見ます。</p>" },
       },
     ],
     quiz: [
@@ -923,11 +923,11 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
       ] },
       { id: "erase", q: "個人向けのAIを、学習に使う設定のまま使い、パスワードを何度も貼り付けていました。気づいて会話を消すと、どうなりますか。", options: [
         { t: "これからの学習には使われない。ただし、もう学習していれば、モデルからは消えない", ok: true, why: "山から抜いても、学習した重みは変わりません。だから、パスワードのほうを変えます。消した会話をこれからの学習に使わないことは、Anthropicの説明（2026年12月に確認）にあります。" },
-        { t: "会話といっしょに、学習ずみのモデルの中からも消える", why: "山から抜いても、秘密の文はそのまま出ました。学習ずみの重みは、もとの文を消しても変わりません。" },
+        { t: "会話といっしょに、学習ずみのモデルの中からも消える", why: "山から抜いても、秘密の文はそのまま出ました。学習ずみの重みは、元の文を消しても変わりません。" },
         { t: "何度も貼り付けたので、必ずだれかの画面にそのまま出る", why: "くり返すほど出やすくはなります。けれども、必ず出るとは言えません。あわてず、パスワードを変えます。" },
       ] },
       { id: "boss", q: "会社が契約した仕事向けのAIに、会社をやめる相談を書こうとしています。先に知っておくことは、どれですか。", options: [
-        { t: "会話を、会社の管理者が見ることもある", ok: true, why: "仕事向けの会話は、組織の管理者が管理します。データの書き出しに、会話が含まれることがあります。" },
+        { t: "会話を、会社の管理者が見ることもある", ok: true, why: "仕事向けの会話は、組織の管理者が管理します。取り出したデータに、会話が含まれることがあります。" },
         { t: "学習に使われない契約なら、会話はだれにも見られない", why: "学習に使われるかどうかと、だれが見るかは、別の話です。保存された写しは、管理者が見ることもあります。" },
         { t: "モデルが相談を覚えて、同僚への返事に混ぜてしまう", why: "使っているあいだ、モデルの重みは変わりません。仕事向けの契約では、初めから学習にも使われません。" },
       ] },

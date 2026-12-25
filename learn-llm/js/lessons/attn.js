@@ -178,7 +178,7 @@ button.l-attn-head:disabled { border: 1.4px solid var(--pencil2); cursor: defaul
 }
 @media (prefers-reduced-motion: reduce) { .l-attn-view.go .arc { stroke-dasharray: none; animation: none; } .l-attn-view.go .point, .l-attn-view.go .pct { animation: none; } }
 
-/* 4節: 言葉から、12個のヘッドを通って、答えをつる糸 */
+/* 4節: 言葉から、12個のヘッドを通って、答えを支える糸 */
 .l-attn-harp { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .l-attn-strings { position: absolute; inset: 0; pointer-events: none; }
 .l-attn-strings .l-attn-svg { position: absolute; inset: 0; }
@@ -315,7 +315,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
     signal.addEventListener("abort", () => ro.disconnect(), { once: true });
     return go;
   };
-  /** 答えの絵。破線の丸は、もとの答えの場所 (100%の大きさ)。答えが替わると、ほかの候補が右に並ぶ。絵の広さが、確率を表す */
+  /** 答えの絵。破線の丸は、元の答えの場所 (100%の大きさ)。答えが替わると、ほかの候補が右に並ぶ。絵の広さが、確率を表す */
   const answers = (tok) => {
     const el = h("div.l-attn-ans", { role: "img" });
     let one = null, word = "", was = 1;
@@ -328,7 +328,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
         if (word !== want) { word = want; was = p; one = h("div.l-attn-one.want", h("span.l-attn-ring", h("span", pic(want))), h("span.n", want), h("b")); }
         const ring = one.firstChild;
         ring.querySelector(".l-attn-fall")?.remove();
-        if (was >= 0.5 && p < 0.5 && !M.calm()) ring.append(h("span.l-attn-fall", { "aria-hidden": "true", onanimationend: (e) => e.currentTarget.remove() }, pic(want))); // もとの答えが落ちる
+        if (was >= 0.5 && p < 0.5 && !M.calm()) ring.append(h("span.l-attn-fall", { "aria-hidden": "true", onanimationend: (e) => e.currentTarget.remove() }, pic(want))); // 元の答えが落ちる
         was = p;
         Object.assign(ring.firstChild.style, box(p));
         one.classList.toggle("gone", p < 0.5); one.lastChild.textContent = fmt.pct(p);
@@ -359,7 +359,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
   };
   /** 文の札 → 答えの絵。hits が真の札だけ、朱にする (1節のまとめと、確認テスト) */
   const clue = (words, hits, want) => h("div", { role: "img", "aria-label": `「${words.join("")}」の続きは「${want}」。${hits.some(Boolean) ? "効いた札は" + words.filter((_, i) => hits[i]).map((w) => `「${w}」`).join("") : ""}` }, h("div.f-tks.sm", words.map((w, i) => F.tk(w, "sm" + (hits[i] ? " hit" : "")))), F.arrow({ dir: "right", len: 20, seed: want }), h("div.l-attn-one", h("span", { style: { width: "50px", height: "50px" } }, pic(want)), want));
-  /** 小さな糸の図。言葉から heads ([名前, "cut" 止めた / "aim" これから止める / なし]) を通って、答えをつる。全部切れると、答えが落ちる。
+  /** 小さな糸の図。言葉から heads ([名前, "cut" 止めた / "aim" これから止める / なし]) を通って、答えを支える。全部切れると、答えが落ちる。
       まとめの図では大きく、確認テストでは細く (tight) 描く */
   const knot = ({ key, heads, want, p, tight }) => {
     const [W, d, half, k, wide] = tight ? [74, 18.5, 17, 1, 6] : [160, 36, 24, 1.2, 8], cx = W / 2, xs = heads.length === 1 ? [cx] : [cx - d, cx + d], down = heads.every(([, c]) => c === "cut"), y = down ? 120 : 112;
@@ -402,7 +402,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
   M.lesson("attn", {
     keywords: ["注意機構", "クエリ・キー・バリュー", "ヘッド"],
     goals: ["次のトークンに効いている言葉を、隠して見つけられる", "クエリ・キー・バリューの役目を、引き出しの図で説明できる", "注目の図だけで理由と決めず、抜いて確かめられる"],
-    tomorrow: ["プロンプトのどこが効いているかは、そこを消して答えを比べる。", "文がなめらかでも、名前や場所は、もとの資料と見比べる。", "「AIが注目した言葉」は手がかり。理由と言う前に、抜いて確かめる。"],
+    tomorrow: ["プロンプトのどこが効いているかは、そこを消して答えを比べる。", "文がなめらかでも、名前や場所は、元の資料と見比べる。", "「AIが注目した言葉」は手がかり。理由と言う前に、抜いて確かめる。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -508,7 +508,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
         title: "見出しで探し、中身を受け取る",
         figure: "引き出しの棚",
         cards: [
-          { kind: "see", say: "次を当てようと、「。」が「だれ？」を探します。見出しの合う段から、中身が出てきました。" },
+          { kind: "see", say: "続きを当てるため、文末の「。」が「だれ？」を探し、合う段が開きました。" },
           { kind: "guess", key: "swap", say: "「花子」を「太郎」に替えます。「だれ？」で変わるのは、どれでしょう。", options: ["開く段", "出てくる中身", "両方"] },
           { kind: "touch", say: "下の札で、探しものを替えてください。割合は、本物の計算の値です。", goals: [{ id: "sea", t: "「海」の段を大きく開ける" }, { id: "few", t: "少しずつ開く札を見つける" }] },
           { kind: "got", say: "<mark>クエリとキーが合うほど</mark>、そのトークンのバリューを多く受け取ります。", sub: "[[qkv|クエリ・キー・バリュー]]は、探しもの・見出し・中身にあたる、数の並びです。", big: { as: "same", t: "2017年のTransformerの論文から続く、標準の作りです。" }, work: "「AIが注目した」と書いてあったら、人の注目ではなく、計算で出た割合だと読みかえます。" },
@@ -544,7 +544,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
           const link = fit(wire, ctx.signal, (w) => {
             const from = asks.contains(slips[k]) ? slips[k] : asks.lastChild;
             if (!from?.offsetWidth) return;
-            const front = main.rows[0].el.children[1], x = from.offsetLeft - asks.offsetLeft + from.offsetWidth / 2, to = front.offsetLeft + front.offsetWidth / 2, P = M.pen("wire" + k); // to は、見出しの列のまん中
+            const front = main.rows[0].el.children[1], x = from.offsetLeft - asks.offsetLeft + from.offsetWidth / 2, to = front.offsetLeft + front.offsetWidth / 2, P = M.pen("wire" + k); // to は、見出しの列の真ん中
             put(wire, M.sketch(w, 24, {}, M.stroke([P.through([[x, 24], [x, 15], [to, 15], [to, 3]]), P.head(to, 2, 0, -1, 7)], "ai go")));
           });
           /** 探しものが、見出しを下から順に見ていき、合う段が開く */
@@ -605,9 +605,9 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
         title: "12個のヘッドが、手分けして見る",
         figure: "12個のヘッドが見ている所",
         cards: [
-          { kind: "see", say: "探しものの違う[[head|ヘッド]]が12個、1トークン読むたびに前を見ます。先の札は、まだ見えません。" },
+          { kind: "see", say: "前を見る係（[[head|ヘッド]]）が12個あり、探しものが違います。先の札は、まだ見えません。" },
           { kind: "touch", say: "線の先が、見ている所です。同じ言葉を見ているヘッドを、押して集めてください。", goals: [{ id: "who", t: "「花子」を見る2個を見つける" }, { id: "sea", t: "「海」を見る3個を見つける" }] },
-          { kind: "guess", key: "move", say: "「ある日、」を消すと、「花子」が1番目に来ます。<span class='keep'>3-3</span> は、どこを見るでしょう。", options: ["1番目の「花子」", "3番目の「海」", "どこも見ない"] },
+          { kind: "guess", key: "move", say: "「ある日、」を消すと「花子」が1番目です。<span class='keep'>ヘッド3-3</span>は、どこを見るでしょう。", options: ["1番目の「花子」", "3番目の「海」", "どこも見ない"] },
           { kind: "got", say: "ヘッドは、<mark>手分けして前を見ています</mark>。同じ所を見るヘッドもあります。", sub: "見えるのは、自分と前のトークンだけです。後ろを隠す仕掛けを、[[mask|因果マスク]]と呼びます。", big: { as: "partly", t: "小型のGPT-2では、ヘッドの9割以上が、いくつもの役割を兼ねると見積もられました（2024年）。" }, work: "「AIの注目の図」を見たら、ヘッド1個の図か、平均した図かを確かめます。" },
         ],
         async scene(ctx) {
@@ -704,12 +704,12 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
       {
         id: "cut",
         title: "ヘッドを止めて、確かめる",
-        figure: "ヘッドの糸でつった答え",
+        figure: "ヘッドの糸で支えた答え",
         cards: [
-          { kind: "see", say: "12個のヘッドが、糸で「貝」をつっています。太い糸ほど、「海」を多く見ています。" },
+          { kind: "see", say: "12個のヘッドが、糸で「貝」を支えています。太い糸ほど、「海」を多く見ています。" },
           { kind: "touch", say: "ヘッドを押すと、そのヘッドだけが止まり、糸が切れます。「貝」を落としてください。", goals: [{ id: "drop", t: "「貝」が落ちる1個を見つける" }] },
-          { kind: "guess", key: "three", say: "こんどの答えは「花子」。99%見ている <span class='keep'>3-3</span> を止めると、どうなるでしょう。", options: ["落ちる", "半分に縮む", "落ちない"] },
-          { kind: "touch", say: "もう1個止めて、「花子」を落としてください。止められるのは2個です。", goals: [{ id: "pair", t: "2個止めて「花子」を落とす" }] },
+          { kind: "guess", key: "three", say: "次は「花子」。それを99%見る<span class='keep'>ヘッド3-3</span>を止めると、どうなるでしょう。", options: ["落ちる", "半分に縮む", "落ちない"] },
+          { kind: "touch", say: "もう1個止めて、「花子」を<span class='keep'>落として</span>ください。止められるのは2個です。", goals: [{ id: "pair", t: "2個止めて「花子」を落とす" }] },
           { kind: "got", say: "よく見ているヘッドでも、<mark>止めてみるまで、効き目は分かりません</mark>。", sub: "ほかのヘッドが補うことがあるからです。", big: { as: "same", t: "大小いくつものモデルでも、止めたヘッドの働きの一部を、あとの計算が補いました（2024年）。" }, work: "「AIが注目した言葉」も、抜いて答えを比べるまでは、理由とは言えません。" },
         ],
         async scene(ctx) {
@@ -933,20 +933,20 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
         { t: "段の「どこ」", bin: 1, why: "これも見出しです。「だれ？」とは合わないので、段は開きません。" },
       ] },
       { id: "strings", type: "tap", layout: "row", q: "藍色の太枠のヘッドを止めます。答えが落ちずに残るのは、どれですか。", parts: [
-        { name: "「貝」を 3-1 だけでつり、3-1 を止める図", fig: () => knot({ key: "海", heads: [["3-1", "aim"]], want: "貝", tight: true }), why: "「海」をよく見ていたのは、この1個だけでした。「貝」は3.4%まで落ちます。" },
-        { name: "「花子」を2個でつり、3-3 だけを止める図", fig: () => knot({ key: "花子", heads: [["2-2"], ["3-3", "aim"]], want: "花子", tight: true }), ok: true, why: "<span class='keep'>2-2</span> が残って、支えます。「花子」は99.1%で、落ちませんでした。" },
-        { name: "「花子」を2個でつり、2個とも止める図", fig: () => knot({ key: "花子", heads: [["2-2", "aim"], ["3-3", "aim"]], want: "花子", tight: true }), why: "補い合う2個が、どちらも止まります。「花子」は6.9%まで落ちます。" },
+        { name: "「貝」を3-1だけで支え、3-1を止める図", fig: () => knot({ key: "海", heads: [["3-1", "aim"]], want: "貝", tight: true }), why: "「海」をよく見ていたのは、この1個だけでした。「貝」は3.4%まで落ちます。" },
+        { name: "「花子」を2個で支え、3-3だけを止める図", fig: () => knot({ key: "花子", heads: [["2-2"], ["3-3", "aim"]], want: "花子", tight: true }), ok: true, why: "<span class='keep'>2-2</span> が残って、支えます。「花子」は99.1%で、落ちませんでした。" },
+        { name: "「花子」を2個で支え、2個とも止める図", fig: () => knot({ key: "花子", heads: [["2-2", "aim"], ["3-3", "aim"]], want: "花子", tight: true }), why: "補い合う2個が、どちらも止まります。「花子」は6.9%まで落ちます。" },
       ] },
       { id: "reason", q: "AIは、色の濃い所をよく見ました。「至急」が理由かを、どう確かめますか。", fig: () => F.scene("attn-mail", h("div.l-attn-mail", { role: "img", "aria-label": "メール「至急 見積書を送って」が「急ぎ」に分けられた図。「至急」の色がいちばん濃い" }, h("p", h("span.much", "至急"), h("span", "見積書"), h("span.none", "を"), h("span", "送って")), F.arrow({ dir: "right", len: 22, seed: "mail" }), h("b", "急ぎ"))), options: [
         { t: "「至急」を消したメールを、もう一度分けさせる", ok: true, why: "「急ぎ」でなくなれば、効いていたと言えます。変わらなければ、ほかの手がかりでも足りていました。" },
         { t: "「至急」の色が、ほかの言葉より濃いかを調べる", why: "濃さは、見た割合です。よく見ている言葉でも、抜いて答えが変わらないことがあります。" },
-        { t: "「なぜ急ぎなのか」と、同じAIに説明させる", why: "もっともらしい説明が返ります。その説明が、実際の計算と同じとはかぎりません。" },
+        { t: "「なぜ急ぎなのか」と、同じAIに説明させる", why: "もっともらしい説明が返ります。その説明が、実際の計算と同じとは限りません。" },
       ] },
     ],
 
     explain: {
       prompt: "同僚が「AIが注目した言葉」の図を見て、「この言葉が理由だ」と言っています。注意機構が計算していることと、確かめ方を、2〜3文で説明してください。",
-      points: ["次のトークンを当てるために、前のどこをどれだけ見るかを計算している", "見る役のヘッドは何個もあり、よく見ていても、効いているとはかぎらない", "その言葉を抜いて、答えが変わるかを比べると確かめられる"],
+      points: ["次のトークンを当てるために、前のどこをどれだけ見るかを計算している", "見る役のヘッドは何個もあり、よく見ていても、効いているとは限らない", "その言葉を抜いて、答えが変わるかを比べると確かめられる"],
       model: "注意機構は、次のトークンを当てるために、前のどのトークンを、どれだけ見るかを計算しています。見る役のヘッドは何個もあり、よく見ている言葉でも、抜いて答えが変わらないことがあります。図は手がかりにして、その言葉を消した文でも答えを比べてから、理由だと判断します。",
     },
 

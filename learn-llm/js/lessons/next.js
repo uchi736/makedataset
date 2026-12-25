@@ -155,7 +155,7 @@
         title: "選んでは、また読む",
         figure: "くり返しの輪",
         cards: [
-          { kind: "see", say: "1回の計算で決まるのは1トークンだけ。選んで付けて、また読みます。" },
+          { kind: "see", say: "計算1回で決まるのは1トークン。くじで選んで付け、また読みます。" },
           { kind: "guess", key: "end", say: "このくり返しは、どう終わるでしょう。", options: ["「終わり」の札が出る", "決まった長さで切る", "人が止める"] },
           { kind: "touch", say: "同じ書き出しで、もう1話書かせてください。同じ話になるでしょうか。", goals: [{ id: "again", t: "2つの話を見比べる" }] },
           { kind: "got", say: "長い文章も、<mark>「読む→確率を出す→選ぶ→付け足す」のくり返し</mark>で書かれます。", sub: "終わるのは、[[eos|「終わり」を表すトークン]]が選ばれたときです。", big: { as: "same", t: "返事が少しずつ表示されるのは、この順に作られているからです。" }, work: "同じ依頼でも、答えは毎回少し変わります。変わる前提で使います。" },
@@ -190,7 +190,7 @@
             loop.on(1); bars.update(p, { ids: top3 }); lot.update(p); s2.side(`計算 ${made + 1}回目`); if (await gone()) return false;
             const id = lot.drop(Math.random()); // 0〜1の数を1つ引き、帯の上に落とす。幅の広いトークンほど当たりやすい
             if (!top3.includes(id)) top3[2] = id;
-            loop.on(2); bars.update(p, { ids: top3, hot: id, dim: (x) => x !== id }); s3.side(h("span.l-next-hit", "落ちた所", F.tk(tok.vocab[id], "auto sm"), fmt.pct(p[id]))); if (await gone()) return false;
+            loop.on(2); bars.update(p, { ids: top3, hot: id, dim: (x) => x !== id }); s3.side(h("span.l-next-hit", "選ばれた", F.tk(tok.vocab[id], "auto sm"), fmt.pct(p[id]))); if (await gone()) return false;
             loop.on(3); ids.push(id); made++; paint(pace > 0);
             if (!over()) logits = model.step(cache, id);
             if (await gone(true)) return false;
@@ -215,17 +215,17 @@
             free(me);
             if (g === gen && !ctx.signal.aborted) finish();
           }, { fill: true, icon: "replay" });
-          /** 書き終えた話を、輪の図に戻す。帯には、最後に落ちた所を示す */
+          /** 書き終えた話を、輪の図に戻す。帯には、最後に選ばれたものを示す */
           const load = (x) => {
             ids = x.slice(); made = ids.length - 1 - given;
             const p = M.softmax(model.run(ids.slice(0, -1)).logits), last = ids[ids.length - 1], top3 = M.top(p, 3).map((t) => t.id);
             if (!top3.includes(last)) top3[2] = last;
             paint(); bars.update(p, { ids: top3, hot: last, dim: (t) => t !== last }); lot.update(p); lot.mark(last);
-            loop.on(-1); s2.side(`計算 ${made}回`); s3.side(h("span.l-next-hit", "落ちた所", F.tk(tok.vocab[last], "auto sm"), fmt.pct(p[last])));
+            loop.on(-1); s2.side(`計算 ${made}回`); s3.side(h("span.l-next-hit", "選ばれた", F.tk(tok.vocab[last], "auto sm"), fmt.pct(p[last])));
           };
           const said = () => {
             const a = st.done[0], k = ctx.guess("end"), n = a.length - 1 - given;
-            if (a[a.length - 1] === tok.eos) ctx.result(k === 0 ? "予想どおり、" : "", "くじが", h("b", "〔終〕"), `に落ちて、止まりました。「終わり」も、候補の1つです。計算は${n}回でした。`);
+            if (a[a.length - 1] === tok.eos) ctx.result(k === 0 ? "予想どおり、" : "", "くじで", h("b", "〔終〕"), `が出て、止まりました。「終わり」も、候補の1つです。計算は${n}回でした。`);
             else ctx.result(`ここでは、${LIMIT}トークンで切りました。ふつうは、〔終〕が選ばれて止まります。`);
           };
 
@@ -311,20 +311,20 @@
           { kind: "guess", key: "field", say: "「川」の札を「畑」に入れかえます。1位は何になるでしょう。", options: ["魚", "大根", "きのこ"] },
           { kind: "touch", say: "藍色の札を押すと場所が替わります。「きのこ」が1位の場所を探してください。", goals: [{ id: "find", t: "「きのこ」を1位にする" }] },
           { kind: "touch", say: "こんどは、名前の札だけを押してください。棒は動くでしょうか。", goals: [{ id: "name", t: "名前だけを入れかえる" }] },
-          { kind: "got", say: "重みは1つも変えていません。変えたのは、<mark>読ませた文章だけ</mark>です。", sub: "読ませる文章の全体を、[[context|コンテキスト（文脈）]]と呼びます。", big: { as: "same", t: "プロンプトもRAGも、コンテキストを変えて答えを変える方法です。" }, work: "答えを変えたいときは、まず、渡す文章に足りないものを探します。" },
+          { kind: "got", say: "モデルは同じままです。変えたのは、<mark>読ませた文章だけ</mark>です。", sub: "読ませる文章の全体を、[[context|コンテキスト（文脈）]]と呼びます。", big: { as: "same", t: "プロンプトもRAGも、コンテキストを変えて答えを変える方法です。" }, work: "答えを変えたいときは、まず、渡す文章に足りないものを探します。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, name = (id) => `「${tok.vocab[id]}」`;
           const PLACES = ["川", "畑", "森", "海", "市場"], NAMES = ["太郎", "花子", "勇太"];
           const line = (n, p) => `${NAMES[n]}は${PLACES[p]}で大きな`;
           const memo = new Map(), dist = (n, p) => { const k = n + "," + p; if (!memo.has(k)) memo.set(k, M.softmax(model.run([tok.bos, ...tok.encode(line(n, p))]).logits)); return memo.get(k); };
-          // 図: 入れかえられる札の列 → 豆LLM (重みは変えない) → 確率の棒。鉛筆の縦線は、入れかえる前の確率
-          const strip = F.tokens({ label: "読ませる文章" }), pipe = F.pipe({ sub: "重みは変えない" }), bars = F.bars({ tok, n: 4 }), key = h("p.l-next-key", { hidden: true }, "縦の線は、入れかえる前");
+          // 図: 入れかえられる札の列 → 豆LLM (モデルは同じ) → 確率の棒。鉛筆の縦線は、入れかえる前の確率
+          const strip = F.tokens({ label: "読ませる文章" }), pipe = F.pipe({ sub: "モデルは同じ" }), bars = F.bars({ tok, n: 4 }), key = h("p.l-next-key", { hidden: true }, "縦の線は、入れかえる前");
           const main = F.scene("next-ctx", F.part([F.tag("渡す"), "読ませる文章"], strip), pipe, F.part([F.tag("返る"), "次に来るトークンの確率"], bars, key));
           // まとめの図: 同じ豆LLMに、川の話と畑の話
           const both = F.pair({ tok, n: 3, names: ["川の話", "畑の話"] });
           both.update(dist(0, 0), dist(0, 1));
-          const sum = F.scene("next-sum", both, h("p.f-cap", "同じ豆LLM。重みは同じ"));
+          const sum = F.scene("next-sum", both, h("p.f-cap", "同じ豆LLM"));
           const el = h("div", main, sum);
           let n = 0, p = 0, was = null, mode = 0;
           const next = (list, k) => (k + 1) % list.length;
@@ -526,12 +526,12 @@
         { name: "読ませた文章", fig: (fig) => fig.strip(["ある日", "、", "太郎", "は"]), why: "これは、渡すほうです。" },
         { name: "豆LLMの箱", fig: (fig) => fig.box({ name: "豆LLM", sub: "", seed: "q1" }).el, why: "計算をする所です。中の数（重み）は、使っても変わりません。" },
         { name: "候補に付いた確率", fig: (fig) => fig.rows([["川", 0.176], ["山", 0.152], ["森", 0.138]]), ok: true, why: "候補すべてに付いた確率です。ここから1つを選び、文章の後ろに付けます。" },
-        { name: "選ばれたトークン", fig: (fig) => fig.strip(["川"]), why: "選ぶのは、計算のあとです。くじのように選ぶので、毎回同じとはかぎりません。" },
+        { name: "選ばれたトークン", fig: (fig) => fig.strip(["川"]), why: "選ぶのは、計算のあとです。くじのように選ぶので、毎回同じとは限りません。" },
       ] },
       { id: "loop", type: "order", q: "文章を書くときの流れを、順に並べてください。", items: ["ここまでの文章を読む", "候補すべての確率を出す", "確率に従ってトークンを1つ選ぶ", "選んだトークンを文章の後ろに付ける"], why: "4つ目が終わると、伸びた文章で1つ目に戻ります。「終わり」を表すトークンが選ばれるまで、くり返します。" },
       { id: "context", q: "チャットAIに「おすすめの本を教えて」と頼んだら、興味のない分野の本ばかりでした。モデルは替えられません。答えを変えるために、まず何をしますか。", options: [
         { t: "好きな分野や読みたい理由を、頼む文章に書き足す", ok: true, why: "モデルの重みが同じでも、読ませる文章（コンテキスト）が変われば、続きの確率が変わります。" },
-        { t: "同じ文章のまま、何度も送り直す", why: "くじの結果で答えは少し変わります。けれども手がかりが同じなので、興味に合う向きへは動きません。" },
+        { t: "同じ文章のまま、何度も送り直す", why: "くじの結果で答えは少し変わります。けれども手がかりが同じなので、興味に合う本には近づきません。" },
         { t: "AIが好みを覚えるまで、何日か待つ", why: "使っているあいだ、モデルの重みは変わりません。変わるのは学習のときです（[[ch:train]]）。" },
       ] },
       { id: "true", type: "multi", q: "正しい説明を、すべて選んでください。", options: [

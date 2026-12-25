@@ -330,8 +330,8 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
         cards: [
           { kind: "see", say: "ページの中で動く、足し算だけを学んだ小さな本物のモデルです。2通りの書き方で解かせます。" },
           { kind: "guess", key: "five", say: "3桁の30問は、どちらも全問正解でした。5桁を答えだけで解くと、正解は？", options: ["約27問", "約15問", "約3問"] },
-          { kind: "touch", say: "桁を押して成績を調べ、答えだけの太い線が落ち始める桁を見つけてください。", goals: [{ id: "fall", t: "落ち始める桁を見つける" }] },
-          { kind: "got", say: "1トークンを書く計算の量は、ほぼ同じ。<mark>途中を書いた分だけ、多く計算できます</mark>。", sub: "この書かせ方を、[[cot|思考の連鎖（Chain-of-Thought）]]と呼びます。", big: { as: "partly", t: "[[reasoning|推論モデル]]は、頼まなくても途中を書きます。効果が大きいのは、計算や論理の問いです。" }, work: "計算や手順の多い相談ほど、考えさせる値打ちがあります。" },
+          { kind: "touch", say: "桁を押して成績を調べ、「答えだけ」の線が落ち始める桁を見つけてください。", goals: [{ id: "fall", t: "落ち始める桁を見つける" }] },
+          { kind: "got", say: "1トークンごとの計算の量は、ほぼ同じ。<mark>途中を書いた分だけ、多く計算できます</mark>。", sub: "この書かせ方を、[[cot|思考の連鎖（Chain-of-Thought）]]と呼びます。", big: { as: "partly", t: "[[reasoning|推論モデル]]は、頼まなくても途中を書きます。効果が大きいのは、計算や論理の問いです。" }, work: "計算や手順の多い相談ほど、考えさせる値打ちがあります。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("calc"), C = M.calc, st = ctx.state, N = 30;
@@ -525,7 +525,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
               if (at != null) { ctx.done("carry"); return ctx.result("「+1」は、", h("i", Math.min(v, at)), "なら消え、", h("i", Math.max(v, at)), "なら付きます。7+6ではなく、書いてある数で決まります。"); }
               if (edit) return on ? ctx.result(me, "にしても、「+1」は付いたままです。答えは", end, "になりました。") : ctx.result(me, "にすると、「+1」が消えて、答えは", end, "になりました。");
             }
-            if (!edit) return ctx.result(`もとの${v}です。答えは`, end, "になります。");
+            if (!edit) return ctx.result(`元の${v}です。答えは`, end, "になります。");
             if (now.end === "10000") { ctx.done("ten"); return ctx.result(me, "に変えただけで、「+1」が左はしまで次々に伝わり、", end, "になりました。"); }
             const up = now.rows.some((r, k) => k > cut && plus(r));
             ctx.result(me, up ? "にすると、左へ「+1」が伝わり、答えは" : "にすると、答えは", end, "になりました。", !up && cut < n - 1 && "「+1」は付いていません。");
@@ -563,7 +563,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           { kind: "guess", key: "win", say: "くじで選んで書くので、毎回少し違います。15回解かせると、いちばん多い答えは？", options: ["正しい答え", "1回目と同じ間違い", "ばらばらで決まらない"] },
           { kind: "touch", say: "30問を15回ずつ解かせました。濃いマスほど、票がそろった問題です。押すと開きます。", goals: [{ id: "split", t: "割れた問題を開く" }, { id: "sure", t: "そろった間違いを探す" }] },
           { kind: "touch", say: "つまみで、1問を解かせる回数を変えてください。正解は、どこまで増えるでしょう。", goals: [{ id: "flat", t: "増えなくなる回数を探す" }] },
-          { kind: "got", say: "[[vote|多数決（self-consistency）]]にすると、<mark>たまたまの間違いが減ります</mark>。", sub: "票が割れたら、あやしい印。そろっても、正しい証拠にはなりません。", big: { as: "same", t: "OpenAIのo1も、数学の試験で、1回の74%が64回の多数決で83%になりました（2024年）。" }, work: "大事な問いは、新しい会話で何度か聞き、答えが割れないかを見ます。" },
+          { kind: "got", say: "[[vote|多数決（self-consistency）]]にすると、<mark>たまたまの間違いが減ります</mark>。", sub: "票が割れたら、あやしい印。そろっても、正しい証拠にはなりません。", big: { as: "same", t: "OpenAIのo1も、数学の試験の正答率は1回で74%、64回の多数決で83%でした（2024年）。" }, work: "大事な問いは、新しい会話で何度か聞き、答えが割れないかを見ます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("calc"), C = M.calc, st = ctx.state, SEED = 55, N = 30, K = 15, FIRST = 5, SPLIT = 8; // FIRST: 1枚目に見せる問題 / SPLIT: 1位がこの票数までなら、割れたと見る
@@ -681,8 +681,8 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           { kind: "see", say: "30問を答えだけで解かせ、モデルが付けた確率の低い順に並べました。間違いは左に多めです。" },
           { kind: "guess", key: "all", say: "棒の高さは、書いた量です。30問すべてに途中も書かせると、書く量は何倍でしょう。", options: ["約2倍", "約7倍", "約20倍"] },
           { kind: "touch", say: "左から何問に途中も書かせるか、つまみで決めます。上限の中で、正解を最多にしてください。", goals: [{ id: "best", t: "上限の中で正解を最多にする" }] },
-          { kind: "guess", key: "step", say: "Claudeの測定です。[[effort|考える量の段]]を「特に高い」にすると、1件の費用は？", options: ["約0.4ドル", "約0.5ドル", "約0.7ドル"] },
-          { kind: "got", say: "考えさせて正解が増えるのは、<mark>答えだけでは間違える問い</mark>だけです。", sub: "ほかは、費用だけが増えます。考えた分は、見えなくても出力トークンです。", big: { as: "partly", t: "Claudeでは、考えるかどうかはモデルが決めます。人が選ぶのは段とモデルです（2026年12月）。" }, work: "軽い用事は低い段、手順の多い相談は高い段から試します。" },
+          { kind: "guess", key: "step", say: "Claudeの例です。[[effort|考える量]]を「特に高い」にすると、課題1件の費用は？", options: ["約0.4ドル", "約0.5ドル", "約0.7ドル"] },
+          { kind: "got", say: "考えさせて正解が増えるのは、<mark>答えだけでは間違える問い</mark>だけです。", sub: "ほかは、費用だけが増えます。考えた分は、見えなくても出力トークンです。", big: { as: "partly", t: "Claudeでは、考えるかどうかはモデルが決めます。人が選ぶのは、考える量です（2026年12月）。" }, work: "軽い用事は低い段、手順の多い相談は高い段から試します。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("calc"), C = M.calc, st = ctx.state, LIMIT = 700, WIDTH = 1100;
@@ -732,7 +732,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           const levels = F.scene("reason-levels");
           /** 段の図。上に伸びる棒が費用、下の100個の丸が、解けた割合 (朱 = 解けた、白 = 解けなかった) */
           const drawLevels = (open) => put(levels, h("div.l-reason-levels",
-            h("p.f-cap", h("span", "1件の費用"), h("span", "Opus 5.5の社内測定")),
+            h("p.f-cap", h("span", "1件の費用"), h("span", "Claude Opusの社内測定")),
             LEVEL.map(([name, , cost], i) => { const ask = i === LAST && !open, t = cost.toFixed(2) + "ドル"; return h("div.l-reason-lev", { class: ask ? "ask" : i === LAST ? "on" : null, style: { "--v": cost / LEVEL[LAST][2] }, role: "img", "aria-label": `${name}：1件の費用は${ask ? "まだ見せていない" : t}` }, ask ? F.blank({ small: true, wait: true }) : [h("span", t), h("i")]); }),
             LEVEL.map(([name]) => h("b", name)),
             h("p.f-cap", h("span", "解けた割合"), h("span", "丸1つ = 1%")),
@@ -792,7 +792,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             },
           };
         },
-        more: { title: "「推論」には、意味が2つある", html: `<p>推論モデルの「推論」は、筋道を立てて考えること（reasoning）です。[[no:scale]]に出る[[inference|推論（使うときの計算）]]は、学習の済んだモデルを動かすこと（inference）で、意味が違います。</p><p>この節で問いを選んだのは、モデルではなくアプリです。書いたトークンの確率をかけ合わせた、答えの確率を見ました。先に書かせた答えも、書いた量に入れています。</p><p>考えさせても、モデルの知らない事実は増えません。</p><p>段の図は、プログラミングの課題で測った値です。「特に高い」は、1回だけの測定です。</p>` },
+        more: { title: "「推論」には、意味が2つある", html: `<p>推論モデルの「推論」は、筋道を立てて考えること（reasoning）です。[[no:scale]]に出る[[inference|推論（使うときの計算）]]は、学習の済んだモデルを動かすこと（inference）で、意味が違います。</p><p>この節で問いを選んだのは、モデルではなくアプリです。書いたトークンの確率をかけ合わせた、答えの確率を見ました。先に書かせた答えも、書いた量に入れています。</p><p>考えさせても、モデルの知らない事実は増えません。</p><p>考える量の図は、プログラミングの課題で測った値です。「特に高い」は、1回だけの測定です。</p>` },
       },
     ],
 
@@ -832,7 +832,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
       { t: "Sprague ほか（2024）, To CoT or not to CoT?（効果が大きいのは、主に数学と論理）", u: "https://arxiv.org/abs/2409.12183" },
       { t: "Wang ほか（2022）, Self-Consistency Improves Chain of Thought Reasoning in Language Models（多数決）", u: "https://arxiv.org/abs/2203.11171v4" },
       { t: "OpenAI（2024）, Learning to reason with LLMs（o1の発表。数学の試験での多数決）", u: "https://openai.com/index/learning-to-reason-with-llms/" },
-      { t: "OpenAI, Reasoning best practices（考えるモデルへの頼み方）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
+      { t: "OpenAI, Reasoning best practices（推論モデルへの頼み方）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
       { t: "Anthropic（2025）, Reasoning models don't always say what they think", u: "https://www.anthropic.com/research/reasoning-models-dont-say-think" },
       { t: "Claudeの公式文書, Thinking FAQ（答えが浅いときは、まず段を上げる）", u: "https://platform.claude.com/docs/en/build-with-claude/thinking/faq" },
       { t: "Claudeの公式文書, Optimizing for cost and intelligence（段ごとの、解けた割合と費用）", u: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence" },

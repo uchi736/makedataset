@@ -538,8 +538,8 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
         cards: [
           { kind: "see", say: "4人の家にいる動物を、豆LLMはどれも正しく答えます。字の下は、トークンの番号です。" },
           { kind: "guess", key: "cut", say: "「太郎」を「太」と「郎」に切って渡すと、1位の動物はどうなるでしょう。", options: ["変わらない", "別の動物", "出ない"] },
-          { kind: "touch", say: "名前を押すと、まん中で切れます。残りの3人も切ってください。", goals: [{ id: "all", t: "4人を見比べる" }, { id: "luck", t: "切っても当たる人を探す" }] },
-          { kind: "guess", key: "seen", say: "学習した文章に、「太」「郎」と切れた形は、何回出てきたでしょう。", options: ["0回", "約300回", "約28,000回"] },
+          { kind: "touch", say: "名前を押すと、真ん中で切れます。残りの3人も切ってください。", goals: [{ id: "all", t: "4人を見比べる" }, { id: "luck", t: "切っても当たる人を探す" }] },
+          { kind: "guess", key: "seen", say: "学習データに、「太」「郎」と切れた形は、何回出てきたでしょう。", options: ["0回", "約300回", "約28,000回"] },
           { kind: "got", say: "文字が同じでも、<mark>切り方が違えば、モデルには別の番号の列</mark>です。", sub: "学習で見たことのない列なので、だれの家なのかが分からなくなりました。", big: { as: "partly", t: "番号の列が変わるのは同じです。答えまで変わるかは、言葉とモデルによります。" }, work: "名前や型番の途中に、空白や改行を入れずに渡します。" },
         ],
         async scene(ctx) {
@@ -567,19 +567,19 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
             el.show = (apart) => {
               const parts = name(who, apart);
               put(left, parts.map((t) => h("span", h("b", t), h("small", tok.id.get(t)))), knife());
-              left.classList.toggle("cut", apart); left.setAttribute("aria-pressed", String(apart)); left.setAttribute("aria-label", apart ? `「${parts.join("」「")}」。押すと、つながります` : `「${who}」。押すと、まん中で切れます`);
+              left.classList.toggle("cut", apart); left.setAttribute("aria-pressed", String(apart)); left.setAttribute("aria-label", apart ? `「${parts.join("」「")}」。押すと、つながります` : `「${who}」。押すと、真ん中で切れます`);
               show(ask(who, apart));
             };
             return el;
           };
           const lines = Object.fromEntries(WHO.map((w, i) => { const e = line(w); e.style.setProperty("--r", i); return [w, e]; })), rows = h("div.l-token-lines", WHO.map((w) => lines[w]));
-          /** 予想とまとめの図: 同じ文が、2通りの切り方に分かれる。名前の下の数は、番号か、学習した文章に出てきた回数 */
+          /** 予想とまとめの図: 同じ文が、2通りの切り方に分かれる。名前の下の数は、番号か、学習データに出てきた回数 */
           const under = F.cap(""), P = M.pen("same-fork"), sides = [false, true].map((apart) => ({ apart, left: h("span.l-token-name", { class: apart ? "cut" : null }), ...reply() }));
           const two = h("div.l-token-fork", h("p.l-token-same", "太郎" + TAIL), M.sketch(240, 34, {}, M.stroke([...P.arrow(104, 3, 62, 30, 8), ...P.arrow(136, 3, 178, 30, 8)])),
             h("div", sides.map((x) => h("span.l-token-slip", x.left, rest())), under, sides.map((x) => F.arrow({ len: 26, tone: "shu", seed: "b" + x.apart })), sides.map((x) => h("span.l-token-got", x.ans, x.mark))));
           const fork = (how) => { // "ask" 切れた形の回数をふせる / "seen" 回数 / "id" 番号
             two.classList.toggle("count", how !== "id");
-            under.textContent = how === "id" ? "トークンの番号" : "学習した文章に出た回数";
+            under.textContent = how === "id" ? "トークンの番号" : "学習データに出た回数";
             for (const x of sides) {
               put(x.left, name("太郎", x.apart).map((t) => h("span", h("b", t), h("small", how === "id" ? tok.id.get(t) : how === "ask" && x.apart ? "？回" : `${fmt.int(SEEN[t])}回`))));
               x.show(ask("太郎", x.apart));
@@ -635,7 +635,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
             },
           };
         },
-        more: { title: "なぜ、どの名前でも同じ答えになるのか", html: `豆LLMの語彙には、「太」（25番）も「郎」（21番）もあります。ただし学習した文章では、名前はいつも1つのトークンでした。切れた形は1度も出てこないので、この2つの番号から人物を思い出す手がかりがありません。だれの家か分からないときの、いちばん無難な答えが並んだと考えられます。` },
+        more: { title: "なぜ、どの名前でも同じ答えになるのか", html: `豆LLMの語彙には、「太」（25番）も「郎」（21番）もあります。ただし学習データでは、名前はいつも1つのトークンでした。切れた形は一度も出てこないので、この2つの番号から人物を思い出す手がかりがありません。だれの家か分からないときの、いちばん無難な答えが並んだと考えられます。` },
       },
       /* ---------------------------------------------------------------- 3節 (発展) */
       {
@@ -647,7 +647,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
           { kind: "see", say: "お話を、1字ずつの札にしました。「市」と「場」は、3か所で隣り合っています。" },
           { kind: "guess", key: "top", say: "隣り合う回数がいちばん多い2字は、どれでしょう。", options: ["太郎", "行き", "まし"] },
           { kind: "touch", say: "なぞって、いちばん多い組を選んでください。1枚の札にまとまります。", goals: [{ id: "word", t: "「行きました」を1枚にする" }] },
-          { kind: "got", say: "[[bpe|BPE]]は、<mark>よく隣り合う組から順に、1つのトークンにまとめます</mark>。", sub: "豆LLMの語彙も、241回くり返して作りました。", big: { as: "same", t: "GPT-4oなどの語彙も、BPEで作られています。" }, work: "固有名詞の多い文章は、文字数のわりにトークンが増えると見込みます。" },
+          { kind: "got", say: "[[bpe|BPE]]は、<mark>よく隣り合う組から順に、1つのトークンにまとめます</mark>。", sub: "豆LLMは、この手順を241回くり返しました。", big: { as: "same", t: "GPT-4oなどの語彙も、BPEで作られています。" }, work: "固有名詞の多い文章は、文字数のわりにトークンが増えると見込みます。" },
         ],
         async scene(ctx) {
           const st = ctx.state, WORD = "行きました", COLS = 13, SHOW = ["太郎", "行き", "まし"];
@@ -781,11 +781,11 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
         title: "料金と上限は、トークンの数",
         figure: "3本のレシート",
         cards: [
-          { kind: "see", say: "同じ決まりを、3つの書き方で書きました。四角1つが、1文字です。" },
+          { kind: "see", say: "「来店10回で割引」を、3つの書き方で書きました。四角1つが、1文字です。" },
           { kind: "guess", key: "longest", say: "トークンを1行に1つずつ、レシートに並べます。いちばん長いのは、どれでしょう。", options: ["日本語", "英語", "プログラム"] },
-          { kind: "touch", say: "料金も上限も、この長さで決まります。上限の線を、上へ動かしてください。", goals: [{ id: "cap", t: "日本語だけあふれさせる" }] },
+          { kind: "touch", say: "料金も上限も、この長さで数えます。上限の線を、上へ動かしてください。", goals: [{ id: "cap", t: "日本語だけあふれさせる" }] },
           { kind: "touch", say: "日本語のほうが短い文と、2行に割れる字を探してください。", goals: [{ id: "short", t: "日本語が短い文" }, { id: "split", t: "2行に割れる字" }] },
-          { kind: "got", say: "料金も、長さの上限も、文字数ではなく<mark>トークンの数</mark>で決まります。", sub: "料金は、トークンの数に単価を掛けた額です。", big: { as: "same", t: "Claudeも料金と上限をトークンで数えます。切り方は、モデルによって違います（2026年12月）。" }, work: "見積もりは、文字数ではなく、使うモデルのトークン数で出します。" },
+          { kind: "got", say: "料金も、長さの上限も、文字数ではなく<mark>トークンの数</mark>で数えます。", sub: "料金は、トークンの数に単価を掛けた額です。", big: { as: "same", t: "Claudeも料金と上限をトークンで数えます。切り方は、モデルによって違います（2026年12月）。" }, work: "見積もりは、文字数ではなく、使うモデルのトークン数で出します。" },
         ],
         async scene(ctx) {
           const st = ctx.state, MAX = 14;
@@ -900,7 +900,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
             },
           };
         },
-        more: { title: "なぜ、1文字が2トークンになるのか", html: `切り方が、文字より細かい[[byte|バイト]]（256種類）から組を作るからです。漢字やかなの多くは1文字が3バイトで、まとまらなかった字は割れたまま残ります。多くの言語をそろえた対訳集FLORES-200を、同じ切り方で数えると、日本語は英語の約1.7倍でした。切り方はモデルで変わり、Claude 4.7以降は、同じ文章のトークンが約30%増えています（2026年12月）。` },
+        more: { title: "なぜ、1文字が2トークンになるのか", html: `切り方が、文字より細かい[[byte|バイト]]（256種類）から組を作るからです。漢字やかなの多くは1文字が3バイトで、まとまらなかった字は割れたまま残ります。多くの言語をそろえた対訳集FLORES-200を、同じ切り方で数えると、日本語は英語の約1.7倍でした。切り方はモデルで変わり、最新のClaudeでは、同じ文章のトークンが前より約30%増えています（2026年12月）。` },
       },
       /* ---------------------------------------------------------------- 5節 */
       {
@@ -911,16 +911,16 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
           { kind: "see", say: "Claudeは、画像を28ピクセル四方のマスに分け、1マスを1トークンと数えます。" },
           { kind: "guess", key: "half", say: "画像の幅と高さを、どちらも半分にします。トークンの数は、どうなるでしょう。", options: ["半分", "4分の1", "変わらない"] },
           { kind: "touch", say: "右下の角をつまんで縮めます。下に大きく出した字は、どこまで読めるでしょう。", goals: [{ id: "small", t: "300トークン以下" }, { id: "blur", t: "字が読めない大きさ" }] },
-          { kind: "got", say: "画像も、<mark>大きさで決まる数のトークン</mark>になって、モデルに渡ります。", sub: "幅と高さを半分にすると、約4分の1に減ります。", big: { as: "partly", t: "Claudeの数え方です（2026年12月）。ほかの会社のモデルは、それぞれの決まりで数えます。" }, work: "読みたい字が読める範囲で、画像を小さくしてから渡します。" },
+          { kind: "got", say: "画像もトークンに変わります。<mark>その数は、画像の大きさで決まります</mark>。", sub: "幅と高さを半分にすると、約4分の1に減ります。", big: { as: "partly", t: "Claudeの数え方です（2026年12月）。ほかの会社のモデルは、それぞれの決まりで数えます。" }, work: "読みたい字が読める範囲で、画像を小さくしてから渡します。" },
         ],
         async scene(ctx) {
           const st = ctx.state, FULL = 40, CELL = 28, W = FULL * CELL, H = W * 0.75;
-          const EYE = { x: 364, y: 700, w: 392, h: 84 }, NARROW = { x: 392.5, y: 717, w: 111, h: 50 }; // 虫めがねで見る所 (もとの画像の中の場所)。まとめの図は、「雨の日は」の4文字だけ
+          const EYE = { x: 364, y: 700, w: 392, h: 84 }, NARROW = { x: 392.5, y: 717, w: 111, h: 50 }; // 虫めがねで見る所 (元の画像の中の場所)。まとめの図は、「雨の日は」の4文字だけ
           st.c ??= FULL;
           const tokens = (c) => c * Math.ceil(c * 0.75), wide = (c) => c * CELL, tall = (c) => (c * CELL * 3) / 4;
           const canvas = (w, hh) => { const cv = h("canvas", { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(hh)), "aria-hidden": "true" }); return { cv, g: cv.getContext("2d") }; };
 
-          /* もとの画像。画面の色と書体で、1120×840ピクセルの掲示を描く */
+          /* 元の画像。画面の色と書体で、1120×840ピクセルの掲示を描く */
           const probe = h("i", { hidden: true }), tone = (name) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
           let master, key = "";
           const paper = () => {
@@ -998,7 +998,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
           for (const k of ["pointerup", "pointercancel"]) grip.addEventListener(k, () => (held = null));
           grip.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d && ctx.at === 2) { e.preventDefault(); set(cols + d, true); } });
 
-          /* 分かる: もとの画像と、半分にした画像 */
+          /* 分かる: 元の画像と、半分にした画像 */
           const pair = [FULL, FULL / 2].map((c) => ({ c, pic: canvas(1, 1).cv, lens: canvas(1, 1).cv }));
           const both = h("div.l-token-both", { role: "img", "aria-label": `幅1,120ピクセルの画像は1,200トークン、幅560ピクセルの画像は300トークン。小さな字は、どちらも読める` },
             pair.map((x) => h("div", { style: { "--c": x.c, "--r": Math.ceil(x.c * 0.75) } }, h("span.l-token-shot", x.pic, h("span.mesh")), h("p", h("b", fmt.int(tokens(x.c))), "トークン"), h("span.l-token-lens", x.lens))));
@@ -1036,7 +1036,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
             },
           };
         },
-        more: { title: "大きすぎる画像は、縮めてから読まれる", html: `画像1枚には上限があります。Claude 4.7以降のモデルでは、長い辺2,576ピクセル、4,784トークンまでです。超える画像は、自動で縮めてから読まれます。公式の例では、1,000×1,000ピクセルの画像1,000枚で約5.18ドルです（大きなモデルの場合。2026年12月）。画像の分も、[[window|コンテキストウィンドウ]]に入ります。` },
+        more: { title: "大きすぎる画像は、縮めてから読まれる", html: `画像1枚には上限があります。最新のClaudeでは、長い辺2,576ピクセル、4,784トークンまでです。超える画像は、自動で縮めてから読まれます。公式の例では、1,000×1,000ピクセルの画像1,000枚で約5.18ドルです（Claude Opusの料金。2026年12月）。画像の分も、[[window|コンテキストウィンドウ]]に入ります。` },
       },
       /* ---------------------------------------------------------------- 6節 */
       {

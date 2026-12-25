@@ -1,6 +1,6 @@
 /* サンプリングと温度の章
    通しの絵は「くじの輪」。幅が確率で、針の止まった所が次のトークンになる。
-     1節 輪と温度計 → 2節 輪を開いた帯と、切る線 → 3節 輪を何度も回して書いた4枚の紙 → 4節 輪を中に入れて、外側に守りを付ける。
+     1節 輪と温度計 → 2節 輪を開いた帯と、切る線 → 3節 輪を何度も回して書いた4枚の紙 → 4節 輪を中に入れて、そろえる手を付ける。
    図に出る数は、その場で豆LLMが計算した値。くじの目だけは、はじめに見せる分を、種 (seed) で決めてある。
    色は、章のどの図でも同じ: 朱のべた塗り = 1位の候補 / 白と灰 = ふつうの候補 / 黄土 = まれな候補 (輪の「ほか」)。 */
 (function (M) {
@@ -165,7 +165,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
   /** 針。中心から r まで */
   const hand = (cx, cy, r, a) => s("path", { transform: `rotate(${(a * 360).toFixed(1)} ${cx} ${cy})`, d: `M${cx - 2.6} ${cy}V${cy - r * 0.74}H${cx - 9}L${cx} ${cy - r}L${cx + 9} ${cy - r * 0.74}H${cx + 2.6}V${cy}Z` });
   /** くじの輪。幅 = 確率。1位だけ、べた塗り。「ほか」は、残りの細い候補をひとまとめにした所で、細い線を引く。
-      list: [{ t 札の字, p 確率, rest 「ほか」なら真 }]  hub: まん中の、字を置かない半径  nine: 9割の目印  was: 前の1位の幅 (外側の矢印)  bare: 1位の割合を書かない  mute: 札の字も書かない
+      list: [{ t 札の字, p 確率, rest 「ほか」なら真 }]  hub: 真ん中の、字を置かない半径  nine: 9割の目印  was: 前の1位の幅 (外側の矢印)  bare: 1位の割合を書かない  mute: 札の字も書かない
       pin: 針の角度  split: 真なら、形と字を分けて返す (針を、字の下に置くため) */
   const disc = ({ cx, cy, R, list, hub = 0, nine = false, was = null, bare = false, mute = false, pin = null, split = false }) => {
     const parts = [], names = [];
@@ -244,7 +244,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
 
   M.lesson("sample", {
     keywords: ["サンプリング", "温度", "ロジット"],
-    goals: ["同じ質問で答えが変わる理由を説明できる", "温度を上げ下げしたとき、確率がどう変わるかを言える", "答えをそろえたいときに、困りごとに合う守り方を選べる"],
+    goals: ["同じ質問で答えが変わる理由を説明できる", "温度を上げ下げしたとき、確率がどう変わるかを言える", "答えをそろえたいときに、困りごとに合う手を選べる"],
     tomorrow: ["同じ質問でも答えは変わる、と見込んで使う。", "形をそろえたいときは、出力の形と例をプロンプトに書く。", "大事な質問は、新しい会話で3回聞き、割れた所から先に、元の資料で確かめる。"],
 
     steps: [
@@ -258,7 +258,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           { kind: "guess", key: "up", say: "[[temperature|温度]]という設定を、1から2へ上げます。輪は、どう変わるでしょう。", options: ["差が縮む", "差が開く", "1位が替わる"] },
           { kind: "touch", say: "温度計を動かし、輪を回してください。「ほか」は、1%未満の候補441個です。", goals: [{ id: "low", t: "魚を9割まで広げる" }, { id: "rare", t: "「ほか」の札を出す" }] },
           { kind: "touch", say: "右は「大きな」を足した文です。1つの温度計で、2つの輪を比べてください。", goals: [{ id: "high", t: "右の魚を9割より減らす" }] },
-          { kind: "got", say: "温度を上げると、確率の<mark>差が縮み、下げると1位に集まります</mark>。順番は同じです。", sub: "[[logit|ロジット]]（得点）を温度で割り、確率にします。", big: { as: "same", t: "候補が10万個を超えるモデルもありますが、計算のしかたは同じです。" }, work: "大事な質問は、3回聞いて比べます。" },
+          { kind: "got", say: "温度を上げると、確率の<mark>差が縮み、下げると1位に集まります</mark>。順番は同じです。", sub: "得点（[[logit|ロジット]]）を温度で割り、確率にします。", big: { as: "same", t: "候補が10万個を超えるモデルもありますが、計算のしかたは同じです。" }, work: "大事な質問は、3回聞いて比べます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, TEXT = "太郎は川へ行きました。川で太郎は", MORE = "大きな";
@@ -383,7 +383,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
         figure: "帯と、切る線",
         deep: true,
         cards: [
-          { kind: "see", say: "公開モデルを動かす人向けの節です。輪を帯に開き、温度2で100回引きました。" },
+          { kind: "see", say: "公開モデルを動かす人向けです。くじの輪を帯に伸ばし、温度2で100回引きました。" },
           { kind: "guess", key: "seven", say: "2本とも、上位7個を残して切ります。下の帯の、まれな候補はどうなるでしょう。", options: ["全部落ちる", "一部が残る", "減らない"] },
           { kind: "touch", say: "[[topk|top-k]]は、残す個数を決めます。まれな候補だけが落ちる所を、探してください。", goals: [{ id: "up", t: "上の帯をちょうど切る" }, { id: "down", t: "下の帯をちょうど切る" }] },
           { kind: "touch", say: "[[topp|top-p]]は、残す確率の合計を決めます。1本の線で、両方をちょうど切ってください。", goals: [{ id: "both", t: "2本ともちょうど切る" }] },
@@ -513,8 +513,8 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           { kind: "see", say: "同じ書き出しから、豆LLMが4枚書きました。違うのは、温度だけです。" },
           { kind: "guess", key: "again", say: "4枚とも、もう一度書かせます。前とまったく同じ文になる紙は、あるでしょうか。", options: ["1枚だけ", "4枚とも", "1枚もない"] },
           { kind: "touch", say: "温度の札を、合う紙に付けてください。紙は、何度でも書き直せます。", goals: [{ id: "match", t: "札を4枚とも合わせる" }] },
-          { kind: "touch", say: "札の下は、1トークンずつの輪です。まれな語（黄土色）を押すと、そこから引き直します。", goals: [{ id: "mend", t: "まれな語を無くす" }] },
-          { kind: "got", say: "温度0は毎回同じ文、上げると違う文になり、<mark>上げすぎると、まれな語で崩れます</mark>。", big: { as: "partly", t: "温度0でも、同じ文とは限りません。<span class='keep'>Qwen3-8B</span>の実験では、1,000回で<span class='keep'>18通り</span>でした。" }, work: "案を広げたいときは「方向の違う案を<span class='keep'>5つ」</span>のように、頼み方で広げます。" },
+          { kind: "touch", say: "札の下の輪は、1枚ずつ引いたくじです。黄土色のまれな語を押すと、引き直します。", goals: [{ id: "mend", t: "まれな語を無くす" }] },
+          { kind: "got", say: "温度0なら毎回同じ文です。上げると変わり、<mark>上げすぎると、まれな語で崩れます</mark>。", big: { as: "partly", t: "温度0でも、同じとは限りません。公開モデルの<span class='keep'>Qwen3-8B</span>は、1,000回で<span class='keep'>18通り</span>でした。" }, work: "案を広げたいときは「方向の違う案を<span class='keep'>5つ」</span>のように、頼み方で広げます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, TEXT = "ある日、太郎は", ORDER = [1, 3, 0, 2]; // 紙の並び (左上から) と、書いたときの温度
@@ -646,13 +646,13 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
       /* ---------------------------------------------------------------- 4節 */
       {
         id: "choose",
-        title: "そろえたいときは、外側で守る",
-        figure: "答えの塔と、守りの付いた輪",
+        title: "そろえたいときの、4つの手",
+        figure: "答えの塔と、4つの手を付けた輪",
         cards: [
-          { kind: "see", say: "豆LLMが知らない勇太の仕事を、20回聞きました。正解は、1度も出ません。" },
+          { kind: "see", say: "豆LLMが知らない勇太の仕事を、20回聞きました。正解は、一度も出ません。" },
           { kind: "guess", key: "zero", say: "温度を0にして、また20回聞きます。答えは、どうなるでしょう。", options: ["正しくそろう", "間違いでそろう", "まだ割れる"] },
-          { kind: "touch", say: "守りは、モデルの外側に付けます。右の困りごとを直せる札を、選んでください。", goals: [{ id: "guard", t: "困りごとを4つ片づける" }] },
-          { kind: "got", say: "<mark>そろっていることと、正しいことは別</mark>です。困りごとに合わせて、外側で守ります。", big: { as: "partly", t: "Claudeの4.7以降のモデルでは、温度を選べません（2026年12月）。外側の守りは使えます。" }, work: "数や名前は、答えがそろっていても、元の資料で確かめます。" },
+          { kind: "touch", say: "使い方で直せます。右の困りごとに合う札を、選んでください。", goals: [{ id: "guard", t: "困りごとを4つ片づける" }] },
+          { kind: "got", say: "<mark>そろっていることと、正しいことは別</mark>です。困りごとに合う手を選びます。", big: { as: "partly", t: "最新のClaudeでは、温度を選べません（2026年12月）。4つの手は使えます。" }, work: "数や名前は、答えがそろっていても、元の資料で確かめます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, V = M.village, WHO = "勇太", RIGHT = V.world.facts[WHO].job, ASK = "勇太の仕事は？";
@@ -661,7 +661,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           const COLS = [...J.list(1).map((c) => c.t).filter((w) => DRAWS.some((d) => d.w === w)), RIGHT];
           const W = 351, SX = 148, SW = 201, P = () => M.pen("guard");
           const G = (ctx.state.choose ??= { round: 0, got: [], miss: null, view: null, three: DRAWS.slice(0, 3).map((d) => d.w) });
-          const svg = M.sketch(W, 300, { label: "答えの塔" }), box = h("div.l-sample-fig", svg), tools = h("div.l-sample-tools", { role: "group", "aria-label": "守りの札" }), el = F.scene("sample-choose", box, tools);
+          const svg = M.sketch(W, 300, { label: "答えの塔" }), box = h("div.l-sample-fig", svg), tools = h("div.l-sample-tools", { role: "group", "aria-label": "4つの手の札" }), el = F.scene("sample-choose", box, tools);
           let run = 0;
           const T = (t, x, y, cls = "tick", at = "middle") => s("text", { class: cls, x: n1(x), y, "text-anchor": at }, t), cross = (x, y, r) => s("path", { class: "ng", d: `M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}` });
 
@@ -690,7 +690,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           };
           const drop = async () => { const me = ++run; for (let n = 1; n <= 20; n++) { pile(0, n, DRAWS[n - 1].a); await M.sleep(62); if (me !== run || ctx.signal.aborted || ctx.at !== 0) return; } };
 
-          /* 4つの守り。輪の外側の、それぞれの持ち場に描く: 出口の型 / 入口の見本 / 下の棚 / まわりの矢印 */
+          /* 4つの手。輪のまわりの、それぞれの持ち場に描く: 出口の型 / 入口の見本 / 下の棚 / まわりの矢印 */
           const TOOLS = ["形を決める", "例を見せる", "結果を保存", "何度か聞く"];
           const guard = (k, cls = "") => s("g", { class: "guard " + (k === 3 ? "loop " : "") + cls }, [
             () => [s("rect", { x: 127, y: 62, width: 14, height: 108, rx: 2 }), [76, 108, 140].map((y) => s("rect", { class: "hole", x: 130.5, y, width: 7, height: 16 }))],
@@ -713,7 +713,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
               after: (i, y) => ["決定", "担当", "期限"].map((t, c) => [T(t, SX + 34 + c * 67, y + 22), rule(14 + c * 67, 14 + c * 67 + [40, 26, 34][(c + i) % 3], y + 39), c > 0 && s("path", { class: "soft thin", d: `M${SX + c * 67} ${y + 6}V${y + 48}` })]),
               ok: "どれも「決定・担当・期限」の形になりました。表に、そのまま写せます。", ng: [null, "見本でも近づきます。項目を固定するなら、もっと確かな札があります。", "議事録は、毎回中身が違います。保存した答えは、使い回せません。", "何度聞いても、書き方は毎回ばらばらです。ほかの札を選んでください。"] },
             { name: "口ぶりがばらばら", ask: "お礼を書いて", tool: 1, before: word(["ありがとね", "お礼申し上げます", "助かりました"]), after: word(["ありがとうございます", "ありがとうございます", "ありがとうございます"]),
-              ok: "見本と同じ口ぶりに、そろいました。頼む文に、例を2つか3つ付けます。", ng: ["項目の並びはそろいます。けれども、口ぶりはばらばらのままです。", null, "お礼の相手は、毎回違います。保存した文は、使い回せません。", "何度聞いても、口ぶりは毎回変わります。ほかの札を選んでください。"] },
+              ok: "見本と同じ口ぶりに、そろいました。プロンプトに、例を2つか3つ付けます。", ng: ["項目の並びはそろいます。けれども、口ぶりはばらばらのままです。", null, "お礼の相手は、毎回違います。保存した文は、使い回せません。", "何度聞いても、口ぶりは毎回変わります。ほかの札を選んでください。"] },
             { name: "同じ書類で違う判定", ask: "この経費は対象？", tool: 2, before: word(["対象", "対象外", "対象"]), after: word(["対象", "対象", "対象"]),
               ok: "確かめた判定を保存し、同じ書類にはそれを返します。輪は、もう回しません。", ng: ["答え方の形はそろいます。判定は、まだ毎回くじで決まります。", "見本で近づきますが、必ず同じ判定になるとは限りません。", null, "割れ方は見えますが、判定は、まだ毎回変わります。"] },
             { name: "間違いに気づけない", ask: ASK, tool: 3, before: word([COLS[0], "", ""], SW - 48), after: (i, y) => word(G.three, SW - 48)(i, y),
@@ -730,7 +730,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
               [0, 1, 2].map((i) => { const y = slipY(i), none = r === 3 && !fixed && i > 0, kept = r === 2 && fixed && i > 0; return s("g", { class: pop && fixed ? "pop" : null, style: `--k:${i}` }, s("rect", { class: none ? "slip wait" : kept ? "req" : "slip", x: SX, y, width: r === 3 ? SW - 48 : SW, height: 54, rx: 3 }), (fixed ? job.after : job.before)(i, y)); }),
               r < 3 && T("答えの例", SX + SW, 229, "tick faint", "end"),
               r === 3 && fixed && split() && [s("path", { class: "shu", d: `M${SX + SW - 41} 36Q${SX + SW - 30} 36 ${SX + SW - 30} 54V194Q${SX + SW - 30} 212 ${SX + SW - 41} 212`, style: "stroke-width:2.2" }), T("？", SX + SW - 13, 131, "big shu")]);
-            svg.setAttribute("aria-label", `困りごと${r + 1}「${job.name}」。${fixed ? "片づいた" : "まだ片づいていない"}。輪の外側の守り: ${G.got.map((k) => TOOLS[k]).join("、") || "まだない"}`);
+            svg.setAttribute("aria-label", `困りごと${r + 1}「${job.name}」。${fixed ? "片づいた" : "まだ片づいていない"}。輪に付けた手: ${G.got.map((k) => TOOLS[k]).join("、") || "まだない"}`);
             put(tools, TOOLS.map((t, k) => h("button", { type: "button", class: G.got.includes(k) ? "used" : null, "aria-pressed": fixed && job.tool === k, onclick: () => choose(k) }, icon(k), t)));
             if (at >= 0) tools.children[at].focus({ preventScroll: true });
             ctx.tools(fixed && G.got.length < 4 && F.push("次の困りごと", () => { G.round++; G.miss = null; shop(); ctx.result(); tools.children[0].focus({ preventScroll: true }); }, { fill: true }));
@@ -748,7 +748,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
             if (G.got.length === 4) ctx.done("guard");
           };
 
-          /** まとめ: 左は、間違いでそろった塔。右は、守りの付いた輪 */
+          /** まとめ: 左は、間違いでそろった塔。右は、4つの手を付けた輪 */
           const sum = () => {
             const y = 66, q = P();
             fit(svg, 158);
@@ -758,7 +758,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
               s("g.guard", s("rect", { x: 135, y: y + 2, width: 27, height: 23, rx: 2, transform: `rotate(5 148 ${y + 13})` }), T("例", 148.5, y + 18.5, "tick ai")), s("g.guard.loop", back(219, y, 41, 0.07, 0.93)), s("g.guard", s("rect", { x: 285, y: y - 27, width: 13, height: 54, rx: 2 }), [-18, 6].map((d) => s("rect", { class: "hole", x: 288.5, y: y + d, width: 6, height: 12 }))),
               s("g.guard", s("path", { d: "M192 130V119H246V130M188 130H250V152H188Z" }), s("path", { d: "M210 141H228" }), s("path", { d: "M334 141V101M328 107L334 100L340 107" })),
               [[1, 138], [3, 219], [0, 301]].map(([k, x]) => T(TOOLS[k], x, 14, "tick ai")), T(TOOLS[2], 292, 146, "tick ai"));
-            svg.setAttribute("aria-label", `左は、20枚とも間違った「${COLS[0]}」でそろった塔。右は、4つの守り（${TOOLS.join("、")}）を外側に付けた輪`);
+            svg.setAttribute("aria-label", `左は、20枚とも間違った「${COLS[0]}」でそろった塔。右は、4つの手（${TOOLS.join("、")}）を付けた輪`);
           };
           const tell = (k) => {
             const w = h("b", `「${COLS[0]}」`);
@@ -784,7 +784,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
             },
           };
         },
-        more: { title: "守り方を、もう少し詳しく", html: `<p>プログラムで受け取るときは、決めた項目のJSONで返す「構造化出力」という機能を使えます。</p><p>何度か聞くときは、新しい会話で、同じ質問を3回します。割れなくても、正しいとは限りません。</p><p>温度を下げれば正しくなる、というわけでもありません。9つのモデルに選択式の問題を解かせた2024年の研究では、温度を0から1まで変えても、はっきりした成績の差は出ませんでした。</p>` },
+        more: { title: "4つの手を、もう少し詳しく", html: `<p>プログラムで受け取るときは、決めた項目のJSONで返す「構造化出力」という機能を使えます。</p><p>何度か聞くときは、新しい会話で、同じ質問を3回します。割れなくても、正しいとは限りません。</p><p>温度を下げれば正しくなる、というわけでもありません。9つのモデルに選択式の問題を解かせた2024年の研究では、温度を0から1まで変えても、はっきりした成績の差は出ませんでした。</p>` },
       },
     ],
 
@@ -804,7 +804,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
         { t: "その答えは、正しい", why: "豆LLMは、間違った「パン屋」を20回そろえて答えました。" },
         { t: "モデルは、その答えに自信がある", why: "1位の確率が半分より低くても、温度0なら、同じ答えがそろいます。" },
       ] },
-      { id: "guard", type: "sort", q: "困りごとに合う守りを、選んでください。", bins: ["形を決める", "例を見せる", "何度か聞く"], items: [
+      { id: "guard", type: "sort", q: "困りごとに合う手を、選んでください。", bins: ["形を決める", "例を見せる", "何度か聞く"], items: [
         { t: "週報を、いつも同じ3項目で受け取りたい", bin: 0, why: "項目の名前と並びを、プロンプトに書きます。" },
         { t: "商品の紹介文を、店の書き方に合わせたい", bin: 1, why: "これまでの紹介文を、見本として2つか3つ見せます。" },
         { t: "人名の答えが、あやしくないか知りたい", bin: 2, why: "新しい会話で3回聞きます。割れたら、資料で確かめます。" },
@@ -814,7 +814,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
 
     explain: {
       prompt: "同僚が「AIの答えが、昨日と違う。壊れたのでは」と心配しています。理由と、答えをそろえる手を、3文くらいで説明してください。",
-      points: ["トークンを、確率のくじで毎回選んでいる", "温度は、確率の差の付き方を変える設定", "そろっていても正しいとは限らず、形や例を決めて外側でそろえる"],
+      points: ["トークンを、確率のくじで毎回選んでいる", "温度は、確率の差の付き方を変える設定", "そろっていても正しいとは限らず、形や例を決めてそろえる"],
       model: "壊れたのではなく、AIは次のトークンを、毎回くじで選んでいます。温度という設定を下げると、1位に集まって答えはそろいますが、正しくなるわけではありません。そろえたいときは、出力の形や見本をプロンプトに書き、大事な答えは元の資料で確かめます。",
     },
 
