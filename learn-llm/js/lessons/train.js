@@ -181,7 +181,7 @@
             bars.update([{ label: "川", value: p, ghost: r }, { label: "山", value: 1 - p, ghost: 1 - r }]);
             step.set(String(n)); high.set(cost(w).toFixed(2)); lean.set(settled() ? "ほぼ0" : signed(slope(w)));
           };
-          const intro = () => { msg.textContent = settled() ? `谷底にいます。「川」の確率は${whole(river(w))}で、データの割合と同じです。` : `「川」に付けている確率は${whole(river(w))}、データでは${whole(r)}。重みを${slope(w) < 0 ? "右" : "左"}へ動かすと、損失が下がります。`; };
+          const intro = () => { msg.textContent = settled() ? `谷底にいます。「川」の確率は${whole(river(w))}で、データの割合と同じです。別の学習率を試すときは、「はじめに戻す」か「続けて進める」を押してください。` : `「川」に付けている確率は${whole(river(w))}、データでは${whole(r)}。重みを${slope(w) < 0 ? "右" : "左"}へ動かすと、損失が下がります。`; };
           const glide = async (from, to, ms) => {
             if (M.calm()) return;
             for (const t0 = performance.now(); ;) {
@@ -214,10 +214,10 @@
             return hops < 9;
           };
           const reset = (keep) => { if (!keep) w = -3; past = []; n = 0; hops = 0; draw(); read(); intro(); };
-          const one = ui.button("1歩進める", () => play.on || go(420)), play = ui.player({ start: "続けて進める", kind: "sub", delay: () => (M.calm() ? 260 : 40), step: () => go(170), onState: (on) => { one.disabled = on; } });
-          const back = ui.button("はじめに戻す", () => { play.halt(); if (!busy) reset(); }, { kind: "sub" });
-          const rate = ui.slider({ label: "学習率（1歩の大きさ）", min: 0, max: RATES.length - 1, step: 1, value: 1, show: (v) => String(RATES[v]), ends: ["小さい", "大きい"], onInput: (v) => { lr = RATES[v]; hops = 0; if (!busy) draw(); } });
-          const data = ui.slider({ label: "データ100本のうち「川」の本数", min: 30, max: 70, step: 10, value: 70, show: (v) => v + "本", onInput: (v) => { play.halt(); r = v / 100; if (!busy) reset(true); } });
+          const one = ui.button("1歩進める", () => play.on || play.once(() => go(420))), play = ui.player({ start: "続けて進める", kind: "sub", delay: () => (M.calm() ? 260 : 40), step: () => go(170), onState: (on) => { one.disabled = on; if (on && settled()) reset(); } }); // 谷底からは、はじめの場所へ戻って動かす
+          const back = ui.button("はじめに戻す", () => { play.halt(); play.once(() => reset()); }, { kind: "sub" });
+          const rate = ui.slider({ label: "学習率（1歩の大きさ）", min: 0, max: RATES.length - 1, step: 1, value: 1, show: (v) => String(RATES[v]), ends: ["小さい", "大きい"], onInput: (v) => { lr = RATES[v]; hops = 0; if (!busy) { draw(); if (settled()) intro(); } } });
+          const data = ui.slider({ label: "データ100本のうち「川」の本数", min: 30, max: 70, step: 10, value: 70, show: (v) => v + "本", onInput: (v) => { play.halt(); r = v / 100; play.once(() => reset(true)); } });
           new ResizeObserver(() => draw()).observe(box);
           read(); intro();
           root.append(ui.guess({ q: "続きは「川」が70本、「山」が30本でした。学習を終えたモデルは、「川」に何%を付けるでしょう。", options: ["100%", "70%", "50%"], reveal: (i) => { guess = i; return `「${["100%", "70%", "50%"][i]}」ですね。赤い点を谷底まで下ろして確かめてください。`; } }),

@@ -152,7 +152,7 @@
         id: "read",
         title: "資料を付けると、答えが変わる",
         labTitle: "渡す資料を書きかえる",
-        text: `<p>豆LLMは、正男の仕事を、学習で一度も教わっていません。聞くと「画家です。」と、もっともらしく間違えます。会社の規程や昨日の会議のことを聞かれたモデルも、同じ立場です。</p>
+        text: `<p>豆LLMには、正男の本当の仕事を一度も教えていません。聞くと「画家です。」と、もっともらしく間違えます。会社の規程や昨日の会議のことを聞かれたモデルも、同じ立場です。</p>
 <p>重みを育て直さなくても、答えられるようにする方法があります。必要な資料を探し、質問と一緒に渡して、読んで答えさせるのです。この方法を[[rag|RAG]]（検索拡張生成）と呼びます。</p>
 <p>はじめは探す手間を省き、文を1つだけ渡します。それだけで何が変わるかを見てください。</p>`,
         tasks: [
@@ -384,7 +384,7 @@
           if (done) settle();
           if (done) change(); else kept[FIRST] ? finish() : solve([0]);
         },
-        point: `<p>件数を増やすと、見つかる割合は上がりました。ところが10件では、渡した文を読み落とす質問が急に増えました。豆LLMが練習で読んだ資料は長くても5文で、10文は慣れない長さです。近い文を最後に並べ替えると、また読めるようになりました。</p>
+        point: `<p>件数を増やすと、見つかる割合は上がりました。ところが10件では、渡した文を読み落とす質問が急に増えました。豆LLMが練習で読んだ資料は長くても5文で、10文は慣れない長さです。近い文を最後に並べ替えると、読み落としが減りました。意味の近さで探した文なら、10件でも64問とも読めました。</p>
 <p><mark>探す力と読む力は、別々に測ります</mark>。何件まで読めるか、どこに置くと読みやすいかは、モデルによって違います。自分の仕事の質問を集めて、同じように数えて決めます。</p>`,
         more: { title: "丸ごと渡す方法と比べる", html: `<p>資料が窓に入る量なら、探さずに丸ごと渡す方法もあります。2024年の研究では、9種類の課題の平均で、丸ごと渡すほうがRAGより成績が高くなりました。ただし、読ませる量が多いぶん費用がかかります。</p>
 <p>同じ研究は、2つを組み合わせる方法も試しました。まずRAGで答えさせ、見つけた文だけでは答えられないと判断した質問だけ、丸ごと読ませます。成績は丸ごとに近いまま、入力の量を Gemini 1.5 Pro で約6割、GPT-4o で約4割減らせました。</p>
@@ -527,9 +527,9 @@
       { t: "Thakur ほか（2021）, BEIR（探し方を広く比べた評価。再現率の定義）", u: "https://arxiv.org/abs/2104.08663" },
       { t: "Barnett ほか（2024）, Seven Failure Points When Engineering a Retrieval Augmented Generation System", u: "https://arxiv.org/abs/2401.05856v1" },
       { t: "Li ほか（2024）, Retrieval Augmented Generation or Long-Context LLMs?（丸ごと渡す方法との比較）", u: "https://arxiv.org/abs/2407.16833" },
-      { t: "LaRA: Benchmarking Retrieval-Augmented Generation and Long-Context LLMs（モデルと長さで結果が変わる）", u: "https://arxiv.org/abs/2502.09977" },
+      { t: "Li ほか（2025）, LaRA: Benchmarking Retrieval-Augmented Generation and Long-Context LLMs（モデルと長さで結果が変わる）", u: "https://arxiv.org/abs/2502.09977" },
       { t: "Edge ほか（2024）, From Local to Global: A Graph RAG Approach to Query-Focused Summarization", u: "https://arxiv.org/abs/2404.16130" },
-      { t: "RAG vs. GraphRAG: A Systematic Evaluation and Key Insights", u: "https://arxiv.org/abs/2502.11371" },
+      { t: "Han ほか（2025）, RAG vs. GraphRAG: A Systematic Evaluation and Key Insights（質問の種類で強さが変わる）", u: "https://arxiv.org/abs/2502.11371" },
       { t: "Magesh ほか（2024）, Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools", u: "https://arxiv.org/abs/2405.20362" },
     ],
   });

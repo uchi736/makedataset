@@ -416,7 +416,7 @@
 <p>検索用データベースの会社Chromaは、2025年に18のモデルを調べました。会話の記録から答える課題では、約11万3千トークンの全文より、関係する約300トークンだけを渡したほうが、成績が高くなりました。</p>`,
         more: { title: "「真ん中は読まれない」と言い切れるか", html: `<p>2023年の研究は、GPT-3.5-Turboに20件の文書を渡し、答えの書かれた文書の位置を変えました。</p>
 <table><thead><tr><th>答えの書かれた文書</th><th>正解率</th></tr></thead><tbody><tr><th>最初</th><td>75.8%</td></tr><tr><th>10番目</th><td>53.8%</td></tr><tr><th>最後</th><td>63.2%</td></tr><tr><th>文書を1件も渡さない</th><td>56.1%</td></tr></tbody></table>
-<p>答えが真ん中にあると、何も渡さないときより低くなりました。[[middle|真ん中の見落とし]]と呼ばれます。最後のほうだけが読めた豆LLMとは、形も理由も違います。</p>
+<p>答えが真ん中にあると、何も渡さないときより低くなりました。[[middle|真ん中の見落とし]]と呼ばれます。最後のほうだけが読めた豆LLMとは、落ち込む場所が違います。同じ研究では、重み70億個のモデルは、豆LLMのように最後のほうへ偏っていました。</p>
 <p>新しいモデルでは、事情が変わっています。2026年の小さな調査では、3つのモデルが、100万トークンの中から事実を1つ探す課題で満点でした。一方、情報を順にたどる課題では、長くすると成績が落ちるモデルがありました。</p>` },
       },
       {
@@ -489,7 +489,7 @@
         { t: "指示の先頭に毎回変わる時刻を書くと、プロンプトキャッシュが効かなくなる", ok: true, why: "使い回せるのは、先頭から同じ文章が続くところまでです。" },
         { t: "プロンプトキャッシュを使うと、渡したと数えられる片の数が減る", why: "下がるのは1片あたりの料金です。片の数を減らすのは要約です。" },
         { t: "要約だけを持って移ると、要約に書かなかった話は次の会話に渡らない", ok: true, why: "捨てた文のことを聞くと、豆LLMは「資料にはありません。」と答えました。" },
-        { t: "窓に収まる長さなら、どこに書いても同じ確かさで読まれる", why: "豆LLMは、12文では多くを読み落としました。大きなモデルでも、位置や長さで成績が変わるという報告があります。" },
+        { t: "窓に収まる長さでも、書いた位置によって読み落とすことがある", ok: true, why: "豆LLMは、12文では最後のほうしか確かに読めませんでした。大きなモデルでも、位置や長さで成績が変わるという報告があります。" },
       ] },
     ],
 
@@ -511,7 +511,7 @@
       { t: "Google, Long context（Gemini 4の窓の数え方）", u: "https://aistudio.google.com/docs/long-context" },
       { t: "Liu ほか（2024）, Lost in the Middle（答えの位置と正解率）", u: "https://aclanthology.org/2024.tacl-1.9/" },
       { t: "Chroma（2025）, Context Rot（18のモデルで長さの影響を調べた報告）", u: "https://www.trychroma.com/research/context-rot" },
-      { t: "100万トークンでの小規模な調査（2026年5月）", u: "https://arxiv.org/abs/2605.02173" },
+      { t: "Chow（2026）, Retrieval and Multi-Hop Reasoning in 1M-Token Context Windows（100万トークンでの小規模な調査）", u: "https://arxiv.org/abs/2605.02173" },
       { t: "Anthropic（2025）, Effective context engineering for AI agents（要約して移る方法と注意）", u: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents" },
       { t: "Anthropic, Compaction の始まる長さ（15万トークンの既定値）", u: "https://platform.claude.com/docs/en/build-with-claude/compaction-threshold" },
     ],

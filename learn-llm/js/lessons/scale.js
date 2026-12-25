@@ -104,7 +104,7 @@
             if (i === enough) ctx.done("enough");
             say.textContent = i < enough ? `まだ足りません。次の大きさの${count(next.params)}にすると、損失が${(r.val - next.val).toFixed(2)}下がります。`
               : i > enough ? "足りています。でも、もっと小さくても損失はほとんど変わりません。"
-              : `そのとおりです。約${fmt.int(last.params / r.params)}倍大きいモデルと比べても、損失の差は${r.val - last.val < 0.01 ? "0.01もありません" : (r.val - last.val).toFixed(2) + "しかありません"}。`;
+              : `そのとおりです。約${fmt.int(last.params / r.params)}倍大きいモデルと比べても、損失の差は約${(r.val - last.val).toFixed(2)}しかありません。`;
           };
           const explore = h("div.stack", { hidden: true }, size.el, h("div.stats", loss.el, hit.el), h("div.group", name, out), ui.row(ui.button("このモデルで足りる", judge), ui.button("もう1つ書かせる", () => see(size.value), { kind: "sub" })), say);
           const guess = ui.guess({
@@ -271,7 +271,7 @@
             seen[plan] = [Math.min(lo, v), Math.max(hi, v)];
             chart.update({ series: [...seen.map(curve), { name: "いまの分け方", color: plan ? "c2" : "c1", line: false, pick: 0, pts: [[x.n, x.sum]] }] });
             parts.update({ parts: [{ label: "大きさが足りない分", value: x.a }, { label: "データが足りない分", value: x.b }] });
-            data.set(big(x.d)); ratio.set((x.d / x.n < 10 ? fmt.num(x.d / x.n, 1) : fmt.int(x.d / x.n)) + "トークン"); sum.textContent = "合計 " + x.sum.toFixed(3);
+            data.set(big(x.d)); ratio.set((x.d / x.n < 0.05 ? "0.1トークン未満" : (x.d / x.n < 10 ? fmt.num(x.d / x.n, 1) : fmt.int(x.d / x.n)) + "トークン")); sum.textContent = "合計 " + x.sum.toFixed(3);
           };
           const size = ui.slider({ label: "モデルの大きさ", min: 0, max: 60, step: 1, value: START, show: (v) => "重み" + (v === START ? fmt.big(GPT) : big(at(v))) + "個", ends: ["データを多く", "モデルを大きく"], onInput: () => { say.textContent = ""; draw(); } });
           const judge = () => {

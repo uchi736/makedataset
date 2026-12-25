@@ -10,7 +10,7 @@ import vm from "node:vm";
 const js = join(dirname(fileURLToPath(import.meta.url)), "..", "js");
 const load = (p) => vm.runInThisContext(readFileSync(join(js, p), "utf8"), { filename: p });
 globalThis.document = { currentScript: { src: "http://localhost/js/app/course.js" } };
-load("app/course.js"); load("lessons/terms.js");
+load("app/course.js"); load("app/dom.js"); load("lessons/terms.js");
 const M = globalThis.Mame, defs = {};
 M.lesson = (id, def) => { defs[id] = def; };
 M.css = () => {}; // 見た目は、ここでは確かめない
@@ -24,6 +24,13 @@ const texts = (d) => [
   ...d.quiz.flatMap((q) => [q.q, q.why, ...(q.options || []).flatMap((o) => [o.t, o.why]), ...(q.items || []).flatMap((i) => (typeof i === "string" ? [i] : [i.t, i.why])), ...(q.bins || [])].map((t) => [`quiz ${q.id}`, t])),
   ["explain", d.explain.prompt], ["explain", d.explain.model], ...d.explain.points.map((t) => ["explain", t]), ...(d.sources || []).map((s) => ["sources", s.t]),
 ].filter(([, t]) => t);
+
+test("数を入れる問いは、「1.6万」のような書き方も読む", () => {
+  const cases = [["16000", "個", 16000], ["16,000個", "個", 16000], ["１６０００", "個", 16000], ["1.6万", "個", 16000], ["1万6000", "個", 16000], ["1万6千個", "個", 16000], ["約20万片", "片", 200000],
+    ["7000", "億個", 7000], ["7,000億", "億個", 7000], ["7千億個", "億個", 7000], ["59%", "%", 59], ["2.5倍", "倍", 2.5]];
+  for (const [text, unit, want] of cases) assert.equal(M.readNumber(text, unit), want, text);
+  for (const text of ["", " ", "あ", "3〜5", "万"]) assert.ok(Number.isNaN(M.readNumber(text, "個")), `「${text}」は数ではない`);
+});
 
 test("用語集の「関連する語」と「詳しく扱う章」が実在する", () => {
   for (const [k, t] of Object.entries(M.terms)) {

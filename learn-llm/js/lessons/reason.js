@@ -194,7 +194,7 @@
             return h("li", h("span", d + "桁"), btn);
           }));
           const sumUp = () => {
-            const had = [2, 3, 4, 5].filter((d) => kept[d] && kept[d - 1]), drop = had.find((d) => good(d, 0) <= good(d - 1, 0) - N / 5);
+            const had = [2, 3, 4, 5].filter((d) => kept[d] && kept[d - 1]), drop = had.find((d) => good(d - 1, 0) >= N * 0.9 && good(d, 0) <= good(d - 1, 0) - N / 5); // ほとんど合っていた桁の、すぐ次で落ちた所
             if (!drop) { told.textContent = "ほかの桁数も解かせて、答えだけの正解がどこで急に減るかを探してください。"; return; }
             const low = Math.min(...Object.keys(kept).map((d) => good(d, 1))), cost = mean(kept[5].map((r) => r[1].n)) / mean(kept[5].map((r) => r[0].n));
             told.textContent = `答えだけの正解は、${drop - 1}桁の${good(drop - 1, 0)}問から、${drop}桁で${good(drop, 0)}問に減りました。途中も書けば、試した桁数ではどれも${low}問以上です。その代わり、5桁では約${times(cost)}倍の量を書いています。`;
@@ -446,9 +446,9 @@
         { t: "ていねいに書くと、一片あたりの計算の量が増えるから", why: "一片あたりの計算の量は同じです。増えるのは、書く片の数、つまり計算の回数です。" },
       ] },
       { id: "vote", type: "multi", q: "同じ問題を15回解かせて、多数決にします。1回だけのときより正解が増えると見込めるのは、どの場合ですか。", options: [
-        { t: "1回で半分ほど当たり、間違いの答えは毎回違う", ok: true, why: "間違いの票は散らばり、正しい答えに票が集まります。" },
-        { t: "1回で4割ほど当たり、残りの6割は20通りに割れる", ok: true, why: "半分に届かなくても、正しい答えがいちばん多ければ、多数決で選ばれます。" },
-        { t: "同じ勘違いをして、いつも同じ間違いの答えを書く", why: "間違いのほうに票が集まるので、何回解かせても直りません。" },
+        { t: "1回で半分ほど当たり、間違いの答えは毎回違う", ok: true, why: "間違いの票は散らばり、正しい答えに票が集まります。4割ほどしか当たらなくても、間違いがばらばらなら、正しい答えが1位になります。" },
+        { t: "1回で4割ほど当たり、残りはいつも同じ間違いの答えになる", why: "間違いのほうが票を集めます。15回の多数決で正解が選ばれるのは2割ほどで、1回だけのときより減ります。" },
+        { t: "温度を0にしてあり、15回とも同じ書き方で同じ答えになる", why: "同じ答えに15票が入るだけです。書くたびに違いが出なければ、票を集める意味がありません。" },
         { t: "解き方が分からず、毎回でたらめな数を書く", why: "正しい答えに票が集まらないので、いちばん多い答えも当てになりません。" },
       ] },
       { id: "cost", type: "number", q: "問い合わせへの返事は、1件で平均50片です。考えてから答えさせると、返事の前に平均950片の考えを書きます。1件に書く片の数は、何倍になりますか。", answer: 20, unit: "倍", why: "考えと返事を合わせて1,000片になるので、50片の20倍です。費用と待ち時間は、おおむね書く片の数に合わせて増えます。" },
@@ -469,14 +469,14 @@
     sources: [
       { t: "Wei ほか（2022）, Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", u: "https://arxiv.org/abs/2201.11903" },
       { t: "Kojima ほか（2022）, Large Language Models are Zero-Shot Reasoners（一歩ずつ考えよう）", u: "https://arxiv.org/abs/2205.11916" },
-      { t: "To CoT or not to CoT?（効果が大きいのは主に数学と論理）", u: "https://arxiv.org/abs/2409.12183" },
+      { t: "Sprague ほか（2024）, To CoT or not to CoT? Chain-of-thought helps mainly on math and symbolic reasoning（効果が大きいのは主に数学と論理）", u: "https://arxiv.org/abs/2409.12183" },
       { t: "OpenAI, Reasoning best practices（考える型のモデルへの頼み方）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
       { t: "Turpin ほか（2023）, Language Models Don't Always Say What They Think", u: "https://arxiv.org/abs/2305.04388" },
       { t: "Anthropic（2025）, Reasoning models don't always say what they think", u: "https://www.anthropic.com/research/reasoning-models-dont-say-think" },
-      { t: "Wang ほか, Self-Consistency Improves Chain of Thought Reasoning in Language Models（ICLR 2023）", u: "https://arxiv.org/abs/2203.11171v4" },
+      { t: "Wang ほか（2022）, Self-Consistency Improves Chain of Thought Reasoning in Language Models（ICLR 2023）", u: "https://arxiv.org/abs/2203.11171v4" },
       { t: "Chen ほか（2024）, Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs", u: "https://arxiv.org/abs/2412.21187" },
-      { t: "Inverse Scaling in Test-Time Compute（長く考えると下がる課題）", u: "https://arxiv.org/abs/2507.14417" },
-      { t: "OpenAI o1 System Card", u: "https://arxiv.org/abs/2412.16720" },
+      { t: "Gema ほか（2025）, Inverse Scaling in Test-Time Compute（長く考えると下がる課題）", u: "https://arxiv.org/abs/2507.14417" },
+      { t: "OpenAI（2024）, OpenAI o1 System Card", u: "https://arxiv.org/abs/2412.16720" },
       { t: "DeepSeek-AI（2025）, DeepSeek-R1（改訂版）", u: "https://arxiv.org/abs/2501.12948v2" },
     ],
   });

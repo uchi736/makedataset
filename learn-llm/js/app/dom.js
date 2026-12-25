@@ -54,6 +54,19 @@
     date: (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日`; },
   };
 
+  /** 入れた文字を数に直す。「1.6万」「1万6千」のような書き方も読む。単位が「億個」なら「7,000億」は7,000。読めなければ NaN */
+  M.readNumber = (text, unit = "") => {
+    const value = (t) => {
+      for (const [k, n] of [["億", 1e8], ["万", 1e4], ["千", 1e3]]) {
+        const [head, rest] = t.split(k);
+        if (rest != null) return value(head) * n + (rest ? value(rest) : 0);
+      }
+      return /^[\d.]+$/.test(t) ? parseFloat(t) : NaN;
+    };
+    const t = text.normalize("NFKC").replace(/[,\u3001\s]/g, "").replace(/^(約|およそ)/, "").replace(/[^\d億万千]+$/, "");
+    return value(/^[億万]/.test(unit) && t.endsWith(unit[0]) ? t.slice(0, -1) : t);
+  };
+
   /** 語の説明を開く印。教材の文では [[token|トークン]] と書く */
   M.rich = (html) => html.replace(/\[\[([\w-]+)\|([^\]]+)\]\]([\u3001\u3002\u300d\uff09\u300f\u30fb]?)/g, (_, k, t, end) => { // 直後の句読点だけが次の行へ送られないよう、ひとまとまりにする
     const b = `<button type="button" class="term" data-term="${k}">${t}</button>`;

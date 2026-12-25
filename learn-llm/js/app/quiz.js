@@ -57,7 +57,7 @@
         send && send.remove();
         settle(ok);
       };
-      body = [many && h("p.note", "あてはまるものをすべて選んでください。"), h("div.options", btns), send];
+      body = [many && h("p.note", "あてはまるものをすべて選んでください（1つだけのこともあります）。"), h("div.options", btns), send];
     } else if (q.type === "order") {
       const items = shuffle(q.items.map((t, i) => ({ t, i })), r);
       if (items.every((x, i) => x.i === i)) items.reverse();
@@ -94,13 +94,15 @@
     } else if (q.type === "number") {
       const f = h("input", { inputmode: "decimal", autocomplete: "off", "aria-label": "答え", id: "num-" + q.id, onkeydown: (e) => { if (e.key === "Enter") send.click(); } });
       const send = ui.button("答え合わせ", () => {
-        const v = parseFloat(f.value.normalize("NFKC").replace(/[,\u3001\s]/g, ""));
-        if (!isFinite(v)) return f.focus();
+        const v = M.readNumber(f.value, q.unit);
+        if (!isFinite(v)) { hint.textContent = "数字で答えてください。「1.5万」のような書き方もできます。"; return f.focus(); }
+        hint.remove();
         f.disabled = true; send.remove();
         const tol = q.tol ?? 0;
         settle(Math.abs(v - q.answer) <= Math.abs(q.answer) * tol + 1e-9, h("p", `答え：${M.fmt.num(q.answer, 4)}${q.unit || ""}${tol ? "（近ければ正解です）" : ""}`));
       });
-      body = h("div.row.number", f, q.unit && h("span", q.unit), send);
+      const hint = h("p.note", { role: "status" });
+      body = [h("div.row.number", f, q.unit && h("span", q.unit), send), hint];
     }
     const el = h("section.question", h("div.q-head", num, h("div.q-text", { html: M.rich(q.q) })), body, verdict);
     return el;

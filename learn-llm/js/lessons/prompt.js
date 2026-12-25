@@ -22,6 +22,7 @@
 .l-prompt-tile[aria-pressed="true"] { border-color: var(--ai); box-shadow: inset 0 0 0 1.5px var(--ai); }
 
 .l-prompt-list { table-layout: fixed; font-size: 16px; }
+.l-prompt-odds { scroll-margin: 88px 0 84px; }
 .l-prompt-list th, .l-prompt-list td { padding: 0; vertical-align: middle; }
 .l-prompt-list thead th { padding: 0 0 4px; text-align: center; }
 .l-prompt-list th:first-child { width: 5.4em; text-align: left; }
@@ -136,7 +137,7 @@
         title: "例を1つ見せると、続きが変わる",
         labTitle: "頼み方に、例を書き足す",
         text: `<p>「次郎の仕事は」と読ませると、豆LLMは98%の確率で「何」と続けます。「何ですか」と書こうとしているのです。次郎の仕事を、知らないのでしょうか。</p>
-<p>学習データを数えると、「次郎の仕事は」の続きは「何ですか。」が145回、「大工です。」が2回でした。<mark>豆LLMは、いちばん来やすい続きを選んでいるだけ</mark>です。</p>
+<p>学習データを数えると、「次郎の仕事は」の続きは「何ですか。」が145回、「大工です。」が2回でした。仕事を書いた残りの8文は、「次郎は大工です。」のような別の言い方です。<mark>豆LLMは、いちばん来やすい続きを選んでいるだけ</mark>です。</p>
 <p>では、モデルに渡す文章（[[prompt|プロンプト]]）に、[[fewshot|例]]を書き足すとどうなるでしょう。使うのは、質問に答える練習をしていない、続きを書くだけの豆LLMです（9章）。このモデルなら、例の効き目がはっきり見えます。</p>`,
         tasks: [
           { id: "all", text: "ふつうの例を足して、8人全員に仕事を答えさせる" },
@@ -227,7 +228,7 @@
             return { p, i, t: tok.vocab[i], fit: c.ids.includes(i) };
           };
           const form = ui.stat("形が合った値", ""), good = ui.stat("正しい値", "？"), title = h("h4"), bars = ui.bars({ label: "この欄に書く一片の確率", show: (v) => (v ? fmt.pct(v) : "0%") }), note = h("p", { "aria-live": "polite" }), say = h("p", { "aria-live": "polite" });
-          for (const c of cells) { c.text = h("span"); c.el = h("button.l-prompt-cell", { type: "button", onclick: () => { sel = c; paint(); } }, c.text); }
+          for (const c of cells) { c.text = h("span"); c.el = h("button.l-prompt-cell", { type: "button", onclick: () => { sel = c; paint(); odds.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" }); } }, c.text); }
           const names = PEOPLE.map((w) => h("button.l-prompt-who", { type: "button", disabled: true, onclick: () => give(w) }, w));
           const table = h("table.l-prompt-list", h("thead", h("tr", h("th", "名前"), attrs.map((a) => h("th", LABEL[a])))), h("tbody", PEOPLE.map((w, k) => h("tr", h("th", { scope: "row" }, names[k]), cells.filter((c) => c.w === w).map((c) => h("td", c.el))))));
           const head = () => names.forEach((b, k) => { b.disabled = !checked; if (checked) { b.setAttribute("aria-label", `${PEOPLE[k]}の紹介文を渡す`); b.setAttribute("aria-pressed", given.has(PEOPLE[k])); } });
@@ -263,7 +264,7 @@
             if (s.fit === cells.length) ctx.done("form");
             say.textContent = checked ? (s.fit === cells.length ? `形は${s.fit}個ともそろい、正しい値${s.bad.length ? "は" : "も"}${s.ok.length}個です。` : `形が合ったのは${s.fit}個、正しい値は${s.ok.length}個です。`) + (shots && narrow && s.bad.length ? `例を添えても、${[...new Set(s.bad.map((c) => c.w))].join("と")}の行には間違いが残ります。` : "")
               : s.fit === cells.length ? "形は、32個ともそろいました。見た目には、どこもおかしくありません。"
-              : `形が合ったのは${s.fit}個です。` + (shots ? "例を添えるだけでも、ほとんどそろいます。ただし、全部とは限りません。" : "ほとんどの欄に、問いの文の書き出しが入ってしまいました。");
+              : `形が合ったのは${s.fit}個です。` + (shots ? "例を添えるだけでも、ほとんどそろいます。ただし、全部とは限りません。" : `残りの${cells.length - s.fit}個には、「何」や「どこ」という、問いの文の書き出しが入ってしまいました。`);
             const was = ask.hidden;
             ask.hidden = !checked && !(narrow && s.fit === cells.length);
             if (was && !ask.hidden) ask.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" });
@@ -299,8 +300,9 @@
             },
           });
           ask.hidden = true;
+          const odds = h("div.group.l-prompt-odds", title, bars.el, note);
           head(); turn();
-          root.append(h("div.l-prompt-top", h("div", strict.el, h("br"), help.el), h("div.stats", form.el, good.el)), table, key, say, paper, ask, h("hr"), h("div.group", title, bars.el, note), ui.note("名簿の値を押すと、その欄の確率を見られます。青い縦線は、絞る前の確率です。例には、太郎と花子の紹介文を使います。"));
+          root.append(h("div.l-prompt-top", h("div", strict.el, h("br"), help.el), h("div.stats", form.el, good.el)), h("div.stack", ui.note("値を押すと、名簿の下に、その欄の確率が出ます。"), table, key), say, odds, ask, paper, ui.note("青い縦線は、言葉を絞る前の確率です。例には、太郎と花子の紹介文を使います。"));
         },
         point: `<p>形は32個ともそろいましたが、正しい値は25個でした。間違いは、学習データに紹介文が1文もない2人に集まっています。<mark>仕組みが守るのは形だけで、中身は保証しません</mark>。知らないことは、資料を渡すと正しく書けました（15章）。</p>
 <p>OpenAIの2024年の自社評価では、前のモデルが複雑な型に従えた割合は、40%未満でした。新しいモデルにこの機能を組み合わせると、100%になりました。これも形の話です。同社の公式文書は、値の間違いは残りうると注意しています。</p>`,
@@ -515,10 +517,10 @@
         { t: "「担当が書かれていなければ、未定と書く」と足す", ok: true, why: "当てはまらないときの書き方がないと、もっともらしい名前で埋められることがあります。" },
         { t: "「担当者の名前は、絶対に間違えないで」と足す", why: "名前が書かれていないときにどうするかが、まだ伝わっていません。" },
         { t: "「担当者の欄は、必ず名前で埋める」と足す", why: "名前のない仕事にも、名前を作って入れることになります。" },
-        { t: "担当者の名前が入った例を、もっと増やす", why: "例はまねされます。名前で埋める形が、さらに強く伝わります。" },
+        { t: "担当者の名前がきちんと入った例を、もっと増やして見せる", why: "例はまねされます。名前で埋める形が、さらに強く伝わります。" },
       ] },
       { id: "shots", q: "お客さまの声を3つの部署に分けさせます。例の付け方として、まず試すのはどれですか。", options: [
-        { t: "実際に届いた声から、3つの部署の例を選び、書き方をそろえる", ok: true, why: "用途に近く、種類の違う例を、同じ書き方で並べます。数は3〜5個が1つの目安です。" },
+        { t: "3つの部署の例を実際の声から選び、書き方をそろえる", ok: true, why: "用途に近く、種類の違う例を、同じ書き方で並べます。数は3〜5個が1つの目安です。" },
         { t: "いちばん多い部署の声を、できるだけたくさん並べる", why: "例が多すぎたり偏ったりすると、答えが例に引きずられます。" },
         { t: "3つの部署の例を選び、書き方は1つずつ変えて並べる", why: "変化を付けるのは中身です。書き方までばらばらだと、答えの形が伝わりません。" },
         { t: "例は載せずに、仕分けの記録でモデルを学習し直す", why: "例を添えるだけなら、重みを変えずにすぐ試せます。学習を考えるのは、そのあとです。" },

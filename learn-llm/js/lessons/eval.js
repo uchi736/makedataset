@@ -332,7 +332,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
         title: "問題がもれていないか",
         labTitle: "試験の答えを覚えさせる",
         text: `<p>有名な問題集は公開されていて、だれでも読めます。その問題と答えが学習データに混ざると、モデルは答えをそのまま覚えてしまうことがあります。これを[[contamination|データの汚染]]と呼びます。</p>
-<p>豆LLMで起こしてみます。試験は、正男と洋子の暮らしを尋ねる8問です。2人の暮らしは、学習データで一度も教えていないので、豆LLMは当てずっぽうで答えます。ここで、試験の問題と答えを混ぜて訓練します。</p>
+<p>豆LLMで起こしてみます。試験は、正男と洋子の暮らしを尋ねる8問です。2人の本当の暮らしは、一度も教えていないので、豆LLMは当てずっぽうで答えます。ここで、試験の問題と答えを混ぜて訓練します。</p>
 <p>点数は上がるはずです。<mark>それが実力なのか、答えを覚えただけなのか</mark>を、どうすれば見分けられるでしょうか。</p>`,
         tasks: [
           { id: "train", text: "試験の問題と答えを混ぜて訓練し、点数の変化を見る" },
@@ -358,7 +358,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           const test = sheet(IN, "試験の8問の答え"), point = h("b.l-eval-point"), head = h("p.note"), meter = ui.meter();
           const before = exam(sft, IN), old = { test: right(before), fresh: right(exam(sft, NEW)), known: KNOWN.filter(([w, a]) => solve(sft, w, a).ok).length };
           const mark = (n) => (point.textContent = `${n}点`);
-          test.set(before); mark(old.test); head.textContent = "訓練の前。2人のことは、一度も習っていません。";
+          test.set(before); mark(old.test); head.textContent = "訓練の前。2人の本当の暮らしは、一度も教えていません。";
 
           const after = (m, now) => {
             /* 見せていない8問 */
