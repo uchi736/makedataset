@@ -187,7 +187,7 @@
 
   /** マスの並び。1マスが1問 (または、重み1個)。押すか、矢印キーで選べる。
         const c = fig.cells({ n: 64, cols: 16, label: "64問の答案", onPick: (i) => {} });
-        c.set((i) => ({ v: 0〜1, mark: true|false, tone: "shu"|"ink"|"oudo", dim }))    v: 面の濃さ / mark: 丸かばつ (答案)
+        c.set((i) => ({ v: 0〜1, mark: true|false, tone: "shu"|"ink"|"oudo", dim }))    v: 面の濃さ / mark: 丸かばつ (答案)。濃さが0.5を超えるマスの丸は白くなる。1つの図で朱の丸と白い丸を混ぜたくないときは、濃さを0.5までに収める
         c.at(i)      選んだマス (藍の枠)。-1 で消す
         c.now        いま選んでいるマス
           gap: 何マスごとに少しあける (まとまりを見せる) */
