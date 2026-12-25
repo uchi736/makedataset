@@ -46,9 +46,10 @@
 
   /* ------------------------------------------------ 文の中の印 */
 
-  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。「豆LLM」は、途中で行を折らない */
-  const rich0 = M.rich;
-  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(/豆LLM(?![^<]*>)/g, '<span class="keep">豆LLM</span>');
+  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。
+      KEEP は、途中で行を折らない言葉 (言葉の切れ目の計算が、まちがえて途中で折ることのある言葉) */
+  const rich0 = M.rich, KEEP = /(豆LLM|間違[いえうっ]|方眼紙|きのこ|手がかり|でたらめ|見落と[さしす]|落として)(?![^<]*>)/g;
+  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(KEEP, '<span class="keep">$1</span>');
 
   /** 新しい形の節に、もとの画面 (確認テストの「この章の要点」と、Claude への質問) が読む欄を足す */
   const adapt = (def) => {

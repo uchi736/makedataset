@@ -415,6 +415,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           };
           /** 答えと、線。open が偽なら、まだ「？」 */
           const answer = (open, go = true) => {
+            if (open) for (const c of now.cards) for (const a of c.el.getAnimations()) a.finish(); // 札が落ちてくる途中で押されたら、先に着かせる (線の行き先を、動いている札で測らない)
             const { docs, cards } = now, a = ask(Q, docs.map((d) => doc(...d))), first = tok.split(a.said)[0], real = a.said === V.answer("job", REAL);
             cards.forEach((c) => c.words.forEach((w) => w.classList.remove("hit")));
             now.links = open ? cards.flatMap((c, i) => c.words.map((to, k) => ({ to, v: a.seen[i][k] })).filter((x) => x.v >= 0.05)) : [];

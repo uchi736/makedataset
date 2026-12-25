@@ -709,7 +709,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
           { kind: "see", say: "12個のヘッドが、糸で「貝」を支えています。太い糸ほど、「海」を多く見ています。" },
           { kind: "touch", say: "ヘッドを押すと、そのヘッドだけが止まり、糸が切れます。「貝」を落としてください。", goals: [{ id: "drop", t: "「貝」が落ちる1個を見つける" }] },
           { kind: "guess", key: "three", say: "次は「花子」。それを99%見る<span class='keep'>ヘッド3-3</span>を止めると、どうなるでしょう。", options: ["落ちる", "半分に縮む", "落ちない"] },
-          { kind: "touch", say: "もう1個止めて、「花子」を<span class='keep'>落として</span>ください。止められるのは2個です。", goals: [{ id: "pair", t: "2個止めて「花子」を落とす" }] },
+          { kind: "touch", say: "もう1個止めて、「花子」を落としてください。止められるのは2個です。", goals: [{ id: "pair", t: "2個止めて「花子」を落とす" }] },
           { kind: "got", say: "よく見ているヘッドでも、<mark>止めてみるまで、効き目は分かりません</mark>。", sub: "ほかのヘッドが補うことがあるからです。", big: { as: "same", t: "大小いくつものモデルでも、止めたヘッドの働きの一部を、あとの計算が補いました（2024年）。" }, work: "「AIが注目した言葉」も、抜いて答えを比べるまでは、理由とは言えません。" },
         ],
         async scene(ctx) {
