@@ -5,7 +5,15 @@
   const { h, put, ui } = M;
   let sample = null;
   const plain = (html) => { const d = h("div"); d.innerHTML = M.rich(html); return d.textContent.replace(/\s+/g, " ").trim(); };
-  const WHY = { not_granted: "Claudeを使う許可がありません。", rate_limited: "いまは混み合っています。少し待ってから、もう一度送ってください。" };
+  // 一度断ると、そのページを開いているあいだは二度と尋ねられない。選び直す道を伝える
+  const WHY = {
+    not_granted: "Claudeを使う許可がありません。ページを開き直すと、もう一度選べます。",
+    sampling_disabled: "いまのアカウントでは、ページの中からClaudeを使えません。",
+    session_expired: "claude.aiにサインインし直してから、もう一度送ってください。",
+    rate_limited: "いまは混み合っています。少し待ってから、もう一度送ってください。",
+    usage_limit: "Claudeを使える量の上限に達しました。上限が戻ってから、もう一度送ってください。",
+    refused: "Claudeが、この内容には答えませんでした。書き方を変えて送ってください。",
+  };
 
   M.ask = {
     ready: globalThis.claude?.use ? Promise.resolve(claude.use("sample")).then((s) => { sample = s; return !!s; }, () => false) : Promise.resolve(false),
@@ -17,12 +25,12 @@
           if (/^Thinking\W*$/.test(text)) return; // 書き始めるまでは、英語の待ち表示が届く
           into.classList.remove("wait"); into.textContent = text;
         } });
-        into.classList.remove("wait"); into.textContent = r.text;
+        into.classList.remove("wait"); into.textContent = r.text + (r.truncated ? "\n（長くなったので、ここで切れました）" : "");
         return { ok: true, text: r.text };
       } catch (e) {
         into.classList.remove("wait");
         if (e?.text) into.textContent = e.text; else into.textContent = "";
-        const note = signal?.aborted ? "（ここで止めました）" : WHY[e?.code] || "答えを受け取れませんでした。もう一度送ってください。";
+        const note = signal?.aborted ? "（ここで止めました）" : WHY[e?.reason] || WHY[e?.code] || "答えを受け取れませんでした。もう一度送ってください。";
         into.append((e?.text ? "\n" : "") + note);
         return { ok: false, text: e?.text || "" };
       }
@@ -34,6 +42,8 @@
   const talks = new Map();
   /** 質問のやり取りを取り出す・戻す (ページが読み直されるときの引き継ぎ用) */
   M.ask.talks = (saved) => { saved?.forEach(([k, v]) => talks.set(k, v)); return [...talks]; };
+  /** 打ちかけの質問を取り出す・戻す。欄を閉じていれば null */
+  M.ask.draft = (saved) => { const box = drawer?.querySelector("textarea"); if (box && saved != null) { box.value = saved; box.dispatchEvent(new Event("input", { bubbles: true })); } return box ? box.value : null; };
   let drawer;
   function open({ meta, def, step, no }) {
     close();
@@ -43,7 +53,7 @@
     let ctl = null;
     const send = ui.button("送る", () => (ctl ? ctl.abort() : go()));
     const paint = () => { put(list, log.length ? log.map((m) => h("p", { class: m.role === "user" ? "me" : "it" }, m.content)) : h("p.note", "この章の内容について、Claudeに質問できます。答えには間違いが混ざることがあります。")); list.scrollTop = 1e9; };
-    const about = () => `あなたは、LLMを学ぶ日本語の教材「さわってわかるLLM」の先生です。教材の中では、小さな本物の言語モデル「豆LLM」（重み387,744個、語彙448、文脈128トークン、「豆の村」の16人の暮らしと短いお話だけを学習）が動いています。学ぶ人の質問に答えてください。\n\nいま開いている章：${no}章 ${meta.title}(問い：${meta.q})\n${step ? `いまの節：${step.title}\n節の本文：${plain(step.text)}\n要点：${plain(step.point || "")}` : "いまは確認テストの画面です。答えをそのまま教えず、考え方を説明してください。"}\n\n${STYLE} 教材の範囲を超えることは、そう断ってから答えてください。確かでないことは、確かでないと書いてください。`;
+    const about = () => `あなたは、LLMを学ぶ日本語の教材「さわってわかるLLM」の先生です。教材の中では、小さな本物の言語モデル「豆LLM」（重み387,744個、語彙448、文脈128トークン、「豆の村」の16人の暮らしと短いお話だけを学習）が動いています。学ぶ人の質問に答えてください。\n\nいま開いている章：${no}章 ${meta.title}（問い：${meta.q}）\n${step ? `いまの節：${step.title}\n節の本文：${plain(step.text)}\n要点：${plain(step.point || "")}` : "いまは確認テストの画面です。答えをそのまま教えず、考え方を説明してください。"}\n\n${STYLE} 教材の範囲を超えることは、そう断ってから答えてください。確かでないことは、確かでないと書いてください。`;
     const go = async () => {
       const q = box.value.trim();
       if (!q) return box.input.focus();

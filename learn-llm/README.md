@@ -26,6 +26,7 @@ python3 -m http.server 8000 --directory learn-llm   # http://localhost:8000/
 - 2章で「GPT-4oなどの切れ方」を試すときの切り分け部品（jsDelivr の `gpt-tokenizer`。版と中身の照合つき）
 
 学習の記録は、見ている人のブラウザーの中（`localStorage`）だけに残る。
+打ちかけの文と解きかけの答案も、そのタブを閉じるまで覚えておく（`sessionStorage`）ので、読み直しても続きから解ける。
 
 claude.ai のアーティファクトとして公開すると、次の4つが加わる（ほかの場所では、部品ごと表示されない）。
 

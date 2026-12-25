@@ -346,8 +346,8 @@ button.bar:hover { background: var(--ai-wash); }
 /* ---------------------------------------------------------------- 表紙と目次 */
 
 .hero { background: var(--field); color: #fff; }
-.hero-grid { display: grid; gap: clamp(28px, 4vw, 64px); padding: clamp(16px, 4vw, 52px) var(--gap) clamp(28px, 4vw, 60px); grid-template-columns: minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
-.hero h1 { font-size: clamp(46px, 7.6vw, 104px); line-height: 1.12; letter-spacing: -.02em; word-break: keep-all; }
+.hero-grid { display: grid; gap: clamp(28px, 4vw, 64px); padding: clamp(16px, min(4vw, 4vh), 52px) var(--gap) clamp(28px, 4vw, 60px); grid-template-columns: minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
+.hero h1 { font-size: clamp(46px, min(7.6vw, 13.5vh), 104px); line-height: 1.12; letter-spacing: -.02em; word-break: keep-all; }
 .hero h1 span { display: block; }
 .hero-copy { display: grid; gap: 24px; align-content: center; justify-items: start; }
 .hero-copy p { max-width: 30em; font-size: clamp(16.5px, 1.4vw, 19px); }

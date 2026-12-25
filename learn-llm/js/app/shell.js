@@ -206,25 +206,41 @@
     else if (same) scrollTo({ top: 0, behavior: M.calm() ? "auto" : "smooth" });
     first = false;
   }
-  /* 公開したページは、新しい版が出ると読み直される。打ちかけの文、解きかけの答案、質問のやり取り、読んでいた位置を引き継ぐ */
+  /* 打ちかけの文、解きかけの答案、質問のやり取り、読んでいた位置を、読み直しても引き継ぐ。
+     公開したページで新しい版が出たときは claude.hot が運ぶ。それが働かない読み直しと、端末が裏で画面を捨てたときのために、離れるときにも写しを置く */
   const hot = globalThis.claude?.hot, typed = () => [...app.querySelectorAll("textarea, .field input")];
-  const snapshot = () => ({ at: location.hash, y: scrollY, text: typed().map((e) => e.value), sheet: M.openSheet(), talks: M.ask.talks() });
+  const snapshot = () => ({ at: location.hash, y: scrollY, text: typed().map((e) => e.value), sheet: M.openSheet(), talks: M.ask.talks(), draft: M.ask.draft() });
   let carried = null;
   /** 引き継いだ答案があれば1度だけ渡す */
   M.keptSheet = (...titles) => { const x = carried; if (!titles.includes(x?.title)) return null; carried = null; return x; };
+  const KEEP = "sawatte-llm-keep";
+  let left = "";
+  const stash = () => { try { const s = JSON.stringify(snapshot()); if (s !== left) sessionStorage.setItem(KEEP, (left = s)); } catch {} };
+  const stashed = () => { try { const d = JSON.parse(sessionStorage.getItem(KEEP)); sessionStorage.removeItem(KEEP); return d; } catch { return null; } };
   async function resume(d) {
-    if (!d || d.at !== location.hash) return;
+    if (!d?.at && !d?.talks) return;
     M.ask.talks(d.talks);
+    if (d.at !== location.hash) return;
     if (d.sheet) { carried = d.sheet; shown = null; await render(); }
-    for (let i = 0; i < 100 && app.querySelector(".loading"); i++) await M.sleep(100);
-    const now = typed();
-    if (now.length === d.text?.length) now.forEach((e, i) => { if (e.value !== d.text[i]) { e.value = d.text[i]; e.dispatchEvent(new Event("input", { bubbles: true })); } });
+    const here = async (wait) => { for (let i = 0; i < 100 && d.at === location.hash && wait(); i++) await M.sleep(100); return d.at === location.hash; };
+    if (!(await here(() => app.querySelector(".loading")))) return;
     scrollTo(0, d.y);
+    // Claude を使う欄は遅れて出るので、欄の数がそろうまで待つ
+    if (!(await here(() => typed().length < d.text.length))) return;
+    const now = typed();
+    if (now.length === d.text.length) now.forEach((e, i) => { if (e.value !== d.text[i]) { e.value = d.text[i]; e.dispatchEvent(new Event("input", { bubbles: true })); } });
+    if (d.draft != null && (await M.ask.ready)) { app.querySelector(".ask")?.click(); M.ask.draft(d.draft); }
   }
   M.start = () => {
     addEventListener("hashchange", render);
     const ready = render();
     store.connect();
+    const kept = stashed();
+    ready.then(() => resume(kept));
+    // 新しい版は、古い版が消える前に裏で開き始める。古い版があとから置いた写しも受け取る
+    addEventListener("storage", (e) => { if (e.key === KEEP && e.newValue && performance.now() < 3e4) ready.then(() => resume(stashed())); });
+    addEventListener("pagehide", stash);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stash(); });
     hot?.snapshot?.(snapshot);
     hot?.ready?.((d) => ready.then(() => resume(d)));
   };

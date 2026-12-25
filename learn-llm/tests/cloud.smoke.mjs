@@ -66,15 +66,32 @@ const TESTS = {
       assert.equal((await p.evaluate(() => T.snapshot())).talks[0][1].length, 2);
     });
   },
-  async "答えを受け取れなかった質問は、欄に戻る"() {
-    await on("l-next-1", { refuse: "rate_limited" }, async (p) => {
+  async "答えを受け取れなかった質問は、欄に戻り、次にどうすればよいかが出る"() {
+    for (const [refuse, words] of [["rate_limited", "いまは混み合っています"], ["not_granted", "ページを開き直すと、もう一度選べます"], ["知らない印", "答えを受け取れませんでした"]])
+      await on("l-next-1", { refuse }, async (p) => {
+        await press(p, "質問する");
+        const box = p.getByLabel("質問", { exact: true });
+        await box.fill("一片とは何ですか");
+        await press(p, "送る");
+        await p.getByText(words).waitFor();
+        assert.equal(await box.inputValue(), "一片とは何ですか");
+      });
+  },
+  async "読み直されても、質問のやり取りと、打ちかけの質問が残る"() {
+    const carried = await on("l-next-1", {}, async (p) => {
       await press(p, "質問する");
       const box = p.getByLabel("質問", { exact: true });
       await box.fill("一片とは何ですか");
       await press(p, "送る");
-      await p.getByText("いまは混み合っています").waitFor();
-      assert.equal(await box.inputValue(), "一片とは何ですか");
+      await p.waitForFunction(() => document.querySelector(".talk .it")?.textContent.includes("全文"));
+      await box.fill("では、語彙とは");
+      return p.evaluate(() => T.snapshot());
     });
+    await on("l-next-1", { carried }, async (p) => {
+      assert.equal(await p.getByLabel("質問", { exact: true }).inputValue(), "では、語彙とは");
+      assert.equal(await p.locator(".talk p").count(), 2);
+    });
+    assert.equal((await on("l-next-1", {}, (p) => p.evaluate(() => T.snapshot()))).draft, null);
   },
   async "読み直されても、解きかけの答案と打ちかけの文が残る"() {
     const carried = await on("l-next-test", {}, async (p) => {
@@ -91,6 +108,39 @@ const TESTS = {
     const exam = await on("test", {}, async (p) => { await press(p, "20問を始める"); await p.locator(".question").waitFor(); return p.evaluate(() => T.snapshot()); });
     exam.sheet.marks = [true, false];
     await on("test", { carried: exam }, async (p) => assert.deepEqual(await p.evaluate(() => Mame.openSheet()), exam.sheet));
+  },
+  async "ふつうの読み直しでも、解きかけの答案、打ちかけの文、質問のやり取りが残る"() {
+    await on("l-next-test", {}, async (p) => {
+      await p.locator(".option").first().click();
+      await p.locator(".sheet-next .btn").click();
+      await p.locator("textarea").first().fill("打ちかけの説明");
+      await press(p, "質問する");
+      const box = p.getByLabel("質問", { exact: true });
+      await box.fill("一片とは何ですか");
+      await press(p, "送る");
+      await p.waitForFunction(() => document.querySelector(".talk .it")?.textContent.includes("全文"));
+      await box.fill("では、語彙とは");
+      await p.reload();
+      await box.waitFor();
+      assert.deepEqual([await p.locator("textarea").first().inputValue(), await box.inputValue()], ["打ちかけの説明", "では、語彙とは"]);
+      assert.deepEqual([await p.locator(".sheet-dots li:is(.ok, .ng)").count(), await p.locator(".talk p").count()], [1, 2]);
+    });
+    // 新しい版が裏で開いたあとに、古い版が写しを置いて消える順番でも受け取る
+    const old = await on("l-next-test", {}, async (p) => { await p.locator("textarea").first().fill("古い版で書いた文"); return p.evaluate(() => T.snapshot()); });
+    await on("l-next-test", null, async (p) => {
+      await p.evaluate((d) => { const f = document.body.appendChild(document.createElement("iframe")); f.contentWindow.sessionStorage.setItem("sawatte-llm-keep", JSON.stringify(d)); }, old);
+      await p.waitForFunction(() => document.querySelector("textarea")?.value === "古い版で書いた文", null, { timeout: 5000 });
+    });
+    // 別の画面へ移ってから読み直したときは、前の画面のものを持ち込まない
+    await on("l-next-test", null, async (p) => {
+      await p.locator("textarea").first().fill("打ちかけの説明");
+      await p.evaluate(() => { location.hash = "l-token-test"; });
+      await p.waitForFunction(() => document.title.startsWith("文章を切り分ける"));
+      await p.reload();
+      await p.locator("textarea").first().waitFor();
+      await p.waitForTimeout(500);
+      assert.equal(await p.locator("textarea").first().inputValue(), "");
+    });
   },
   async "共有ボタンは、使える場所でだけ出る"() {
     await on("home", {}, async (p) => assert.ok(await p.locator(".platform").isVisible()));

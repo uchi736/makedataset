@@ -439,10 +439,14 @@
           if (!(await M.ask?.ready) || ctx.signal.aborted) return;
           // Claude が使えるときだけ: 同じ頼み方で、本物の返事を見る
           const runs = h("div.stack"), go = ui.button("この頼み方で、Claudeに仕分けさせる", async () => {
-            const used = new Set(on), outs = MAILS.map(() => h("p.out"));
+            const used = new Set(on), outs = MAILS.map((m, k) => h("p.out", { "data-empty": k ? "1通目の次に送ります。" : "" }));
             go.disabled = true;
             runs.prepend(h("div.group", h("h4", used.size ? PARTS.filter((p) => used.has(p.id)).map((p) => p.name).join("・") : "部品なし"), h("div.split", MAILS.map((m, k) => h("div", h("p.note", `${k + 1}通目`), outs[k])))));
-            for (const [k, m] of MAILS.entries()) { await M.ask.run(build(used, m.text).map((x) => x[1]).join("\n\n"), outs[k], ctx.signal); if (ctx.signal.aborted) return; }
+            for (const [k, m] of MAILS.entries()) {
+              const r = await M.ask.run(build(used, m.text).map((x) => x[1]).join("\n\n"), outs[k], ctx.signal);
+              if (ctx.signal.aborted) return;
+              if (!r.ok) { outs.slice(k + 1).forEach((p) => { p.dataset.empty = "前の返事を受け取れなかったので、まだ送っていません。"; }); break; }
+            }
             go.disabled = false;
           });
           root.append(h("hr"), h("div.group", h("h4", "本物のClaudeで試す"), ui.note("部品がないときと、そろえたときで、返事を見比べてください。"), h("div", go)), runs);
