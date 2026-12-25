@@ -90,7 +90,6 @@
 .l-layers-wall .beam { fill: var(--shu-wash); stroke: none; opacity: .7; }
 .l-layers-pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; font: 600 var(--fs-note)/1.4 var(--head); }
 .l-layers-pair .f-tk { padding-inline: 4px; font-size: var(--fs-note); }
-.l-layers-pair .f-tk[aria-pressed="true"], .l-layers-chips .f-tk[aria-pressed="true"], .l-layers-pair .f-tk[aria-pressed="true"]:hover, .l-layers-chips .f-tk[aria-pressed="true"]:hover { background: var(--ai); color: var(--on-ai); }
 .l-layers-grid { display: grid; gap: 0; }
 .l-layers-fact { position: relative; display: grid; grid-template-columns: minmax(76px, 84px) repeat(6, minmax(40px, 1fr)); align-items: stretch; min-height: 38px; }
 .l-layers-fact .cell { position: relative; display: grid; place-items: center; }

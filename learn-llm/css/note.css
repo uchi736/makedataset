@@ -127,6 +127,7 @@ svg.ink.shu path { stroke: var(--shu); stroke-width: 2.2; }
 .f-tks.sm { gap: 4px 3px; }
 button.f-tk.press { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; min-height: 44px; border: 1.8px solid var(--ai); color: var(--ai); cursor: pointer; }
 button.f-tk.press:hover { background: color-mix(in srgb, var(--ai-wash) 60%, var(--sheet)); }
+button.f-tk.press[aria-pressed="true"], button.f-tk.press[aria-pressed="true"]:hover { background: var(--ai); color: var(--on-ai); }
 .f-swap { width: 10px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .f-tk.ringed { border-color: var(--ai); }
 .f-ring { position: absolute; inset: -7px -6px; width: calc(100% + 12px); height: calc(100% + 14px); pointer-events: none; overflow: visible; }

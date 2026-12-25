@@ -59,8 +59,8 @@
   goodhart: { t: "グッドハートの法則", en: "Goodhart's law", as: ["報酬ハッキング"], d: "測るものを目標にすると、よい物差しではなくなる、という法則。点数だけを追うと、点数は上がるのに、本当のよさは下がることがある。", l: "prefer", see: ["reward"] },
   sycophancy: { t: "迎合", en: "sycophancy", as: ["話を合わせる"], d: "正しさよりも、相手の意見に合わせた答えを出してしまう傾向。好まれる答えを学ぶと、強まることがある。", l: "prefer", see: ["rlhf"] },
   finetuning: { t: "ファインチューニング", en: "fine-tuning", as: ["微調整", "追加学習", "育て直す"], d: "できあがったモデルを、目的に合わせた例で追加学習すること。口調や書式、分類の基準などをそろえるのに向く。", l: "lora", see: ["lora", "sft"] },
-  lora: { t: "LoRA", en: "low-rank adaptation", as: ["アダプター", "差分"], d: "もとの重みは固定し、細長い2つの表の積で表した小さな差分（アダプター）だけを学ぶ、ファインチューニングの方法。差分は付け外しできる。", l: "lora", see: ["rank", "finetuning"] },
-  rank: { t: "ランク", en: "rank", as: ["階数"], d: "表（行列）を細長い2つの表の積で表すときの、細いほうの幅。小さいほど学ぶ数が減り、表せる変化も限られる。", l: "lora", see: ["lora"] },
+  lora: { t: "LoRA", en: "low-rank adaptation", as: ["アダプター", "差分"], d: "もとの重みは固定し、細い帯の組で表した小さな差分（アダプター）だけを学習する、ファインチューニングの方法。差分は付け外しできる。", l: "lora", see: ["rank", "finetuning"] },
+  rank: { t: "ランク", en: "rank", as: ["階数"], d: "大きな表（行列）を、左と上の細い帯の組で作るときの、組の数。小さいほど学習する数が減り、表せる変化も限られる。", l: "lora", see: ["lora"] },
   forgetting: { t: "破滅的忘却", en: "catastrophic forgetting", as: ["忘れる"], d: "新しいことを学ばせると、前にできていたことが大きく損なわれる現象。", l: "lora", see: ["finetuning"] },
   distillation: { t: "蒸留", en: "distillation", d: "大きなモデルの出力を手本にして、小さなモデルを育てる方法。", l: "lora", see: ["finetuning"] },
 

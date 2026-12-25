@@ -10,7 +10,6 @@
 /* 1節: 埋め込みの表と、引き出した縞 */
 .l-embed-toks { display: flex; gap: 4px; min-width: 0; }
 .l-embed-toks .f-tk { min-width: 42px; min-height: 44px; border: 1.6px solid var(--ai); color: var(--ai); cursor: pointer; }
-.l-embed-toks .f-tk[aria-pressed="true"] { background: var(--ai); color: var(--on-ai); }
 .l-embed-toks span.f-tk { border-color: var(--pencil2); color: var(--ink); cursor: default; }
 .l-embed-toks span.f-tk.mine { border-color: var(--ai); color: var(--ai); }
 .l-embed-sheet { --rh: 24px; position: relative; height: calc(var(--rh) * 5 + 1px); border: 1.4px solid var(--pencil); border-radius: 3px; background: var(--sheet); overflow: hidden; }
@@ -564,7 +563,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
             els.forEach((e, i) => { if (rows.children[i] !== e) rows.insertBefore(e, rows.children[i] || null); });
           };
           const wipe = () => { rows.querySelector(".wait")?.remove(); for (const r of live.values()) r.el.remove(); live.clear(); };
-          const chips = (words, sel, press) => { toks.hidden = false; put(toks, words.map((w, i) => (press ? h("button.f-tk", { type: "button", "aria-pressed": String(i === sel), "aria-label": `「${w}」の行を取り出す`, onclick: () => press(i) }, w) : h("span.f-tk", { class: i === sel ? "mine" : null }, w)))); };
+          const chips = (words, sel, press) => { toks.hidden = false; put(toks, words.map((w, i) => (press ? h("button.f-tk.press", { type: "button", "aria-pressed": String(i === sel), "aria-label": `「${w}」の行を取り出す`, onclick: () => press(i) }, w) : h("span.f-tk", { class: i === sel ? "mine" : null }, w)))); };
           /** 左端の6本を広げて、数と並べる */
           const widen = (w) => { zoom.hidden = false; put(zoom, s("svg", { viewBox: `0 0 ${d} 15`, preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: `M0 0V15M6 0L${d} 15` })), F.cap("左端の6個"), h("div.l-embed-lens", { role: "img", "aria-label": `「${w}」の、はじめの6個の数。${[...B.row(w).slice(0, 6)].map(f2).join("、")}` }, [...B.row(w).slice(0, 6)].map((v) => h("span", { class: v > 0 ? "up" : "down", style: { "--a": tone(v).toFixed(2) } }, h("i"), h("small", f2(v)))))); };
 

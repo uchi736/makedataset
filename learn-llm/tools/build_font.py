@@ -27,6 +27,8 @@ def main():
         lost = [c for c in want if ord(c) not in have and "\u4e00" <= c <= "\u9fff"]
         print("足りない漢字:", "".join(lost) or "なし")
         return 1 if lost else 0
+    if len(sys.argv) < 2 or not pathlib.Path(sys.argv[1]).is_file():
+        sys.exit(__doc__)
     src = pathlib.Path(sys.argv[1])
     listing = OUT.with_suffix(".txt")
     listing.write_text("".join(want), encoding="utf-8")
