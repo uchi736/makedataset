@@ -57,14 +57,15 @@
   /** 入れた文字を数に直す。「1.6万」「1万6千」のような書き方も読む。単位が「億個」なら「7,000億」は7,000。読めなければ NaN */
   M.readNumber = (text, unit = "") => {
     const value = (t) => {
-      for (const [k, n] of [["億", 1e8], ["万", 1e4], ["千", 1e3]]) {
+      for (const [k, n] of [["兆", 1e12], ["億", 1e8], ["万", 1e4], ["千", 1e3], ["百", 100]]) {
         const [head, rest] = t.split(k);
-        if (rest != null) return value(head) * n + (rest ? value(rest) : 0);
+        if (rest != null) return (head || n > 1e3 ? value(head) : 1) * n + (rest ? value(rest) : 0);
       }
       return /^[\d.]+$/.test(t) ? parseFloat(t) : NaN;
     };
-    const t = text.normalize("NFKC").replace(/[,\u3001\s]/g, "").replace(/^(約|およそ)/, "").replace(/[^\d億万千]+$/, "");
-    return value(/^[億万]/.test(unit) && t.endsWith(unit[0]) ? t.slice(0, -1) : t);
+    const t = text.normalize("NFKC").replace(/[,\u3001\s]/g, "").replace(/^(約|およそ)/, "").replace(/[^\d兆億万千百割]+$/, "");
+    const big = { 億: 1e8, 万: 1e4 }[unit[0]] || 1; // 単位が「億個」なら、「7,000億」も「0.7兆」も 7,000
+    return big > 1 && /[兆億万]/.test(t) ? value(t) / big : value(t);
   };
 
   /** 語の説明を開く印。教材の文では [[token|トークン]] と書く */
@@ -81,7 +82,13 @@
     const out = [];
     let at = performance.now();
     for (let i = 0; i < list.length; i++) {
-      out.push(fn(list[i], i));
+      let r = fn(list[i], i);
+      if (typeof r?.next === "function") { // 1項目が重いときは、fn を生成器にすると、項目の途中でも画面に譲る
+        let x;
+        while (!(x = r.next()).done) if (performance.now() - at >= 24) { await M.frame(); if (signal?.aborted) return null; at = performance.now(); }
+        r = x.value;
+      }
+      out.push(r);
       if (performance.now() - at < 24) continue;
       onStep?.((i + 1) / list.length, out);
       await M.frame();

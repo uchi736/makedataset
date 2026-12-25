@@ -273,7 +273,9 @@
             if (busy) return;
             if (given.has(w)) { given.delete(w); paper.hidden = true; head(); turn(); return; }
             busy = true; say.textContent = "紹介文を読ませています。";
-            const m = await M.model("sft"), was = cells.filter((c) => c.w === w).filter((c) => value(c).t !== c.right).length, doc = attrs.map((a) => intro(w, a)).join("");
+            let m;
+            try { m = await M.model("sft"); } catch { busy = false; say.textContent = "読み込めませんでした。もう一度押してください。"; return; }
+            const was = cells.filter((c) => c.w === w).filter((c) => value(c).t !== c.right).length, doc = attrs.map((a) => intro(w, a)).join("");
             const read = await M.slowly(attrs, (a) => [a, V.grade(m, V.prompt(V.question(w, a), doc), W.facts[w][a]).probs], { signal: ctx.signal });
             busy = false;
             if (!read || ctx.signal.aborted) return;
@@ -366,8 +368,9 @@
             options: ["主人公だけ", "主人公と行き先", "お話の全部"],
             reveal: (i) => {
               const out = h("span", "書き直しています。");
-              first.then(() => { tools.hidden = false; want.who = "次郎"; who.set("次郎"); return write(); }).then(() => {
+              first.then(() => { want.who = "次郎"; who.set("次郎"); return write(); }).then(() => {
                 if (!ready) return;
+                tools.hidden = false;
                 const n = kinds("place"), hit = hits("who") === rows.length;
                 out.textContent = hit && n > 1 ? (i === 0 ? "そのとおりです。" : "") + `そろったのは、主人公だけでした。行き先は${n}通り、会う相手は${kinds("meet")}通りあります。書いた言葉のところだけが、そろいます。` : `主人公が次郎になったのは、8本中${hits("who")}本でした。行き先は${n}通りです。`;
                 ctx.done("one");

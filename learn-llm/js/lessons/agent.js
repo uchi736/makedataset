@@ -280,6 +280,7 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       put(vans, Array.from({ length: Math.ceil(got.length / k) }, (_, v) => { const part = got.slice(v * k, v * k + k); return h("span", { class: part.every((x) => x.ok) ? null : "spoiled" }, part.map((x) => h("i", { class: x.ok ? null : "miss" }))); }));
     };
     const draw = () => {
+      if (!st.got[st.way]) return;
       const got = st.got[st.way], k = st.load, n = COUNT / k, bad = got.filter((x) => !x.ok).length, whole8 = whole(got, k);
       paint(got);
       told.textContent = k === 1 ? `${COUNT}件のうち、${COUNT - bad}件で正しい依頼を書けました。` + (bad ? `赤い印が、間違えた${bad}件です。` : "") : whole8 === n ? `${n}便とも、${k}件すべてが正しく書けました。` : `${n}便のうち、${k}件とも正しかったのは${whole8}便です。灰色の便は、赤い印の間違いのために積み直しです。`;
@@ -465,7 +466,7 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       const o = day(st.give), me = ++run, had = document.activeElement === go;
       go.disabled = true;
       cells.forEach((c) => (c.className = ""));
-      for (let i = 0; i < cells.length && !M.calm(); i++) { cells[i].className = o.each[i].how; await M.sleep(45); if (ctx.signal.aborted) return; }
+      for (let i = 0; i < cells.length && !M.calm(); i++) { cells[i].className = o.each[i].how; await M.sleep(45); if (ctx.signal.aborted) return; if (me !== run) break; }
       go.disabled = false;
       if (had) go.focus({ preventScroll: true });
       if (me !== run) return;

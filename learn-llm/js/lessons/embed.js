@@ -436,7 +436,7 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
           };
           const slide = ui.slider({ label: "学習した回数", min: 0, max: last, step: 1, value: 0, show: (v) => fmt.int(X.steps[v]) + "回", ends: ["学習前", "学習後"], onInput: go });
           const play = ui.player({ start: "0回から動かす", delay: 1100, step: () => { slide.set(at === last || !play.moved ? 0 : at + 1, true); play.moved = true; return at < last; }, onState: (on) => { if (!on && play) play.moved = false; } });
-          const pick = ui.select({ label: "点を名前で選ぶ", options: ["（選んでいません）", ...X.words.map((x) => x[0])], onChange: (w) => { const i = X.words.findIndex((x) => x[0] === w); if (i >= 0) choose(i); } });
+          const pick = ui.select({ label: "点を名前で選ぶ", options: ["（選んでいません）", ...X.words.map((x) => x[0])], onChange: (w) => { const i = X.words.findIndex((x) => x[0] === w); if (i >= 0) return choose(i); sel = -1; show(); } });
           const tools = h("div.stack", { hidden: true }, log, ui.row(slide, play), h("div.stats", a.el, b.el), say, ui.row(pick));
           root.append(ui.guess({
             q: "下の図は、学習前の46語です。色ごとに分かれるのは、何回目くらいでしょう。",

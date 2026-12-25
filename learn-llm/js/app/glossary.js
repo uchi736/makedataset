@@ -14,7 +14,8 @@
   M.closePop = (back) => { if (!pop) return; pop.remove(); pop = null; if (back) from?.focus({ preventScroll: true }); };
   async function open(btn, key) {
     let all;
-    try { all = await terms(); } catch { return; }
+    try { all = await terms(); } catch { all = { [key]: { t: btn.textContent, en: "", d: "説明を読み込めませんでした。もう一度押してください。" } }; }
+    if (!btn.isConnected) return; // 待つ間に別の画面へ移った
     const x = all[key];
     if (!x) { console.warn("用語集にない語", key); return; }
     M.closePop();

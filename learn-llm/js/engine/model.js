@@ -104,14 +104,16 @@
     /** トークン列をまとめて読む。最後の位置の得点と、求めに応じて中身の記録を返す。
         opt.inspect: 真なら att[層][頭][位置][見た先]、resid[層のあと][位置][次元]、mlp[層][位置][中間の番号] も返す
         opt.all: 真ならすべての位置の得点を返す */
-    run(ids, opt = {}) {
+    run(ids, opt) { const g = this.running(ids, opt); let x; while (!(x = g.next()).done); return x.value; }
+    /** run と同じ計算を、1トークン読むたびに手を止めながら行う生成器。M.slowly の中で yield* で使う */
+    *running(ids, opt = {}) {
       const cache = this.newCache(), record = opt.inspect ? { att: [], resid: [], mlp: [] } : null, all = opt.all ? [] : null;
       let logits = null;
-      ids.forEach((id, i) => {
-        const last = i === ids.length - 1;
-        logits = this.step(cache, id, { off: opt.off, record, quiet: !(last || all) });
+      for (let i = 0; i < ids.length; i++) {
+        logits = this.step(cache, ids[i], { off: opt.off, record, quiet: !(i === ids.length - 1 || all) });
         if (all) all.push(logits);
-      });
+        yield;
+      }
       return { logits, all, cache, att: record?.att, resid: record?.resid, mlp: record?.mlp };
     }
     /** 続きを1トークンずつ作る。{id, probs, logits} を順に返す生成器 */
@@ -126,8 +128,9 @@
       }
     }
     /** ids の各位置で「次」を当てたときの損失 (−log 確率)。mask が 0 の位置は飛ばす */
-    losses(ids, opt = {}) {
-      const { all } = this.run(ids.slice(0, -1), { all: true, off: opt.off });
+    losses(ids, opt) { const g = this.lossing(ids, opt); let x; while (!(x = g.next()).done); return x.value; }
+    *lossing(ids, opt = {}) {
+      const { all } = yield* this.running(ids.slice(0, -1), { all: true, off: opt.off });
       return all.map((lg, i) => -M.logSoftmaxAt(lg, ids[i + 1]));
     }
     clone() {

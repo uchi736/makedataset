@@ -160,8 +160,10 @@
   M.moreBox = (more) => more && h("details.more", h("summary", h("b", M.phrase(more.title)), h("span", "もう一歩")), h("div.prose", { html: M.rich(more.html) }));
 
   M.pages.lesson = async ({ id, at }, { signal }) => {
-    const meta = M.meta(id), no = M.flat.indexOf(M.flat.find((l) => l.id === id)) + 1, def = await M.lessonDef(id), total = def.steps.length;
-    const test = at === "test", n = test ? total + 1 : Math.min(total, Math.max(1, +at || 1)), step = def.steps[n - 1];
+    const meta = M.meta(id), no = M.flat.indexOf(M.flat.find((l) => l.id === id)) + 1, def = await M.lessonDef(id);
+    if (signal.aborted) return;
+    const total = def.steps.length;
+    const test = at === "test" || +at > total, n = test ? total + 1 : Math.min(total, Math.max(1, +at || 1)), step = def.steps[n - 1];
     store.visit(id, n);
     const to = (k) => `#l-${id}-${k > total ? "test" : k}`, passed = (k) => (k > total ? store.lesson(id).done : store.lesson(id).step > k && (def.steps[k - 1].tasks || []).every((t) => store.lesson(id).tasks[def.steps[k - 1].id + "." + t.id]));
     const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: () => M.ask.open({ meta, def, step, no }) }, "質問する");
@@ -189,11 +191,12 @@
   /* ------------------------------------------------ 行き来 */
 
   const parse = () => {
-    const k = decodeURIComponent(location.hash.slice(1));
+    let k = "";
+    try { k = decodeURIComponent(location.hash.slice(1)); } catch {}
     if (k.startsWith("l-")) { const [, id, at] = k.split("-"); if (M.meta(id)) return { page: "lesson", arg: { id, at } }; }
     if (k === "" || k === "toc") return { page: "home", toc: k === "toc" };
     const [name, ...rest] = k.split("-");
-    return M.pages[name] && name !== "lesson" && name !== "home" ? { page: name, arg: rest.join("-") } : { page: "home" };
+    return Object.hasOwn(M.pages, name) && name !== "lesson" && name !== "home" ? { page: name, arg: rest.join("-") } : { page: "home" };
   };
   let ctl, first = true, shown;
   async function render() {

@@ -40,7 +40,12 @@
     write();
     push();
   }
-  addEventListener("storage", (e) => { if (e.key === KEY && take(read(e.newValue))) tell(); });
+  addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    const theirs = read(e.newValue), news = take(theirs);
+    if (theirs && canon(st) !== canon(theirs)) write(); // ほぼ同時に書いて、こちらの分が上書きされたときは、合わせたものを書き戻す
+    if (news) tell();
+  });
   let timer;
   function push() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 1500); }
   async function flush() {
@@ -80,17 +85,21 @@
     /** 1問答えるたびに、次に出す日を決める。間違えたら最初の間隔に戻す */
     answer(card, ok) {
       const c = st.cards[card] || { box: 0, seen: 0, ok: 0 }, now = Date.now();
-      const box = ok ? Math.min(GAP.length - 1, (c.seen ? c.box : 0) + 1) : 0;
-      st.cards[card] = { box, seen: c.seen + 1, ok: c.ok + (ok ? 1 : 0), miss: ok ? (c.miss && box < 2 ? 1 : 0) : 1, due: now + GAP[box] * DAY, at: now };
+      const early = ok && c.seen > 0 && now < c.due, run = ok ? (c.run || 0) + 1 : 0; // 出す日より前に正解しても、間隔は進めない
+      const box = !ok ? 0 : early ? c.box : Math.min(GAP.length - 1, (c.seen ? c.box : 0) + 1);
+      const day = new Date(now); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + GAP[box]);
+      st.cards[card] = { box, seen: c.seen + 1, ok: c.ok + (ok ? 1 : 0), run, miss: ok ? (c.miss && run < 2 ? 1 : 0) : 1, due: early ? c.due : day.getTime(), at: now };
       save();
     },
     due(now = Date.now()) { return Object.entries(st.cards).filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([k]) => k); },
+    /** 教材から消えた問題の記録を捨てる */
+    drop(card) { if (st.cards[card]) { delete st.cards[card]; write(); push(); } },
     missed: () => Object.entries(st.cards).filter(([, c]) => c.miss).sort((a, b) => b[1].at - a[1].at).map(([k]) => k),
     next(now = Date.now()) { const t = Object.values(st.cards).map((c) => c.due).filter((d) => d > now); return t.length ? Math.min(...t) : null; },
     done: () => M.flat.filter((l) => st.lessons[l.id]?.done).length,
     reset() { st = { ...blank(), reset: Date.now() }; save(); },
     export: () => btoa(unescape(encodeURIComponent(JSON.stringify(st)))),
-    import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); st = merge(st, { ...s, reset: 0 }); save(); },
+    import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); const up = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, x]) => [k, { ...x, at: Math.max(x.at || 0, st.reset || 0) }])); st = merge(st, { ...s, lessons: up(s.lessons), cards: up(s.cards), reset: 0 }); save(); },
     /** 保存場所とつながったときと、ほかの端末やタブの記録が届いたときに f を呼ぶ。signal で止める */
     on(f, signal) { subs.add(f); signal?.addEventListener("abort", () => subs.delete(f), { once: true }); },
     /** 記録を映す部品。よそで進めた記録が届くたびに、その部品だけを作り直す */

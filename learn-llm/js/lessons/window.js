@@ -379,6 +379,7 @@
           const measure = async (n, lead) => {
             ctl?.abort(); ctl = new AbortController();
             const signal = ctl.signal;
+            meter.set(1);
             ctx.signal.addEventListener("abort", () => ctl.abort(), { once: true });
             if (!st.runs[n]) {
               say.textContent = "";

@@ -2,6 +2,7 @@
 (function (M) {
   "use strict";
   const { h, put, ui, store, fmt } = M;
+  let news = "";
   M.pages.record = (_, { signal }) => {
     const marks = () => {
       const n = store.done(), cards = Object.values(store.state.cards), right = cards.reduce((a, c) => a + c.ok, 0), seen = cards.reduce((a, c) => a + c.seen, 0);
@@ -14,13 +15,14 @@
         h("div.scroll", ui.table(["章", "進み具合", "テスト", "最後に開いた日"], rows)));
     };
     const where = () => h("p", store.synced ? "この記録は、あなただけが読める保存場所にも写しています。同じアカウントで開けば、ほかの端末でも続きから学べます。" : "この記録は、いま使っているブラウザーの中だけにあります。ほかの端末で続けるときは、文字列にして移してください。");
-    const code = ui.text({ label: "記録の文字列", rows: 3, placeholder: "ほかの端末で作った文字列を、ここに貼り付けます" }), said = h("p.note", { role: "status" });
+    const code = ui.text({ label: "記録の文字列", rows: 3, placeholder: "ほかの端末で作った文字列を、ここに貼り付けます" }), said = h("p.note", { role: "status" }, news);
+    news = "";
     const make = ui.button("文字列を作る", () => {
       code.set(store.export()); code.input.select();
       Promise.resolve().then(() => navigator.clipboard.writeText(code.value)).then(() => (said.textContent = "作った文字列をコピーしました。"), () => (said.textContent = "上の欄の文字列をコピーして、移したい端末で貼り付けてください。"));
     }, { kind: "sub" });
     const take = ui.button("貼り付けた記録を取り込む", () => {
-      try { store.import(code.value); said.textContent = ""; M.rerender(); } catch { said.textContent = "読み取れませんでした。文字列の全体を貼り付けてください。"; }
+      try { store.import(code.value); news = `取り込みました。${store.done()}章が終わっています。`; M.rerender(); } catch { said.textContent = "読み取れませんでした。文字列の全体を貼り付けてください。"; }
     }, { kind: "sub" });
     const wipe = h("div.row");
     const ask = () => put(wipe, ui.button("記録をすべて消す", sure, { kind: "ghost" }));

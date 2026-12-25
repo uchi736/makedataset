@@ -10,6 +10,7 @@
     const defs = Object.fromEntries((await Promise.all(ids.map((id) => M.lessonDef(id).then((d) => [id, d], () => null)))).filter(Boolean));
     return cards.map((card) => {
       const [id, k] = card.split("/"), q = defs[id]?.quiz.find((x) => x.id === k), m = M.meta(id);
+      if (!q && (defs[id] || !m)) store.drop(card); // 章は読めたのに問題がない: 教材から消えた問題
       return q && { card, q, from: `${M.flat.findIndex((l) => l.id === id) + 1}章 ${m.title}` };
     }).filter(Boolean);
   }
@@ -25,16 +26,16 @@
       stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
     const row = (title, text, n, go) => h("div.menu-row", h("div", h("h2", title), h("p.note", text)), ui.button(n ? `${n}問を解く` : "いまはありません", go, { disabled: !n }));
-    const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id)).quiz) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
+    const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id).catch(() => null))?.quiz || []) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
     const menu = () => {
       if (!Object.keys(store.state.cards).length) return h("div.stack", h("p", "章の終わりの確認テストを解くと、問題がここにたまります。間違えた問題は翌日に、正解した問題は3日後、7日後、14日後と間をあけて、もう一度出します。"), h("div", h("a.btn.main", { href: "#l-next" }, "1章から始める")));
       const due = store.due(), miss = store.missed(), done = M.flat.filter((l) => store.lesson(l.id).done), next = store.next();
       return h("div.menu",
         row("きょうの復習", due.length ? "忘れかけたころの問題です。" : next ? `次は${M.fmt.date(next)}に出ます。` : "", Math.min(due.length, 20), () => begin("きょうの復習", due.slice(0, 20))),
-        row("間違えた問題", "続けて正解すると、ここから消えます。", miss.length, () => begin("間違えた問題", miss.slice(0, 20))),
-        row("ふりかえり10問", "終えた章から、ばらばらに出します。", done.length ? 10 : 0, async () => begin("ふりかえり10問", await pool(done))));
+        row("間違えた問題", "続けて正解すると、ここから消えます。", Math.min(miss.length, 20), () => begin("間違えた問題", miss.slice(0, 20))),
+        row("ふりかえり", "終えた章から10問まで、ばらばらに出します。", done.length ? Math.min(10, done.reduce((n, l) => n + (store.lesson(l.id).total || 0), 0)) : 0, async () => begin("ふりかえり", await pool(done))));
     };
-    const kept = M.keptSheet("きょうの復習", "間違えた問題", "ふりかえり10問");
+    const kept = M.keptSheet("きょうの復習", "間違えた問題", "ふりかえり");
     if (kept) begin(kept.title, kept.cards, kept.marks);
     return M.frameOf("review", "復習", "少し忘れたころに思い出すと、覚えたことが長く残ります。解いた問題を、間隔をあけて出し直します。", store.live(menu, signal), stage);
   };
@@ -54,7 +55,7 @@
       const take = (i) => { const d = defs[i], rest = d?.quiz.filter((q) => !used.has(M.flat[i].id + "/" + q.id)) || []; if (!rest.length) return; const c = `${M.flat[i].id}/${rest[Math.floor(Math.random() * rest.length)].id}`; used.add(c); cards.push(c); };
       M.flat.forEach((_, i) => take(i));
       while (cards.length < 20 && defs.some((d, i) => d?.quiz.some((q) => !used.has(M.flat[i].id + "/" + q.id)))) take(Math.floor(Math.random() * M.flat.length));
-      return run(cards);
+      return run(shuffle(cards));
     };
     const run = async (cards, marks) => {
       const items = await collect(cards), good = M.course.map(() => [0, 0]), wrong = [];

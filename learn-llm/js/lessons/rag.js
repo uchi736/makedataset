@@ -469,6 +469,7 @@
             const c = cases[at], i = at, mine = ++turn, was = await solve(c), r = was && await solve(c, fix);
             if (!r || mine !== turn) return;
             Object.entries(btns).forEach(([k, b]) => { b.classList.toggle("chosen", k === fix); b.setAttribute("aria-pressed", k === fix); });
+            before.set(was.said, c.right.want); // はじめの答えを読み終える前に押されたときも、空のままにしない
             evidence(c, r, true); after.set(r.said, c.right.want);
             if (r.ok) fixed[i] = fix;
             const left = cases.findIndex((_, k) => !fixed[k]);

@@ -313,7 +313,7 @@
           const story = h("p.out"), whose = h("p.note"), mine = h("div.group", { hidden: true }, whose, story), say = h("p", { role: "status", hidden: true }), meter = ui.meter();
           const bars = ui.bars({ label: "次の一片の1位が入れかわった割合" }), basis = h("p.note"), test = h("div.group", { hidden: true }, h("h4", "次の一片の1位が、入れかわった割合"), bars.el, basis);
           const show = async (b) => {
-            bits = b;
+            bits = b; meter.set(1);
             const r = get(b);
             let k = 0;
             while (k < now.ids.length && r.ids[k] === now.ids[k]) k++;

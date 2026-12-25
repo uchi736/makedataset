@@ -67,7 +67,8 @@
         if (signal.aborted || ctl !== me) return;
         log.prepend(h("div", h("p.note", `${used.t} / 温度${fmt.fixed(T, 1)} / top-p ${fmt.fixed(P, 2)}`), h("p", src.replace(/〔資料〕/, "資料：").replace(/〔問〕/, "\n問：").replace(/〔答〕/, "\n答：").trim() + " ", h("b", tok.decode(made.filter((i) => i !== tok.eos))))));
         while (log.children.length > 8) log.lastChild.remove();
-        put(inside, peek(model, [...ids, ...made].slice(0, WINDOW)));
+        const all = [...ids, ...made].slice(0, WINDOW);
+        if (all.length > 1) put(inside, peek(model, all));
       } catch (e) { console.error(e); if (ctl === me) put(out, "モデルを読み込めませんでした。もう一度押してください。"); }
       if (ctl === me) { ctl = null; go.textContent = "書かせる"; }
     };

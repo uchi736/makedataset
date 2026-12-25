@@ -26,7 +26,7 @@
   M.question = (q, { no, done }) => {
     const r = M.rng([...q.id, no || 0].reduce((a, c) => (Math.imul(a, 31) + String(c).charCodeAt(0)) | 0, Date.now() & 0xffff));
     const verdict = h("div.verdict", { role: "status", "aria-live": "polite" }), num = h("span.q-no", no ? `問${no}` : "問");
-    let settled = false;
+    let settled = false, born = performance.now();
     const settle = (ok, detail) => {
       if (settled) return;
       settled = true;
@@ -39,8 +39,8 @@
     if (q.type === "multi" || !q.type || q.type === "choice") {
       const many = q.type === "multi", opts = shuffle(q.options, r), picked = new Set();
       const send = many && ui.button("答え合わせ", () => judge(), { disabled: true });
-      const btns = opts.map((o, i) => h("button.option", { type: "button", role: many ? "checkbox" : null, "aria-checked": many ? "false" : null, onclick: () => {
-        if (settled) return;
+      const btns = opts.map((o, i) => h("button.option", { type: "button", role: many ? "checkbox" : null, "aria-checked": many ? "false" : null, onclick: (e) => {
+        if (settled || (e.isTrusted && performance.now() - born < 400)) return;
         if (!many) { picked.add(i); return judge(); }
         picked.has(i) ? picked.delete(i) : picked.add(i);
         btns[i].setAttribute("aria-checked", picked.has(i));
@@ -92,7 +92,7 @@
       const rows = items.map((x, i) => h("div.sort-row", h("p", { html: M.rich(x.t) }), segs[i].el));
       body = [h("div.sort", rows), send];
     } else if (q.type === "number") {
-      const f = h("input", { inputmode: "decimal", autocomplete: "off", "aria-label": "答え", id: "num-" + q.id, onkeydown: (e) => { if (e.key === "Enter") send.click(); } });
+      const f = h("input", { inputmode: "decimal", autocomplete: "off", "aria-label": "答え", id: "num-" + q.id, onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) send.click(); } });
       const send = ui.button("答え合わせ", () => {
         const v = M.readNumber(f.value, q.unit);
         if (!isFinite(v)) { hint.textContent = "数字で答えてください。「1.5万」のような書き方もできます。"; return f.focus(); }
@@ -104,7 +104,7 @@
       const hint = h("p.note", { role: "status" });
       body = [h("div.row.number", f, q.unit && h("span", q.unit), send), hint];
     }
-    const el = h("section.question", h("div.q-head", num, h("div.q-text", { html: M.rich(q.q) })), body, verdict);
+    const el = h("section.question", h("div.q-head", num, h("div.q-text", { tabindex: "-1", html: M.rich(q.q) })), body, verdict);
     return el;
   };
 
@@ -131,7 +131,7 @@
         if (b.bottom > innerHeight - 80) next.scrollIntoView({ block: "center", behavior: M.calm() ? "auto" : "smooth" });
       } });
       put(body, it.from && h("p.q-from", it.from), el);
-      if (paper.isConnected) { paper.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" }); el.querySelector("button, input")?.focus({ preventScroll: true }); }
+      if (paper.isConnected) { paper.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" }); el.querySelector(".q-text").focus({ preventScroll: true }); }
     };
     const finish = () => {
       const n = marks.filter(Boolean).length;

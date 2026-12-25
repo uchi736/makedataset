@@ -356,13 +356,15 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
             } };
           };
           const test = sheet(IN, "試験の8問の答え"), point = h("b.l-eval-point"), head = h("p.note"), meter = ui.meter();
-          const before = exam(sft, IN), old = { test: right(before), fresh: right(exam(sft, NEW)), known: KNOWN.filter(([w, a]) => solve(sft, w, a).ok).length };
+          const before = exam(sft, IN), old = { test: right(before) };
+          /** 見せていない8問と、前から知っていた48問。56問あるので、画面を止めないように解く */
+          const others = (m) => M.slowly([...NEW.flatMap((w) => V.attrs.map((a) => [w, a])), ...KNOWN], ([w, a]) => solve(m, w, a), { signal: ctx.signal }).then((r) => r && { res: [r.slice(0, 4), r.slice(4, 8)], fresh: r.slice(0, 8).filter((x) => x.ok).length, known: r.slice(8).filter((x) => x.ok).length });
           const mark = (n) => (point.textContent = `${n}点`);
           test.set(before); mark(old.test); head.textContent = "学習させる前。2人の本当の暮らしは、一度も教えていません。";
 
-          const after = (m, now) => {
+          const after = (m, now, { res, fresh: n, known: kept }) => {
             /* 見せていない8問 */
-            const res = exam(m, NEW), n = right(res), kept = KNOWN.filter(([w, a]) => solve(m, w, a).ok).length, from = h("p.l-eval-see", { role: "status" }, "答えを1つ押すと、その答えがどこから来たのかを調べます。");
+            const from = h("p.l-eval-see", { role: "status" }, "答えを1つ押すと、その答えがどこから来たのかを調べます。");
             const fresh = sheet(NEW, "見せていない8問の答え", (i, j) => {
               fresh.cells.flat().forEach((c) => c.setAttribute("aria-pressed", c === fresh.cells[i][j])); test.cells.flat().forEach((c) => c.classList.remove("lit"));
               const a = V.attrs[j], x = res[i][j].said, k = IN.findIndex((w) => W.facts[w][a] === x);
@@ -389,9 +391,12 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
               const res = exam(m, IN); now = right(res);
               test.set(res); mark(now); head.textContent = `重みを${i}回直したあと。`;
             }
+            const [first, then] = [await first8, await others(m)];
+            if (!first || !then) return;
+            Object.assign(old, first);
             meter.set(1); press.hidden = true; ctx.done("train");
             const box = ui.guess({ q: `8問中${now}問を正解するようになりました。この豆LLMに、勇太と静香の暮らしを尋ねる8問も解かせます。同じ形の問いですが、答えは見せていません。村人の暮らしを答える力が付いたのなら、こちらの点も上がるはずです。学習させる前は${old.fresh}問正解でした。こんどは、どうなると思いますか。`, options: ["同じように、ほぼ満点", "前より少し増える", "前と同じか、減る"], reveal: (i) => {
-              const r = after(m, now), hit = r.n > 5 ? 0 : r.n > old.fresh ? 1 : 2;
+              const r = after(m, now, then), hit = r.n > 5 ? 0 : r.n > old.fresh ? 1 : 2;
               const say = h("p", { role: "status", tabindex: "-1" }, (i === hit ? "そのとおりです。" : "") + (r.n > old.fresh ? `見せていない8問の正解は、${old.fresh}問から${r.n}問になりました。` : r.n === old.fresh ? `見せていない8問の正解は、${r.n}問のままでした。` : `見せていない8問の正解は、${old.fresh}問から${r.n}問に減りました。`) + (r.n < now ? "上がったのは、答えを見せた試験の点だけです。" : ""));
               box.after(say, r.box);
               if (box.contains(document.activeElement)) say.focus({ preventScroll: true });
@@ -402,6 +407,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           });
           const press = h("div.group", h("div", go), ui.note(`1回ごとに、試験の8問と、前から知っている8問を見せて重みを直します。これを${TURNS}回くり返します。`)), paper = h("div.group.l-eval-see", h("div.l-eval-head", h("h4", "試験の8問"), h("p", "8点満点で", point)), head, test.el);
           root.append(paper, press, meter.el);
+          const first8 = others(sft);
         },
         point: `<p>試験は満点になりましたが、見せていない8問の点は上がりませんでした。覚えた答えを、別の人への問いにもそのまま出していたからです。<mark>もれた問題の点は、実力を表しません</mark>。小さな豆LLMに急いで詰め込んだので、前から知っていたことも一部忘れています。</p>
 <p>大きなモデルでも、似た疑いが調べられています。2024年の研究は、算数の問題集GSM8Kによく似た新しい問題を1,205問作りました。解かせると、正答率が最大8ポイント下がるモデルがありました。ただし、GPT・Gemini・Claudeなど、当時の最先端のモデルでは、差はほとんどありませんでした。</p>`,
@@ -427,12 +433,13 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           const other = (x) => (x === "A" ? "B" : "A"), words = (t) => tok.encode(t).map((i) => tok.vocab[i]);
           const story = (k, x, pad) => tales[k][x] + (x === "B" ? tales[k].pads.slice(0, pad).join("") : "");
           /** 2つの話を続けて読ませ、一片ごとの損失を話ごとに分けて返す */
-          const hear = (k, pad, first) => {
+          const hear = (k, pad, first) => { const g = hearing(k, pad, first); let x; while (!(x = g.next()).done); return x.value; };
+          const hearing = function* (k, pad, first) {
             const key = [k, pad, first].join();
             if (heard.has(key)) return heard.get(key);
             const ids = [tok.bos], at = {}, order = [first, other(first)];
             for (const x of order) { const e = tok.encode(story(k, x, pad)); at[x] = [ids.length - 1, ids.length - 1 + e.length]; ids.push(...e); }
-            const all = model.losses(ids), out = Object.fromEntries(order.map((x) => [x, all.slice(...at[x])]));
+            const all = yield* model.lossing(ids), out = Object.fromEntries(order.map((x) => [x, all.slice(...at[x])]));
             heard.set(key, out);
             return out;
           };
@@ -483,7 +490,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           const check = ui.button(`この審判を${ALL}回試験する`, async () => {
             const how = { ...now }, name = `${how.twice ? "2回読む" : "1回読む"}・${how.worst ? "最大" : "平均"}`;
             check.disabled = true;
-            const wins = await M.slowly(CASES, (c) => judge(c.k, c.pad, c.first, how).win, { signal: ctx.signal, onStep: (q) => meter.set(q, "3組の話を、順番と文の数を変えて読ませています") });
+            const wins = await M.slowly(CASES, function* (c) { yield* hearing(c.k, c.pad, c.first); if (how.twice) yield* hearing(c.k, c.pad, other(c.first)); return judge(c.k, c.pad, c.first, how).win; }, { signal: ctx.signal, onStep: (q) => meter.set(q, "3組の話を、順番と文の数を変えて読ませています") });
             check.disabled = false;
             if (!wins) return;
             const miss = CASES.filter((_, i) => wins[i] !== "A"), ok = ALL - miss.length, old = log.findIndex((x) => x.label === name);
@@ -498,7 +505,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           root.append(h("div.l-eval-room", h("div.l-eval-bench", ui.group("話の出し方", turn, pads), ui.group("審判の決め方", reads, rule), h("div.group.l-eval-verdict.r", h("div.l-eval-head", what, stamp), sides.el, say))), stage, ui.note("赤が濃いほど、豆LLMがその一片を予想できず、引っかかった所です。青い下線は、足した文です。"),
             h("hr"), h("div.group", h("h4", "審判を試験する"), ui.note(`登場人物や場所の違う3組の話を、順番と足す文の数を変えて${ALL}回出します。正しいほうは、いつも話Aです。`), which, h("div", check), meter.el), board);
           paint();
-          M.slowly(CASES.filter((c) => !c.k), (c) => hear(c.k, c.pad, c.first), { signal: ctx.signal }); // 先に読ませておき、つまみにすぐ応える
+          M.slowly(CASES.filter((c) => !c.k), (c) => hearing(c.k, c.pad, c.first), { signal: ctx.signal }); // 先に読ませておき、つまみにすぐ応える
           if (!(await M.ask?.ready) || ctx.signal.aborted) return;
           // Claude が使えるときだけ: いまの2つの話を、順番を替えて2回比べてもらう
           const outs = ["A", "B"].map((x) => ({ x, p: h("p.out") })), sum = h("p", { role: "status" });
