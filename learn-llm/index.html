@@ -12,7 +12,7 @@
 </head>
 <body>
 <a class="skip-link" href="#app" onclick="event.preventDefault();document.querySelector('main')?.setAttribute('tabindex','-1');document.querySelector('main')?.focus()">本文へ移動</a>
-<div id="app"></div>
+<div id="app"><p class="loading boot" role="status">教材を開いています</p></div>
 <noscript><p style="padding:2em">この教材は、ページの中で言語モデルを動かします。JavaScript を有効にして開いてください。</p></noscript>
 <script src="js/data/tokenizer.js"></script>
 <script src="js/data/world.js"></script>

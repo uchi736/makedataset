@@ -193,6 +193,9 @@ button.chip:hover { border-color: var(--ai); }
 .loading { color: var(--ink2); font-size: 15.5px; }
 .loading::after { content: "…"; animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+/* 部品がそろうまでの一言。すぐ開けたときは、ちらつかないように出さない */
+.boot { padding: 2em 1.2em; opacity: 0; animation: boot .2s .7s forwards; }
+@keyframes boot { to { opacity: 1; } }
 .trouble { padding: 14px 16px; border: 1.5px solid var(--shu); border-radius: 4px; display: grid; gap: 10px; justify-items: start; }
 
 /* ---------------------------------------------------------------- 語の説明 */
