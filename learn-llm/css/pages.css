@@ -202,6 +202,7 @@ a.road-line:hover > b { color: var(--ai); }
 
 /* 図の中を押して答える */
 .q-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 12px; border: 1.6px solid var(--pencil); border-radius: 3px; background-color: var(--sheet); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: var(--sq) var(--sq); }
+.q-parts:not(.flow, .col, .bars) { justify-content: center; }
 .q-parts.flow, .q-parts.col, .q-parts.bars { flex-direction: column; align-items: stretch; }
 .q-parts.flow { gap: 3px; padding-block: 12px; }
 .q-parts.flow .f-arrow { align-self: center; }

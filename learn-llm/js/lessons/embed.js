@@ -1,549 +1,954 @@
-/* embed: 言葉を座標に置く */
+/* 埋め込みで言葉を数にする (第2版)
+   どの節も、舞台 (図) は1つ。数はすべて、豆LLMの埋め込みの表 (448行 × 96列) と、その場の計算から出した本物の値。
+   学習データに出てくる回数だけは、訓練に使った文章 (70,353件) を数えた値を、そのまま書いてある (COUNT)。
+   節の書き方は js/app/deck.js、図の部品は js/app/fig.js と figset.js の冒頭にある。 */
 (function (M) {
   "use strict";
-  const { h, s, put, ui, fmt } = M;
+  const { h, s, put, ui, fmt, fig: F } = M;
 
   M.css("embed", `
-.l-embed-rows { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: 2px 14px; }
-.l-embed-rows > li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 32px; }
-.l-embed-rows > .head { font-size: 14px; color: var(--ink2); min-height: 0; }
-.l-embed-rows .btn { padding: .3em .7em; font-size: 16px; justify-content: start; }
-.l-embed-fix { padding-left: calc(.7em + 1.5px); }
-.l-embed-no { font: 400 15px/1.4 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
-.l-embed-game { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
-.l-embed-strip { display: grid; grid-template-columns: 6.4em minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 8px 11px; border: 1.5px solid transparent; border-radius: 6px; background: none; text-align: left; font-size: 16px; line-height: 1.4; }
-button.l-embed-strip { border-color: var(--edge); min-height: 46px; }
-button.l-embed-strip:hover:not(:disabled), button.l-embed-strip.mine { border-color: var(--ai); background: var(--ai-wash); }
-.l-embed-strip .name { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
-.l-embed-slot { display: grid; gap: 2px; line-height: 1.9; }
-.l-embed-slot b { padding: 1px 6px; border-radius: 3px; }
-.l-embed-slot .a { background: var(--ai-wash); box-shadow: inset 0 -2px 0 var(--ai); }
-.l-embed-slot .b { background: var(--shu-wash); box-shadow: inset 0 -2px 0 var(--shu); }
-.l-embed-fan svg, .l-embed-map svg { display: block; overflow: visible; }
-.l-embed-fan text, .l-embed-map text { font: 400 14.5px var(--text); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
-.l-embed-fan .soft, .l-embed-map .soft { fill: var(--ink2); }
-.l-embed-fan .arm { transition: transform .5s var(--ease); }
-.l-embed-fan line { stroke: var(--shu); stroke-width: 3.5; }
-.l-embed-fan .thin line { stroke-width: 1.5; opacity: .45; }
-.l-embed-fan .main path { fill: var(--shu); }
-.l-embed-fan .base line { stroke: var(--ai); }
-.l-embed-fan .base path { fill: var(--ai); }
-.l-embed-cross { table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-size: 15px; }
-.l-embed-cross th, .l-embed-cross td { padding: 0; border: 0; vertical-align: middle; }
-.l-embed-cross thead th { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.35; padding: 0 2px 3px; vertical-align: bottom; text-align: center; }
-.l-embed-cross th:first-child { width: 4.1em; text-align: left; }
-.l-embed-cross button { width: 100%; min-height: 48px; padding: 2px; border: 0; border-radius: 4px; font-size: 16px; line-height: 1.3; background: color-mix(in srgb, var(--shu) calc(var(--w, 0) * 58%), var(--wash)); transition: background .2s; }
-.l-embed-cross button:hover { box-shadow: inset 0 0 0 1.5px var(--ai); }
-.l-embed-cross button small { display: inline-block; width: 100%; font: 400 14px/1.25 var(--mono); }
-.l-embed-cross td button[aria-pressed="true"] { background: var(--ai); color: var(--on-ai); font-weight: 700; }
-.l-embed-cross th button { background: none; color: var(--ai); text-decoration: underline; text-underline-offset: 4px; text-align: left; }
-.l-embed-cross th button[aria-pressed="true"] { font-weight: 700; background: var(--ai-wash); }
-.l-embed-cross th button small { color: var(--ink2); }
-.l-embed-map .pt { transition: transform .7s var(--ease); }
-.l-embed-map .pt text { transition: opacity .3s; }
-.l-embed-map circle { stroke: var(--panel); stroke-width: 1.5; }
-.l-embed-map .pt.off text { opacity: 0; }
-.l-embed-map .pt.on text { font-weight: 700; }
-.l-embed-map .pt.on circle { stroke: var(--ink); stroke-width: 2.5; }
-.l-embed-map .tie { stroke: var(--ink); stroke-width: 1.5; transition: opacity .25s; }
-.l-embed-map.pickable svg { cursor: pointer; }
-.l-embed-map .way { fill: none; stroke-width: 2.25; stroke-dasharray: 1; transition: stroke-dashoffset .6s var(--ease); }
-.l-embed-log { display: flex; flex-wrap: wrap; gap: 6px 4px; }
-.l-embed-log li { min-width: 72px; padding: 3px 8px; border: 1.5px solid var(--line); border-radius: 4px; line-height: 1.45; font-size: 16px; }
-.l-embed-log li.on { border-color: var(--ai); }
-.l-embed-log small { display: block; font: 400 14px/1.4 var(--text); color: var(--ink2); }
-.l-embed-log b { font: 700 19px/1.4 var(--mono); }
-.l-embed-see { scroll-margin: 88px 0 72px; }
-.l-embed-map + .note, .l-embed-fan + .note { margin-top: -8px; }
-i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: baseline; }
+/* 1節: 埋め込みの表と、引き出した縞 */
+.l-embed-toks { display: flex; gap: 4px; min-width: 0; }
+.l-embed-toks .f-tk { min-width: 42px; min-height: 44px; border: 1.6px solid var(--ai); color: var(--ai); cursor: pointer; }
+.l-embed-toks .f-tk[aria-pressed="true"] { background: var(--ai); color: var(--on-ai); }
+.l-embed-toks span.f-tk { border-color: var(--pencil2); color: var(--ink); cursor: default; }
+.l-embed-toks span.f-tk.mine { border-color: var(--ai); color: var(--ai); }
+.l-embed-sheet { --rh: 24px; position: relative; height: calc(var(--rh) * 5 + 1px); border: 1.4px solid var(--pencil); border-radius: 3px; background: var(--sheet); overflow: hidden; }
+.l-embed-sheet canvas { display: block; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(transparent, #000 17%, #000 83%, transparent); mask-image: linear-gradient(transparent, #000 17%, #000 83%, transparent); }
+.l-embed-sheet::after { content: ""; position: absolute; inset: calc(50% - var(--rh) / 2 - 1px) 0 auto; height: calc(var(--rh) + 2px); border-block: 2px solid var(--ai); }
+.l-embed-up { color: var(--shu); }
+.l-embed-down { color: var(--pencil); }
+.l-embed-side { color: var(--ai); }
+.l-embed-rows { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); }
+.l-embed-row { position: relative; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); align-items: center; width: 100%; min-height: 44px; padding: 0 9px 0 0; border: 1.4px solid var(--pencil2); border-radius: 3px; background: var(--sheet); color: inherit; text-align: left; }
+.l-embed-row.base { border-color: var(--ai); }
+.l-embed-row.ok { border: 2px solid var(--shu); }
+.l-embed-row.dim { opacity: .5; }
+.l-embed-row.new { animation: l-embed-pull .45s var(--ease); }
+button.l-embed-row { min-height: 48px; border: 1.8px solid var(--ai); border-radius: var(--wob-s); cursor: pointer; }
+button.l-embed-row:hover:not(:disabled) { background: color-mix(in srgb, var(--ai-wash) 60%, var(--sheet)); }
+button.l-embed-row:disabled { cursor: default; border-color: var(--pencil2); }
+button.l-embed-row.ok:disabled { border: 2px solid var(--shu); }
+.l-embed-name { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
+.l-embed-row.base .l-embed-name { color: var(--ai); }
+.l-embed-name .maru { width: 22px; height: 22px; flex: none; }
+.l-embed-row.top .l-embed-name { padding-right: 15px; }
+.l-embed-sign { position: absolute; inset: 0 auto 0 calc(var(--lw) - 16px); display: grid; grid-template-rows: 1fr 1fr; align-items: center; font: 700 var(--fs-tick)/1 var(--mono); }
+.l-embed-sign i { font-style: normal; }
+.l-embed-band { display: block; width: 100%; height: 38px; }
+.l-embed-band rect { transition: transform .8s var(--ease); }
+.l-embed-band.still rect { transition: none; }
+.l-embed-band .up { fill: var(--shu); }
+.l-embed-band .down { fill: var(--pencil); }
+.l-embed-band .mid { stroke: var(--pencil2); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.l-embed-row.wait { border-style: dashed; color: var(--ink2); }
+.l-embed-zoom { display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); align-items: center; margin-top: -10px; padding-right: 10px; }
+.l-embed-zoom svg { grid-column: 2; display: block; width: 100%; height: 15px; }
+.l-embed-zoom path { fill: none; stroke: var(--pencil2); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.l-embed-zoom .f-cap { grid-column: 1; text-align: center; font-size: var(--fs-tick); }
+.l-embed-lens { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.l-embed-lens span { display: grid; grid-template-rows: 21px 21px auto; justify-items: center; background: linear-gradient(var(--pencil2), var(--pencil2)) 0 20.5px / 100% 1px no-repeat; }
+.l-embed-lens i { width: 100%; background: currentColor; opacity: var(--a); }
+.l-embed-lens .down i { grid-row: 2; }
+.l-embed-lens .up { color: var(--shu); }
+.l-embed-lens .down { color: var(--pencil); }
+.l-embed-lens small { grid-row: 3; font: 400 var(--fs-tick)/1.5 var(--mono); color: var(--ink); letter-spacing: -.03em; }
+.f-embed-numbers { --lw: 104px; }
+/* 2節: 2本の矢印と影 */
+.l-embed-fan { min-width: 0; }
+.l-embed-fan svg { display: block; margin: 0 auto; }
+.l-embed-fan path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.l-embed-fan .track { stroke: var(--pencil2); stroke-width: 1.3; stroke-dasharray: 3 5; }
+.l-embed-fan .base { stroke: var(--ai); stroke-width: 4; }
+.l-embed-fan .ray { stroke: var(--pencil2); stroke-width: 2.6; }
+.l-embed-fan .ray.hot { stroke: var(--shu); stroke-width: 4; }
+.l-embed-fan .drop { stroke: var(--pencil2); stroke-width: 1.4; stroke-dasharray: 2 4; }
+.l-embed-fan .drop.hot { stroke: var(--shu); }
+.l-embed-fan .open { stroke: var(--pencil); stroke-width: 1.4; }
+.l-embed-fan .shade { fill: color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); stroke: var(--shu); stroke-width: 1.5; }
+.l-embed-fan .hatch { stroke: var(--shu); stroke-width: 1.4; }
+.l-embed-fan text { font: 600 var(--fs-body) var(--head); fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 5px; stroke-linejoin: round; }
+.l-embed-fan .t-base { fill: var(--ai); font-size: var(--fs-lead); }
+.l-embed-fan .t-hot { fill: var(--shu-ink); font-size: var(--fs-lead); }
+.l-embed-fan .t-num { font: 400 var(--fs-note) var(--mono); fill: var(--ink); }
+.l-embed-fan .t-num.far { font-size: var(--fs-tick); }
+.l-embed-fan .t-name { font-size: var(--fs-tick); fill: var(--shu-ink); }
+.l-embed-fan .t-num.hot { font-weight: 700; fill: var(--shu-ink); }
+.l-embed-fan .t-tick { font: 400 var(--fs-tick) var(--mono); fill: var(--ink2); }
+.l-embed-pairs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.l-embed-pair { display: grid; align-content: start; min-width: 0; min-height: 76px; padding: 4px 1px 3px; border: 1.7px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ink); text-align: center; cursor: pointer; }
+.l-embed-pair span { font: 600 var(--fs-tick)/1.6 var(--head); white-space: nowrap; letter-spacing: -.02em; }
+.l-embed-pair span:first-child { border-bottom: 1.2px dashed var(--pencil2); }
+.l-embed-pair b { font: 700 var(--fs-note)/1.5 var(--mono); color: var(--shu-ink); }
+.l-embed-pair b.yet { font-weight: 400; color: var(--ink2); }
+.l-embed-pair[aria-pressed="true"] { background: var(--ai-wash); box-shadow: 0 0 0 1.6px var(--ai); }
+.l-embed-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.l-embed-tiny { display: grid; justify-items: center; gap: 2px; font: 600 var(--fs-note)/1.4 var(--head); }
+.l-embed-tiny b { font: 700 var(--fs-lead)/1.3 var(--mono); color: var(--shu-ink); }
+/* 3節: 穴のあいた文と、2語をつなぐ線 */
+.l-embed-frames { position: relative; display: grid; grid-template-columns: max-content max-content max-content; grid-template-rows: 48px 48px; justify-content: space-evenly; align-items: center; gap: 122px 8px; padding: 50px 0; min-width: 0; }
+.l-embed-frames.heaped { padding: 6px 0 94px; }
+.l-embed-heap { position: absolute; left: 0; top: calc(100% + 6px); width: 96px; height: 84px; border-bottom: 2px solid var(--pencil); pointer-events: none; }
+.l-embed-heap i { position: absolute; inset: auto 0 0; background: linear-gradient(var(--sheet), var(--sheet)) 5px 0 / 86px 100% no-repeat; height: calc(var(--p) * 100%); overflow: hidden; }
+.l-embed-frames.full .l-embed-heap i { transition: height .45s var(--ease); }
+.l-embed-heap svg { position: absolute; left: 0; bottom: 0; width: 96px; height: 84px; }
+.l-embed-heap path { fill: none; stroke: var(--pencil); stroke-width: 1.15; }
+.l-embed-frames:not(.heaped) .l-embed-heap { display: none; }
+.l-embed-frames.small { grid-template-rows: 36px 36px; row-gap: 38px; padding: 32px 0; }
+.l-embed-frames.small .l-embed-word { display: inline-grid; place-items: center; min-height: 36px; }
+.l-embed-frames.small .l-embed-tail small { display: none; }
+.l-embed-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.l-embed-wires path { fill: none; stroke: color-mix(in srgb, var(--shu) 45%, var(--sheet)); stroke-linecap: round; }
+.l-embed-wires path.hot { stroke: var(--shu); }
+.l-embed-wires path.wait { stroke: var(--pencil2); stroke-width: 1.8; stroke-dasharray: 3 7; }
+.l-embed-wires rect { fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.2; }
+.l-embed-wires .hot rect { stroke: var(--shu); stroke-width: 2; }
+.l-embed-wires text { font: 400 var(--fs-note) var(--mono); fill: var(--ink); text-anchor: middle; }
+.l-embed-wires .hot text { font-weight: 700; fill: var(--shu-ink); }
+.l-embed-wires .name text { font: 600 var(--fs-note) var(--head); }
+.l-embed-who, .l-embed-tail b { position: relative; font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-embed-who, .l-embed-cell { position: relative; z-index: 1; background: var(--sheet); }
+.l-embed-cell { display: flex; align-items: center; gap: 4px; }
+.l-embed-tail { display: grid; justify-items: start; }
+.l-embed-tail small { min-height: 1.3em; font: 400 var(--fs-tick)/1.3 var(--mono); color: var(--ink2); white-space: nowrap; }
+.l-embed-tail small.none { font-weight: 700; color: var(--shu-ink); }
+.l-embed-word { min-width: 46px; min-height: 46px; padding: 0 8px; border: 1.8px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ai); font: 600 var(--fs-lead)/1.2 var(--head); white-space: nowrap; }
+button.l-embed-word:enabled { cursor: pointer; }
+button.l-embed-word:enabled:not(.on):hover { background: var(--ai-wash); }
+button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--pencil2); color: var(--ink); }
+.l-embed-word.on { background: var(--ai); border-color: var(--ai); color: var(--on-ai); }
+.l-embed-frames .f-ring { inset: -5px -7px; width: calc(100% + 14px); height: calc(100% + 10px); }
+.l-embed-frames .f-ring path { stroke: var(--shu); opacity: 1; }
+/* 4節: 育つ地図 */
+.l-embed-step { display: flex; align-items: baseline; gap: 10px; margin: 0; font: 600 var(--fs-note)/1.4 var(--head); color: var(--ink2); }
+.l-embed-step b { font: 700 var(--fs-lead)/1.2 var(--mono); color: var(--ink); }
+.l-embed-map { min-width: 0; }
+.l-embed-map svg { display: block; border-radius: 4px; }
+.l-embed-map svg[role="slider"] { cursor: pointer; }
+.l-embed-map svg:focus:not(:focus-visible) { outline: none; }
+.l-embed-k { stroke-width: 1.6; stroke-linejoin: round; stroke: var(--tone); fill: color-mix(in srgb, var(--tone) 20%, var(--sheet)); }
+.l-embed-k.k0 { --tone: var(--shu); }
+.l-embed-k.k1 { --tone: var(--pencil); }
+.l-embed-k.k2 { --tone: var(--oudo); }
+.l-embed-k.named { fill: var(--tone); }
+.l-embed-k.base { --tone: var(--ai); fill: var(--tone); }
+.l-embed-k.near { --tone: var(--shu); fill: var(--tone); }
+.l-embed-map .link { fill: none; stroke: var(--shu); stroke-width: 4; stroke-linecap: round; }
+.l-embed-map .lead { fill: none; stroke: var(--pencil2); stroke-width: 1.2; }
+.l-embed-map text { font: 600 var(--fs-body) var(--head); fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 5px; stroke-linejoin: round; }
+.l-embed-map text.base { fill: var(--ai); }
+.l-embed-map text.near { fill: var(--shu-ink); }
+.l-embed-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 14px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
+.l-embed-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.l-embed-mini { display: grid; justify-items: center; gap: 2px; min-width: 0; font: 700 var(--fs-note)/1.4 var(--mono); }
+.l-embed-mini svg { display: block; width: 100%; max-width: 190px; height: auto; border: 1.3px solid var(--pencil2); border-radius: 3px; background: var(--sheet); }
+/* 5節: 層を通って分かれる道 */
+.l-embed-fork { min-width: 0; }
+.l-embed-fork svg { display: block; }
+.l-embed-lines { display: grid; grid-template-columns: auto auto; justify-content: space-between; min-width: 0; }
+.l-embed-line { display: flex; align-items: center; gap: 4px; margin: 0; font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-embed-line .l-embed-word { min-width: 48px; }
+.l-embed-fork path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.l-embed-fork .rim { stroke: var(--pencil2); stroke-width: 21; stroke-linecap: butt; }
+.l-embed-fork .layer { stroke: var(--wash); stroke-width: 18.6; stroke-linecap: butt; }
+.l-embed-fork .into { stroke: var(--pencil2); stroke-width: 1.8; }
+.l-embed-fork .yet { stroke: var(--pencil2); stroke-width: 1.8; stroke-dasharray: 3 6; }
+.l-embed-fork .wash { fill: var(--shu-wash); opacity: .75; }
+.l-embed-fork .way { stroke-width: 4.5; }
+.l-embed-fork .w0 { stroke: var(--shu); }
+.l-embed-fork .w1 { stroke: var(--pencil); }
+.l-embed-fork circle { stroke: var(--sheet); stroke-width: 1.5; }
+.l-embed-fork circle.w0 { fill: var(--shu); stroke: var(--sheet); }
+.l-embed-fork circle.w1 { fill: var(--pencil); stroke: var(--sheet); }
+.l-embed-fork rect { fill: var(--sheet); stroke: var(--pencil); stroke-width: 1.6; }
+.l-embed-fork rect.c0, .l-embed-fork rect.both { stroke: var(--shu); stroke-width: 2.2; }
+.l-embed-fork rect.yet { stroke: var(--pencil2); stroke-dasharray: 4 4; }
+.l-embed-fork text { font: 600 var(--fs-tick) var(--head); fill: var(--ink2); text-anchor: middle; paint-order: stroke; stroke: var(--sheet); stroke-width: 5px; stroke-linejoin: round; }
+.l-embed-fork text.word { font-size: var(--fs-lead); fill: var(--ink); stroke: none; }
+.l-embed-fork text.num { font: 700 var(--fs-note) var(--mono); fill: var(--shu-ink); }
+.l-embed-turn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: var(--ai-wash); }
+.l-embed-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.l-embed-two .l-embed-fork { max-width: 230px; margin-inline: auto; width: 100%; }
+.l-embed-two .rim { stroke-width: 19; }
+.l-embed-two .layer { stroke-width: 16.6; }
+.l-embed-two svg { width: 100%; height: auto; }
+/* 確認テストの図 */
+.l-embed-four { display: grid; gap: 5px; justify-content: center; }
+.q-part:has(.l-embed-fan) { padding-inline: 5px; } /* 幅360でも、3組を1段に並べる */
+@keyframes l-embed-pull { from { opacity: .2; transform: translateY(-26px) scaleY(.5); } }
+@container stage (max-width: 335px) {
+  .l-embed-lens small { letter-spacing: -.09em; }
+}
+@container stage (min-width: 480px) {
+  .f-embed-numbers { --lw: 124px; }
+  .l-embed-toks .f-tk { min-width: 52px; min-height: 48px; }
+  .l-embed-band { height: 44px; }
+  .l-embed-row { min-height: 52px; }
+  .l-embed-name { font-size: var(--fs-body); }
+  .l-embed-tiny svg { width: 140px; height: auto; }
+}
+@media (min-width: 700px) and (min-height: 540px) {
+  .l-embed-sheet { --rh: 28px; }
+  .l-embed-band { height: 50px; }
+  .l-embed-row, button.l-embed-row { min-height: 58px; }
+  .l-embed-frames:not(.small) { row-gap: 178px; }
+}
+@media (prefers-reduced-motion: reduce) { .l-embed-row.new { animation: none; } .l-embed-band rect, .l-embed-frames.full .l-embed-heap i { transition: none; } }
 `);
 
-  /** 近さの書き方。0.997 のような「ほとんど1」は、1と見分けられるように3けたで出す */
-  const near2 = (c) => (Math.abs(c) < 0.005 ? "0.00" : c.toFixed(c > 0.995 && c < 0.9995 ? 3 : 2).replace("-", "−"));
-  const deg = (c) => Math.round((Math.acos(Math.min(1, c)) * 180) / Math.PI);
+  /** 3節: 学習データに「花子は画家です」「花子は栗が好きです」「太郎は農家です」「太郎は豆腐が好きです」が出てくる回数 (model/corpus.py の pretrain_docs で作った70,353件を数えた値) */
+  const COUNT = [333, 329, 331, 318];
+
+  /* ------------------------------------------------ 計算の道具 */
+
   const unit = (x) => { const r = Math.hypot(...x) || 1; return Float32Array.from(x, (v) => v / r); };
-  const dot = (i) => h("i.l-embed-dot", { style: { background: `var(--c${i + 1})` } });
-  /** 影 (主成分で平面に写した図) に、もとの散らばりの何割が写っているか */
-  const share = (rows, pca) => {
-    let a = 0, b = 0;
-    for (const x of rows) { const [u, v] = pca.project(x); a += u * u + v * v; x.forEach((q, i) => (b += (q - pca.mean[i]) ** 2)); }
-    return a / b;
-  };
-  /** 学習データで実際に使われた言葉。使われなかった切れ端の座標には意味がないので、候補に入れない */
-  const words = () => {
-    const W = M.data.world;
-    return [...new Set([...W.names, ...W.animals, ...W.places, ...Object.values(W.values).flat(), ...Object.values(W.things).flat().map((x) => x[0]), ..."大きな 小さな 白い 赤い 丸い きれいな ある日 ある朝 春の日 夏の日 秋の日 冬の日 雨の日 帰り道 途中で しばらくすると そのとき やがて 急に 夜 行きました 出かけました 向かいました 帰りました 会いました 言いました 答えました 聞きました 食べました 喜びました 笑いました 泣きました 眠りました 買いました つりました ひろいました とりました つみました ほりました ぬきました くみました 焼きました 煮ました 切りました 落としました 見つけました 返しました あげました 送りました 運びました 休みました 読みました 飲みました いいですよ だめです ありがとう とても にっこり ぐっすり おいしく 大切に いっしょに 友だち 二人 家 雨 木 道 火 おなか けが 元気 仕事 動物 食べ物 好き 大好き".split(" ")])];
-  };
-  /** 言葉の表 (埋め込み) を引く道具。near は座標 v に近い順に n 語 */
+  const degree = (c) => (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI;
+  const f2 = (c) => (Math.abs(c) < 0.005 ? "0.00" : c.toFixed(2).replace("-", "−"));
+  /** 埋め込みの表から行を取り出す道具。row 言葉の行 / cos 2語の近さ / same プラスとマイナスが同じ数の個数 */
   const book = (model, tok) => {
-    const { d } = model.cfg, { wte } = model.w, all = words(), no = (w) => tok.id.get(w), row = (w) => wte.subarray(no(w) * d, (no(w) + 1) * d);
-    return { no, row, cos: (a, b) => M.cosine(row(a), row(b)), near: (v, n, but) => all.filter((w) => w !== but).map((w) => ({ w, c: M.cosine(v, row(w)) })).sort((a, b) => b.c - a.c).slice(0, n) };
+    const { wte } = model.w, { d } = model.cfg, no = (w) => tok.id.get(w), row = (w) => wte.subarray(no(w) * d, (no(w) + 1) * d);
+    return { d, no, row, cos: (a, b) => M.cosine(row(a), row(b)), same: (a, b) => { const x = row(a), y = row(b); let k = 0; for (let i = 0; i < d; i++) if (x[i] > 0 === y[i] > 0) k++; return k; } };
+  };
+  /** 0から1へ、ms ミリ秒かけて動かす。alive() が偽になったら止まる。動きを減らす設定では、すぐ1になる */
+  const glide = async (ms, alive, step) => {
+    if (M.calm()) { if (alive()) step(1); return alive(); }
+    const at = performance.now();
+    for (;;) {
+      const t = Math.min(1, (performance.now() - at) / ms);
+      if (!alive()) return false;
+      step(t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+      if (t >= 1) return true;
+      await M.frame();
+    }
   };
 
-  /* ------------------------------------------------ この章の図 */
+  /* ------------------------------------------------ 1節の図: 埋め込みの表と縞 */
 
-  /** 図を入れ物の幅に合わせて描き直す。draw(幅) は、幅が決まったときと変わったときに呼ばれる */
-  const fitted = (cls, svg, draw) => { const el = h("div." + cls, svg); let W = 0; new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== W) { W = el.clientWidth; draw(W); } }).observe(el); return el; };
-  const move = (el, x, y) => (el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`);
-  /** 名前の置き場所を、先のものから順に決める。点・線・ほかの名前 (used) に重なるなら別の向きを試す。
-      置けなければ null。must が付いた名前だけは、重なりのいちばん少ない向きに必ず出す */
-  const settle = (items, W, H, used = []) => {
-    for (const { x, y, r = 6 } of items) used.push([x - r, y - r, x + r, y + r]);
-    const hits = (b) => (b[0] < 0 || b[2] > W || b[1] < 0 || b[3] > H ? 99 : used.reduce((n, u) => n + (u[0] < b[2] && u[2] > b[0] && u[1] < b[3] && u[3] > b[1] ? u[4] || 1 : 0), 0));
-    return items.map(({ x, y, t, r = 6, must }) => {
-      const w = [...t].length * 14.5 + 2, k = 17;
-      const tries = [[r + 2, -k / 2], [-w - r - 2, -k / 2], [-w / 2, -k - r - 1], [-w / 2, r + 1], [r, -k - 2], [-w - r, -k - 2], [r, 3], [-w - r, 3]].map(([dx, dy]) => { const b = [x + dx, y + dy, x + dx + w, y + dy + k, 9]; return { b, n: hits(b), at: [dx + 1, dy + 13.5] }; });
-      const best = tries.find((q) => !q.n) || (must && tries.reduce((a, q) => (q.n < a.n ? q : a)));
-      if (!best) return null;
-      used.push(best.b);
-      return best.at;
-    });
+  const tone = (v) => Math.min(1, 0.05 + Math.abs(v) / 0.3); // 縞の濃さ。数が大きいほど濃い
+
+  /** 縞の帯。1本が1つの数。上の段がプラス、下の段がマイナス、濃さが大きさ。at は、それぞれの数を何番目に置くか */
+  const band = (d) => {
+    const bars = Array.from({ length: d }, () => s("rect", { width: 0.92, height: 0.94 }));
+    const el = s("svg.l-embed-band", { viewBox: `0 0 ${d} 2`, preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" }, s("path.mid", { d: `M0 1H${d}` }), bars);
+    return { el, set(v, at) { bars.forEach((b, j) => { b.setAttribute("class", v[j] > 0 ? "up" : "down"); b.setAttribute("y", v[j] > 0 ? 0 : 1.06); b.setAttribute("fill-opacity", tone(v[j]).toFixed(2)); b.style.transform = `translateX(${at ? at[j] : j}px)`; }); } };
   };
-  const label = (text, at) => { text.style.opacity = at ? 1 : 0; if (at) { text.setAttribute("x", at[0]); text.setAttribute("y", at[1]); } };
 
-  /** 2本の矢印の開き。もとになる言葉 (藍) を横向きに置き、ほかの言葉は、その言葉との角度どおりに傾ける */
-  const arrows = () => {
-    const svg = s("svg", { role: "img" }), wedge = s("path", { fill: "var(--shu-wash)" }), arc = s("path", { fill: "none", stroke: "var(--line)", "stroke-width": 1.5 });
-    const arm = (cls) => { const l = s("line", { x1: 0, y1: 0, y2: 0 }), tip = s("path"); return { g: s("g.arm." + cls, l, cls === "thin" ? null : tip), l, tip }; };
-    const thin = Array.from({ length: 5 }, () => arm("thin")), base = arm("base"), main = arm("main"), inner = s("g", wedge, arc, thin.map((x) => x.g), base.g, main.g);
-    const t0 = s("text"), t1 = s("text"), zero = s("text.soft", "直角なら0"), one = s("text.soft", { "text-anchor": "end" }, "同じ向きなら1");
-    svg.append(inner, zero, one, t0, t1);
-    let W = 0, now;
+  /** 埋め込みの表の窓。448行のうち、5行だけが見える。roll(番号) で、その行が真ん中に来るまで回る。sort(並び) で、列を並べかえる */
+  const sheet = (model, tok, signal) => {
+    const { wte } = model.w, { d } = model.cfg, V = tok.vocab.length, SHOW = 5, up = h("i.l-embed-up"), down = h("i.l-embed-down"), side = h("i.l-embed-side"), cv = h("canvas", { "aria-hidden": "true" });
+    const el = h("div.l-embed-sheet", { role: "img" }, up, down, side, cv);
+    let p = 0, goal = 0, order = Array.from({ length: d }, (_, j) => j), run = 0, ink = null;
+    const color = (e) => getComputedStyle(e).color;
     const draw = () => {
-      if (!W || !now) return;
-      const R = Math.min(W - 136, 200), x = 6, y = R + 26, H = y + 28, [name, list, sel] = now, th = (c) => Math.acos(Math.min(1, c)), a = th(list[sel].c), q = R * 0.42;
-      svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.setAttribute("aria-label", `「${name}」と「${list[sel].w}」の矢印は${deg(list[sel].c)}度開いている`);
-      inner.setAttribute("transform", `translate(${x} ${y})`);
-      arc.setAttribute("d", `M${R} 0A${R} ${R} 0 0 0 0 ${-R}V0`);
-      wedge.setAttribute("d", `M0 0H${q}A${q} ${q} 0 0 0 ${q * Math.cos(a)} ${-q * Math.sin(a)}Z`);
-      for (const m of [base, main, ...thin]) { m.l.setAttribute("x2", m === base || m === main ? R - 12 : R); m.tip.setAttribute("d", `M${R} 0l-15 -7v14z`); }
-      thin.forEach((m, i) => { m.g.style.display = i < list.length && i !== sel ? "" : "none"; if (list[i]) m.g.style.transform = `rotate(${-th(list[i].c)}rad)`; });
-      main.g.style.transform = `rotate(${-a}rad)`;
-      zero.setAttribute("x", 0); zero.setAttribute("y", 15);
-      one.setAttribute("x", x + R); one.setAttribute("y", y + 22);
-      t0.setAttribute("x", x + R + 8); t0.setAttribute("y", y + 5); t0.textContent = name;
-      // 開きが小さいときも、2つの名前が重ならないように上へ離す
-      t1.setAttribute("x", x + R * Math.cos(a) + 9); t1.setAttribute("y", Math.min(y - R * Math.sin(a) + 3, y - 17)); t1.textContent = `${list[sel].w} ${deg(list[sel].c)}度`;
+      const w = el.clientWidth, H = el.clientHeight, dpr = Math.min(3, globalThis.devicePixelRatio || 1);
+      if (!w) return;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
+      ink ??= { up: color(up), down: color(down), side: color(side), font: getComputedStyle(el).getPropertyValue("--head"), mono: getComputedStyle(el).getPropertyValue("--mono"), lw: parseFloat(getComputedStyle(el).getPropertyValue("--lw")) || 104 };
+      const g = cv.getContext("2d"), RH = H / SHOW, x0 = ink.lw - 1.4, cw = (w - x0 - 9) / d;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H); g.textBaseline = "middle";
+      for (let r = Math.max(0, Math.floor(p) - 3); r <= Math.min(V - 1, Math.ceil(p) + 3); r++) {
+        const y = (r - p + (SHOW - 1) / 2) * RH, on = Math.abs(r - p) < 0.5;
+        g.globalAlpha = on ? 1 : 0.62;
+        g.fillStyle = on ? ink.side : ink.down;
+        g.font = `400 14px ${ink.mono}`; g.textAlign = "right"; g.fillText(r, 30, y + RH / 2 + 1);
+        g.font = `600 14px ${ink.font}`; g.textAlign = "left"; g.fillText(F.face(tok.vocab[r]), 36, y + RH / 2 + 1, x0 - 40);
+        for (let j = 0; j < d; j++) { const v = wte[r * d + order[j]]; g.globalAlpha = tone(v) * (on ? 1 : 0.6); g.fillStyle = v > 0 ? ink.up : ink.down; g.fillRect(x0 + j * cw, v > 0 ? y + 2 : y + RH / 2 + 0.5, cw * 0.92, RH / 2 - 2.5); }
+      }
+      g.globalAlpha = 0.5; g.fillStyle = ink.down; g.fillRect(w - 4, 0, 1, H); // 右端の目盛り: 448行の、どのあたりか
+      g.globalAlpha = 1; g.fillStyle = ink.side; g.fillRect(w - 6, (p / (V - 1)) * (H - 14), 5, 14);
     };
-    return { el: fitted("l-embed-fan", svg, (w) => { W = w; draw(); }), update(...a) { now = a; draw(); } };
+    const again = () => { ink = null; draw(); };
+    new ResizeObserver(again).observe(el);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", again, { signal }); // 節を離れたら、聞くのをやめる
+    document.fonts?.ready.then(again);
+    const name = () => el.setAttribute("aria-label", `埋め込みの表。${V}行、${d}列。いま見えているのは${goal}行目の「${F.face(tok.vocab[goal])}」`);
+    return {
+      el,
+      /** still: 真なら、回さずにすぐ移る */
+      async roll(id, still) { const me = ++run, from = p; goal = id; name(); if (still || from === id) { p = id; draw(); return; } await glide(650, () => me === run && el.isConnected, (t) => { p = from + (id - from) * t; draw(); }); },
+      sort(o) { order = o || Array.from({ length: d }, (_, j) => j); draw(); },
+    };
   };
 
-  /** 書き出した座標 (回ごとに、行の倍率と8ビットの数) を読み、長さを1にそろえる。倍率は、そろえると消えるので読み飛ばす */
-  const readSteps = ({ words: w, steps, d, b64 }) => {
-    const bin = atob(b64), buf = Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer, n = w.length, size = (4 * n + n * d + 3) & ~3;
-    return steps.map((_, k) => { const rows = new Int8Array(buf, k * size + 4 * n, n * d); return w.map((_, r) => unit(rows.subarray(r * d, (r + 1) * d))); });
+  /* ------------------------------------------------ 2節の図: 2本の矢印と影 */
+
+  /** 図の横にカードが並ぶ画面か (縦に余裕があるので、図を大きくする) */
+  const roomy = () => matchMedia("(min-width: 700px) and (min-height: 540px)").matches;
+  /** 幅に合わせて描き直す絵。draw(幅) は、幅が決まったときと変わったときに呼ばれる */
+  const fitted = (cls, draw) => { const el = h("div." + cls); let W = 0; new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== W) { W = w; draw(w); } }).observe(el); return el; };
+
+  /** 基準の矢印 (藍、横向き) と、相手の矢印。開きは、2語の埋め込みの本物の角度。相手の先から基準の矢印へ、影が落ちる。
+      矢印の長さはどれも同じなので、影の長さ (基準の矢印を1とする) が、そのまま近さ (コサイン類似度) になる。
+      角度が本物なのは、基準との開きだけ (相手を2本以上並べたとき、相手どうしの開きには意味がない)
+        rays.set("大きな", [{ w: "小さな", c: 近さ, hot }], { still, from })   from: 開きはじめる角度 */
+  const fan = () => {
+    const svg = s("svg", { role: "img" }), el = fitted("l-embed-fan", (w) => { W = w; draw(); });
+    let W = 0, base = "", list = [], ang = [], run = 0;
+    el.append(svg);
+    const draw = () => {
+      if (!W) return;
+      const L = Math.min(300, Math.round(W * 0.57)), ox = Math.max(24, Math.round((W - L - 110) / 2)), oy = L + 22, H = oy + 40;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+      const at = (a, r) => [ox + r * Math.cos((a * Math.PI) / 180), oy - r * Math.sin((a * Math.PI) / 180)], arc = (a, r) => { const [x, y] = at(a, r); return `M${ox + r} ${oy}A${r} ${r} 0 0 0 ${x.toFixed(1)} ${y.toFixed(1)}`; };
+      const back = [s("path.track", { d: arc(90, L) })], front = [], words = [], feet = list.map((_, i) => ox + L * Math.cos((ang[i] * Math.PI) / 180)), tops = list.map((_, i) => L * Math.sin((ang[i] * Math.PI) / 180));
+      const alone = (at, i, gap) => at.every((v, j) => j === i || Math.abs(v - at[i]) > gap); // 開く途中で字どうしが重なる間は、その名前や値を書かない
+      list.forEach((x, i) => {
+        const a = ang[i], c = Math.cos((a * Math.PI) / 180), [tx, ty] = at(a, L - 2), hot = x.hot ? " hot" : "";
+        front[x.hot ? "push" : "unshift"](s("path", { class: "drop" + hot, d: `M${tx.toFixed(1)} ${ty.toFixed(1)}V${oy}` }), ...M.stroke(M.pen("ray" + i).arrow(ox, oy, tx, ty, 10), "ray" + hot));
+        if (x.hot) {
+          const w = Math.max(0, L * c), r = Math.min(L * 0.6, Math.max(46, 25 / Math.max(0.1, Math.sin((a * Math.PI) / 180)))), [mx, my] = at(a / 2, r + 23); // 弧は、開きが小さいほど遠くに描く (字が矢印に重ならないように)
+          back.push(s("path.shade", { d: `M${ox} ${oy + 7}h${w.toFixed(1)}v12h${(-w).toFixed(1)}z` }), s("path.hatch", { d: M.pen("shade").hatch(ox, oy + 7, w, 12, 6) }), s("path.open", { d: arc(a, r) }));
+          if (tops[i] > 26) words.push(s("text.t-num", { x: mx, y: my + 6, "text-anchor": "middle" }, `${Math.round(a)}度`));
+        }
+        words.push(tops[i] > 20 && (x.hot || alone(tops, i, 14)) && s("text", { class: x.hot ? "t-hot" : null, x: tx + 9, y: ty + (a > 70 ? -4 : 2) }, x.w), (x.hot || alone(feet, i, 28)) && s("text", { class: "t-num" + (hot || " far"), x: Math.max(ox + 14, feet[i]), y: oy + 36, "text-anchor": "middle" }, f2(c)));
+      });
+      const clear = (x) => feet.every((f) => Math.abs(f - x) > 30);
+      if (clear(ox)) words.push(s("text.t-tick", { x: ox, y: oy + 35, "text-anchor": "middle" }, "0"));
+      if (clear(ox + L)) words.push(s("text.t-tick", { x: ox + L, y: oy + 35, "text-anchor": "middle" }, "1"));
+      const last = list.findIndex((x) => x.hot);
+      if (last >= 0) words.push(s("text.t-name", { x: ox + Math.max(L + 9, feet[last] - ox + 25), y: oy + 36 }, "影＝近さ"));
+      put(svg, back, M.stroke(M.pen("base").arrow(ox, oy, ox + L, oy, 10), "base"), front, words, s("text.t-base", { x: ox + L + 9, y: oy + 7 }, base));
+      svg.setAttribute("aria-label", `「${base}」の矢印${list.length ? "と、" + list.map((x) => `「${x.w}」の矢印。開き${Math.round(degree(x.c))}度、近さ${f2(x.c)}`).join("。") : "。相手の矢印は、まだない"}`);
+    };
+    return { el, async set(b, items, { still = false, from } = {}) {
+      const me = ++run, to = items.map((x) => degree(x.c)), start = to.map((_, i) => from ?? ang[i] ?? 0);
+      base = b; list = items; ang = still ? to : start; draw();
+      if (!still) await glide(750, () => me === run && el.isConnected, (t) => { ang = to.map((a, i) => start[i] + (a - start[i]) * t); draw(); });
+    } };
   };
-  /** 平面の点の並び P を、回すか裏返すかして Q に近づける。点どうしの距離は変わらない */
+  /** まとめの小さな図: 開きが a 度のときの影 */
+  const tiny = (a, name) => {
+    const L = 74, ox = 12, oy = 86, c = Math.cos((a * Math.PI) / 180), x = ox + L * c, y = oy - L * Math.sin((a * Math.PI) / 180), w = L * c, P = M.pen("tiny" + a);
+    return h("div.l-embed-tiny", { role: "img", "aria-label": `${name}なら、近さは${+c.toFixed(1)}` }, h("div.l-embed-fan", s("svg", { viewBox: "0 8 100 96", width: 100, height: 96, "aria-hidden": "true" }, s("path.shade", { d: `M${ox} ${oy + 6}h${w.toFixed(1)}v10h${(-w).toFixed(1)}z` }), s("path.hatch", { d: P.hatch(ox, oy + 6, w, 10, 6) }), a > 0 && s("path.drop.hot", { d: `M${x.toFixed(1)} ${y.toFixed(1)}V${oy}` }), M.stroke(P.arrow(ox, oy, ox + L, oy, 8), "base"), M.stroke(P.arrow(ox, oy - (a ? 0 : 6), x, y - (a ? 0 : 6), 8), "ray hot"))), h("b", f2(c).replace("1.00", "1").replace("0.00", "0").replace("0.50", "0.5")), h("span", name));
+  };
+
+  /* ------------------------------------------------ 3節の図: 穴のあいた文 */
+
+  /** 文の山。紙1枚が、学習データの10回分。見える高さは --p (0〜1) で決める */
+  const heap = (seed) => { const P = M.pen("heap" + seed); return h("span.l-embed-heap", { "aria-hidden": "true" }, h("i", s("svg", { viewBox: "0 0 96 84" }, s("path", { d: Array.from({ length: 34 }, (_, k) => { const x = P.j(2); return P.line(5 + x, 82.6 - k * 2.44, 91 + x, 82.6 - k * 2.44, 0.35); }).join("") })))); };
+
+  /** 4つの文と、2語をつなぐ線。線の太さが、2語の近さ。共通の言葉は丸で囲む。
+      words は 左上・右上・左下・右下 の順。横の組は同じ人の話、縦の組は同じ穴、斜めの組は共通の言葉がない
+        fr.paint({ wires: [組の番号…], hot, wait, on: [言葉の番号…], ring, name, count })    count: 0〜1 (回数の数え上げの途中) / lock: 押せない / swap: 仕事の2語を入れちがいにはめる (学習データに1回もない文になる) / heap: 回数を、紙の山の高さでも見せる (紙1枚が10回)
+      onPick を渡さなければ、押す所のない、縦を詰めた図になる (まとめ用) */
+  const LINKS = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]]; // 上の横・下の横・左の縦・右の縦・斜め2つ
+  const frames = ({ who, tail, words, times, near, onPick }) => {
+    const svg = s("svg.l-embed-wires", { "aria-hidden": "true" }), names = who.map((t) => h("span.l-embed-who", t)), ends = words.map((_, i) => h("b", tail[i % 2])), nums = words.map(() => h("small")), heaps = onPick ? words.map((_, i) => heap(i)) : [];
+    const tiles = words.map((w, i) => (onPick ? h("button.l-embed-word", { type: "button", onclick: () => onPick(i) }, w) : h("span.l-embed-word", w)));
+    const el = h("div.l-embed-frames", onPick ? { role: "group", "aria-label": "学習データの4つの文" } : { class: "small", role: "img", "aria-label": `同じ人の話に出る「${words[0]}」と「${words[1]}」、「${words[2]}」と「${words[3]}」は、線が太い。同じ穴に入る「${words[0]}」と「${words[2]}」、「${words[1]}」と「${words[3]}」も太い。残りの2組は細い` }, svg, [0, 1].map((r) => [names[r], [0, 1].map((c) => h("span.l-embed-cell", tiles[r * 2 + c], h("span.l-embed-tail", ends[r * 2 + c], nums[r * 2 + c]), heaps[r * 2 + c]))]));
+    let now = { wires: [] };
+    const draw = () => {
+      if (!el.clientWidth) return;
+      const bow = onPick ? 44 : 25, box = el.getBoundingClientRect(), at = tiles.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left - box.left + r.width / 2, top: r.top - box.top, low: r.bottom - box.top }; });
+      const paths = [], texts = [];
+      LINKS.forEach(([a, b], k) => {
+        const on = now.wires.includes(k), wait = (now.wait || []).includes(k);
+        if (!on && !wait) return;
+        const A = at[a], B = at[b], mid = (A.x + B.x) / 2, up = k === 0, flat = k < 2, hot = now.hot === k, t = k > 3 ? 0.25 : 0.56;
+        const d = flat ? `M${A.x} ${up ? A.top : A.low}C${A.x + 8} ${up ? A.top - bow : A.low + bow} ${B.x - 8} ${up ? B.top - bow : B.low + bow} ${B.x} ${up ? B.top : B.low}` : `M${A.x} ${A.low}L${B.x} ${B.top}`;
+        const x = flat ? mid : A.x + (B.x - A.x) * t, y = flat ? (up ? A.top - bow * 0.75 : A.low + bow * 0.75) : A.low + (B.top - A.low) * t, word = now.name ? now.name[k] : f2(near[k]), w = ui.nameWidth(word) * 1.15 + 14;
+        paths[hot ? "push" : "unshift"](s("path", { class: wait ? "wait" : hot ? "hot" : null, d, style: wait ? null : { strokeWidth: Math.max(1, near[k] * 13).toFixed(1) } }));
+        if (on && word) texts.push(s("g", { class: [now.name && "name", hot && "hot"].filter(Boolean).join(" ") || null }, s("rect", { x: x - w / 2, y: y - 13, width: w, height: 26, rx: 4 }), s("text", { x, y: y + 6 }, word)));
+      });
+      put(svg, paths, texts);
+    };
+    new ResizeObserver(draw).observe(el);
+    document.fonts?.ready.then(draw);
+    return { el, tiles, paint(o) {
+      now = { wires: [], ...o };
+      if (onPick) tiles.forEach((e, i) => { const on = (o.on || []).includes(i); e.classList.toggle("on", on); e.disabled = !!o.lock; if (o.lock) e.removeAttribute("aria-pressed"); else e.setAttribute("aria-pressed", String(on)); });
+      tiles.forEach((e, i) => { const w = words[o.swap && i % 2 === 0 ? 2 - i : i]; if (e.textContent !== w) e.textContent = w; });
+      nums.forEach((e, i) => { const none = !!o.swap && i % 2 === 0; e.textContent = o.count == null ? "" : none ? "0回" : `${Math.round(times[i] * o.count)}回`; e.classList.toggle("none", none); });
+      el.classList.toggle("heaped", !!o.heap); el.classList.toggle("full", o.count === 1); // full: 数え終わった (山の高さが、なめらかに変わる)
+      heaps.forEach((e, i) => e.style.setProperty("--p", o.heap && !(o.swap && i % 2 === 0) ? ((times[i] * o.count) / 340).toFixed(3) : 0));
+      for (const e of [...names, ...ends]) { e.classList.remove("ringed"); e.querySelector(".f-ring")?.remove(); }
+      if (o.ring && o.hot != null) (o.hot < 2 ? [names[o.hot]] : o.hot < 4 ? [ends[o.hot - 2], ends[o.hot]] : []).forEach((e, i) => F.ring(e, "hole" + o.hot + i));
+      draw();
+    } };
+  };
+
+  /* ------------------------------------------------ 4節の図: 育つ地図 */
+
+  const KIN = ["人と動物", "場所", "仕事と食べ物"], TEAM = { 名前: 0, 動物: 0, 場所: 1 }, MARK = ["M-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0z", "M-4.6-4.6h9.2v9.2h-9.2z", "M0-6.4L6 4.6H-6z"]; // 仲間の名前と、点の形 (丸・四角・三角)
+  const dot = (k, at) => s("path", { class: `l-embed-k k${k}`, d: MARK[k], transform: at ? `translate(${at[0].toFixed(1)} ${at[1].toFixed(1)}) scale(${at[2] || 1})` : null });
+  const legend = () => h("div.l-embed-key", KIN.map((t, k) => h("span", s("svg", { viewBox: "-7 -7 14 14", width: 15, height: 15, "aria-hidden": "true" }, dot(k)), t)));
+
+  /** 学習の途中で書き出した埋め込み (js/data/embeds.js。46語、7回分) を読む。
+      at[回] = { near: 各語の、いちばん近い語の番号と近さ (元の96個の数で測る), map: 平面に写した場所 (主成分分析) }
+      写す向きは回ごとに変わるので、となりの回と点の並びが重なるように、回すか裏返してある (点どうしの距離は変わらない) */
+  const history = () => {
+    const { words, steps, d, b64 } = M.data.embeds, n = words.length, buf = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer, size = (4 * n + n * d + 3) & ~3; // 回ごとに、行の倍率 (使わない) と8ビットの数
+    const at = steps.map((_, k) => {
+      const all = new Int8Array(buf, k * size + 4 * n, n * d), rows = words.map((_, r) => unit(all.subarray(r * d, (r + 1) * d))), pca = M.pca(rows, 2);
+      const near = rows.map((x, i) => rows.reduce((b, y, j) => { if (j === i) return b; let c = 0; for (let q = 0; q < d; q++) c += x[q] * y[q]; return c > b.c ? { j, c } : b; }, { j: -1, c: -2 }));
+      return { near, map: rows.map((x) => pca.project(x)) };
+    });
+    for (let k = at.length - 2; k >= 0; k--) at[k].map = turn(at[k].map, at[k + 1].map);
+    return { words: words.map((w) => w[0]), team: words.map((w) => TEAM[w[1]] ?? 2), steps, at };
+  };
+  /** 平面の点の並び P を、回すか裏返すかして Q に近づける */
   const turn = (P, Q) => {
     let a = 0, b = 0, c = 0, e = 0;
     P.forEach(([x, y], i) => { const [u, v] = Q[i]; a += x * u + y * v; b += x * v - y * u; c += x * u - y * v; e += x * v + y * u; });
     const same = Math.hypot(a, b) >= Math.hypot(c, e), [p, q] = same ? [a, b] : [c, e], r = Math.hypot(p, q) || 1;
     return P.map(([x, y]) => (same ? [(p * x - q * y) / r, (q * x + p * y) / r] : [(p * x + q * y) / r, (q * x - p * y) / r]));
   };
-
-  /** 言葉の地図。点を動かし、重ならない名前だけを出す。選んだ点 (sel) からは、近い言葉 (near) へ線を引く。show は目立たせる点 */
-  const cloud = ({ words: w, team, onPick }) => {
-    const svg = s("svg", { role: "img", "aria-label": `${w.length}語の座標を平面に写した図` }), ties = [0, 1, 2].map(() => svg.appendChild(s("line.tie", { opacity: 0 })));
-    const pts = w.map((t, i) => { const text = s("text", t); return { g: svg.appendChild(s("g.pt", s("circle", { r: 6, fill: `var(--c${team[i] + 1})` }), text)), text }; });
-    const order = w.map((_, i) => i).sort((a, b) => ((a * 19) % w.length) - ((b * 19) % w.length)); // 名前を出す順を、組にかたよらせない
-    let W = 0, now, xy = [], timer, was;
-    const draw = () => {
-      if (!W || !now) return;
-      const [P, sel, near, show = []] = now, H = Math.round(Math.min(W * 0.9, 400)), k = Math.min((W - 60) / 1.62, (H - 30) / 1.36);
-      svg.setAttribute("width", W); svg.setAttribute("height", H);
-      xy = P.map(([x, y]) => [W / 2 + (x - 0.1) * k, H / 2 - (y + 0.12) * k]);
-      const first = [...new Set([sel, ...show, ...near].filter((i) => i >= 0).concat(order))], places = settle(first.map((i) => ({ x: xy[i][0], y: xy[i][1], t: w[i], must: i === sel || show.includes(i) })), W, H);
-      first.forEach((i, j) => {
-        const { g, text } = pts[i], at = places[j];
-        move(g, ...xy[i]);
-        g.setAttribute("class", "pt" + (at ? "" : " off") + (i === sel || (sel < 0 && show.includes(i)) ? " on" : ""));
-        if (at) { text.setAttribute("x", at[0]); text.setAttribute("y", at[1]); }
-      });
-      // 点が着くのを待ってから、目立たせる点をいちばん上に重ね、線を引く
-      const wait = was && was !== P && !M.calm() ? 720 : 0;
-      was = P;
-      clearTimeout(timer);
-      ties.forEach((t) => (t.style.opacity = 0));
-      timer = setTimeout(() => {
-        svg.append(...[...show, sel].filter((i) => i >= 0).map((i) => pts[i].g));
-        near.forEach((j, i) => { for (const [a, v] of [["x1", xy[sel][0]], ["y1", xy[sel][1]], ["x2", xy[j][0]], ["y2", xy[j][1]]]) ties[i].setAttribute(a, v); ties[i].style.opacity = 1; });
-      }, wait);
-    };
-    const nearest = (e) => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = -1, k = 34 ** 2; xy.forEach(([u, v], i) => { const q = (u - x) ** 2 + (v - y) ** 2; if (q < k) { k = q; best = i; } }); return best; };
-    svg.addEventListener("click", (e) => { const i = nearest(e); ui.tip.hide(); if (i >= 0) onPick(i); });
-    svg.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const i = nearest(e); i >= 0 ? ui.tip.show(e.clientX, e.clientY, w[i]) : ui.tip.hide(); });
-    svg.addEventListener("pointerleave", ui.tip.hide);
-    return { el: fitted("l-embed-map.pickable", svg, (x) => { W = x; draw(); }), update(...a) { now = a; draw(); } };
+  /** 点の並びが、W×H の紙に収まるように置く (m は余白) */
+  const fit = (P, W, H, m) => {
+    const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0));
+    return P.map(([x, y]) => [W / 2 + (x - (x0 + x1) / 2) * k, H / 2 - (y - (y0 + y1) / 2) * k]);
   };
 
-  /** 2つの話の「大きな」が、層を通るたびに動く道すじ */
-  const trail = (spots) => {
-    const svg = s("svg", { role: "img" });
-    const ways = [0, 1].map((i) => { const c = `var(--c${i + 1})`, text = s("text"); return { legs: [0, 1, 2].map(() => svg.appendChild(s("path.way", { stroke: c, pathLength: 1 }))), text, g: s("g.pt.on", s("circle", { r: i ? 6.5 : 11, fill: c }), text) }; });
-    const marks = spots.map(({ t }) => { const text = s("text.soft", t); return { g: svg.appendChild(s("g", s("circle", { r: 5, fill: "var(--muted)" }), text)), text }; });
-    svg.append(...ways.map((x) => x.g));
-    let W = 0, now;
-    const draw = () => {
-      if (!W || !now) return;
-      const [paths, step, names] = now, H = Math.round(Math.min(W * 0.86, 340)), k = Math.min((W - 90) / 1.1, (H - 40) / 1.12), at = ([x, y]) => [W / 2 + (x - 0.02) * k, H / 2 - y * k];
-      svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("aria-label", `${names.join("と")}の「大きな」の座標が動く道すじ`);
-      const way = paths.map((p) => p.map(at)), home = spots.map(({ p }) => at(p)), used = [];
-      // これから描く道も避けておくと、つまみを動かしても灰色の名前が動かない
-      for (const p of way) p.forEach(([x, y], i) => { used.push([x - 12, y - 12, x + 12, y + 12]); if (i) for (let q = 0; q < 1; q += 0.08) { const u = p[i - 1][0] + (x - p[i - 1][0]) * q, v = p[i - 1][1] + (y - p[i - 1][1]) * q; used.push([u - 2, v - 2, u + 2, v + 2]); } });
-      const fixed = settle(home.map(([x, y], i) => ({ x, y, t: spots[i].t })), W, H, used), names2 = settle(way.map((p, i) => ({ x: p[step][0], y: p[step][1], t: names[i], r: 12, must: true })), W, H, used);
-      marks.forEach((o, i) => { move(o.g, ...home[i]); label(o.text, fixed[i]); });
-      ways.forEach((o, i) => {
-        move(o.g, ...way[i][step]); o.text.textContent = names[i]; label(o.text, names2[i]);
-        o.legs.forEach((l, j) => { l.setAttribute("d", `M${way[i][j].join(" ")}L${way[i][j + 1].join(" ")}`); l.style.strokeDashoffset = j < step ? 0 : 1; });
-      });
+  /** 言葉の地図。点1つが1語。map.set({ P: 場所の並び, names: 名札を出す語, base: 調べている語, near: { j, c } いちばん近い語, h: 高さ, lock }, still) で、点が前の場所から滑る。
+      点を押すか、矢印キーで、調べる語を選べる (onPick) */
+  const atlas = ({ words, team, onPick }) => {
+    const under = s("g"), over = s("g"), marks = team.map((k) => dot(k)), svg = s("svg", under, s("g", marks), over), el = fitted("l-embed-map", (w) => { W = w; if (now) set(now, true); });
+    let W = 0, H = 0, now = null, xy = null, seat = new Map(), run = 0;
+    el.append(svg);
+    /** 名札の場所を決める。点とほかの名札に重ならない近くの所を探し、離れるときは細い線でつなぐ */
+    const seats = (list, to) => {
+      const used = [], got = new Map();
+      for (const { i, t } of list) {
+        const [x, y] = to[i], w = ui.nameWidth(t) * 1.22;
+        let best = null;
+        for (const gap of [10, 18, 27, 38, 50, 64]) for (const side of [1, -1]) for (const up of [0, -13, 13, -25, 25]) {
+          const l = side > 0 ? x + gap : x - gap - w, box = [l - 2, y + up - 11, l + w + 2, y + up + 11];
+          const bad = gap * 0.09 + Math.abs(up) * 0.05 + 40 * used.filter((u) => box[0] < u[2] && u[0] < box[2] && box[1] < u[3] && u[1] < box[3]).length + 90 * (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2) + 2.2 * to.filter(([a, b], j) => j !== i && a > box[0] - 5 && a < box[2] + 5 && b > box[1] - 4 && b < box[3] + 4).length;
+          if (!best || bad < best.bad) best = { bad, box, side, gap, up };
+        }
+        used.push([best.box[0] - 10, best.box[1] - 2, best.box[2] + 10, best.box[3] + 2]); got.set(i, best);
+      }
+      return got;
     };
-    return { el: fitted("l-embed-map", svg, (w) => { W = w; draw(); }), update(...a) { now = a; draw(); } };
+    const paint = (list, t) => {
+      marks.forEach((e, i) => { const big = list.some((x) => x.i === i); e.setAttribute("transform", `translate(${xy[i][0].toFixed(1)} ${xy[i][1].toFixed(1)}) scale(${big ? 1.35 : 1})`); });
+      const { base, near } = now, a = base != null && xy[base], b = near && xy[near.j];
+      put(under, a && b && s("path.link", { d: `M${a}L${b}`, opacity: Math.max(0, t * 2 - 1).toFixed(2) }));
+      put(over, list.map(({ i, t: name, tone, old }) => {
+        const [x, y] = xy[i], q = seat.get(i), k = old ? t : 1, gap = old ? old.side * old.gap + (q.side * q.gap - old.side * old.gap) * k : q.side * q.gap, up = old ? old.up + (q.up - old.up) * k : q.up, o = old ? 1 : Math.max(0, t * 2 - 1).toFixed(2);
+        return [Math.hypot(gap, up) > 19 && s("path.lead", { d: `M${x + Math.sign(gap) * 7} ${y + up * 0.2}L${x + gap - Math.sign(gap) * 3} ${y + up}`, opacity: o }), s("text", { class: tone, x: x + gap, y: y + up + 6, "text-anchor": gap > 0 ? "start" : "end", opacity: o }, name)];
+      }));
+    };
+    const set = async (o, still) => {
+      const me = ++run, from = xy; // 途中で呼ばれたら、いまの場所から滑り直す
+      now = o;
+      if (!W) return;
+      const big = Math.round(o.h * (roomy() ? 1.28 : 1) + Math.max(0, W - 351) * 0.3), same = big === H;
+      H = big;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+      const to = fit(o.P, W, H, 16), was = seat, list = [...(o.names || []).map((i) => ({ i, t: words[i], tone: null })), ...(o.base != null ? [{ i: o.base, t: words[o.base], tone: "base" }, { i: o.near.j, t: `${words[o.near.j]} ${f2(o.near.c)}`, tone: "near" }] : [])];
+      seat = seats(list, to);
+      marks.forEach((e, i) => e.setAttribute("class", `l-embed-k k${team[i]}` + ((o.names || []).includes(i) ? " named" : i === o.base ? " base" : i === o.near?.j ? " near" : "")));
+      for (const x of list) { x.old = was.get(x.i); marks[x.i].parentNode.append(marks[x.i]); }
+      const say = o.base != null ? `「${words[o.base]}」に、いちばん近い言葉は「${words[o.near.j]}」。近さ${f2(o.near.c)}` : `${words.length}語の地図`;
+      for (const [k, v] of Object.entries(o.lock ? { role: "img", tabindex: -1, "aria-label": say } : { role: "slider", tabindex: 0, "aria-label": "調べる言葉", "aria-valuemin": 1, "aria-valuemax": words.length, "aria-valuenow": o.base + 1, "aria-valuetext": say })) svg.setAttribute(k, v);
+      if (still || !from || !same || M.calm()) { xy = to; paint(list, 1); return; }
+      await glide(700, () => me === run && el.isConnected, (t) => { xy = to.map((p, i) => [from[i][0] + (p[0] - from[i][0]) * t, from[i][1] + (p[1] - from[i][1]) * t]); paint(list, t); });
+    };
+    svg.addEventListener("click", (e) => {
+      if (!now || now.lock) return;
+      const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, i = xy.reduce((m, p, j) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(xy[m][0] - x, xy[m][1] - y) ? j : m), 0);
+      if (Math.hypot(xy[i][0] - x, xy[i][1] - y) < 34) onPick(i);
+    });
+    svg.addEventListener("keydown", (e) => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k || !now || now.lock) return; e.preventDefault(); onPick((now.base + k + words.length) % words.length); });
+    return { el, set };
   };
+  /** まとめの小さな地図 */
+  const mini = (H, k) => h("div.l-embed-mini", { role: "img", "aria-label": `学習${fmt.int(H.steps[k])}回の地図` }, s("svg", { viewBox: "0 0 108 88", "aria-hidden": "true" }, fit(H.at[k].map, 108, 88, 9).map(([x, y], i) => dot(H.team[i], [x, y, 0.62]))), h("span", `${fmt.int(H.steps[k])}回`));
+
+  /* ------------------------------------------------ 5節の図: 分かれる道 */
+
+  /** 同じ「大きな」が、2つの文の中で層を通っていく道。上の札が入口で、弧1つが層1つ。
+      入口から見た2本の道の開きは、その層を出たときの、2つの数の並びの本物の角度。出口の札は、次に来やすい言葉の1位
+        ox, oy: 入口の場所 / k: 縮尺 / ang: 層ごとの角度 / out: 出口の言葉 / go: どこまで進んだか (0 入口 〜 3 出口) / names: 真なら、層の名前と角度を書く / apart: 入口の札2枚の、重なる前のずれ */
+  const road = ({ ox, oy, k = 1, ang, out, go = 3, names, apart = 0 }) => {
+    const R = [0, 76, 128, 182].map((r) => r * k), A = [0, ...ang], OUT = 31, at = (r, a, side = 1) => { const q = (a * Math.PI) / 360; return [ox + side * r * Math.sin(q), oy + r * Math.cos(q)]; }, xy = (p) => p.map((v) => v.toFixed(1)).join(" ");
+    /** u まで進んだときの場所。となりの層までのあいだに、なめらかに開く */
+    const spot = (u, side) => { const i = Math.min(2, Math.floor(u)), t = Math.min(1, u - i); return at(R[i] + (R[i + 1] - R[i]) * t, A[i] + (A[i + 1] - A[i]) * t * t * (3 - 2 * t), side); };
+    const trace = (side) => { const l = []; for (let u = 0; u < go; u += 0.06) l.push(spot(u, side)); return [...l, spot(go, side)]; };
+    const card = (x, y, w, text, cls) => [s("rect", { class: cls, x: x - w / 2, y: y - 17, width: w, height: 34, rx: 5 }), s("text.word", { x, y: y + 7 }, text)], wide = (t) => 20 * [...t].length + 18;
+    const END = names ? 100 : 116, arc = (r) => `M${xy(at(r, END, -1))}A${r} ${r} 0 0 0 ${xy(at(r, END))}`, nodes = R.slice(1).flatMap((r) => [s("path.rim", { d: arc(r - 10 * k) }), s("path.layer", { d: arc(r - 10 * k) })]);
+    if (go > 0) {
+      const [l, r] = [trace(-1), trace(1)], done = Math.floor(go + 1e-6);
+      nodes.push(s("path.wash", { d: "M" + [...l, ...r.slice().reverse()].map(xy).join("L") + "z" }), s("path", { class: "way w1", d: "M" + r.map(xy).join("L") }), s("path", { class: "way w0", d: "M" + l.map(xy).join("L") }));
+      for (let i = 1; i <= done; i++) for (const side of [1, -1]) { const [x, y] = spot(i, side); nodes.push(s("circle", { class: side < 0 ? "w0" : "w1", cx: x, cy: y, r: 4 + 2 * k })); }
+      if (done === 3) {
+        const [p, q] = [at(R[3] + OUT, ang[2], -1), at(R[3] + OUT, ang[2])];
+        if (out[0] === out[1]) nodes.push(...card(ox, p[1], q[0] - p[0] + wide(out[0]) - 14, out[0], "both"));
+        else nodes.push(...card(...q, wide(out[1]), out[1], "c1"), ...card(...p, wide(out[0]), out[0], "c0"));
+      }
+      if (names) for (let i = 1; i <= done; i++) { const [x, y] = at(R[i] - 10 * k, 98); nodes.push(s("text.num", { x, y: y + 5 }, `${Math.round(ang[i - 1])}度`)); }
+    } else nodes.push(s("path.yet", { d: `M${ox} ${oy + 6}V${oy + R[3] + 12}` }), ...card(ox, oy + R[3] + OUT, 46, "？", "yet"));
+    if (names) for (let i = 1; i < 4; i++) { const [x, y] = at(R[i] - 10 * k, 98, -1); nodes.push(s("text", { x, y: y + 5 }, `${i}層目`)); }
+    if (names) nodes.push(s("text", { x: ox, y: oy + R[3] + OUT + 35 }, "次の言葉"));
+    return [...nodes, ...(apart > 0 ? [-1, 1] : [0]).flatMap((d) => card(ox + d * apart, oy - 20, wide("大きな"), "大きな"))];
+  };
+
+  /** 2つの文と、分かれる道。fork.set({ places, ang, out, go, press }, { still, from }) で、道が前の開きから動く。
+      from: 0 なら、入口から道を伸ばす / meet: 真なら、2枚の「大きな」が1枚に重なるところから見せる / press: 真なら、場所の札を押せる */
+  const fork = ({ onFlip }) => {
+    const words = [0, 1].map((i) => h("button.l-embed-word", { type: "button", onclick: () => onFlip(i) })), svg = s("svg", { role: "img" }), el = fitted("l-embed-fork", (w) => { W = w; paint(); });
+    let W = 0, now = null, run = 0;
+    el.append(h("div.l-embed-lines", words.map((b) => h("p.l-embed-line", b, "で太郎は"))), svg);
+    const paint = () => {
+      if (!W || !now) return;
+      const k = Math.max(1, Math.min(1.5, (W - 20) / 310)), H = 42 + 182 * k + 72, ox = W / 2, apart = (now.meet || 0) * (ox - 62), side = (x, d) => { const e = ox - d * 48; return [s("path.into", { d: `M${x} 3Q${x} 22 ${e} 22` }), s("path.into", { d: `M${e - d * 7} 17L${e} 22L${e - d * 7} 27` })]; };
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
+      put(svg, !apart && [side(62, 1), side(W - 62, -1)], road({ ox, oy: 42, k, names: true, ...now, apart }));
+      svg.setAttribute("aria-label", now.go < 3 ? "2つの文の「大きな」が、同じ入口から3つの層へ進む図" : `2つの「大きな」の開き。${now.goal.map((a, i) => `${i + 1}層目のあと${Math.round(a)}度`).join("、")}。次に来やすい言葉の1位は、「${now.places[0]}」の文が「${now.out[0]}」、「${now.places[1]}」の文が「${now.out[1]}」`);
+    };
+    return { el, async set({ places, ang, out, go = 3, press }, { still, from, meet } = {}) {
+      const me = ++run, was = now?.ang || ang, start = from ?? go;
+      words.forEach((b, i) => { put(b, places[i], press && s("svg.f-swap", { viewBox: "0 0 11 15", "aria-hidden": "true" }, s("path", { d: "M2 5l3.5-3.5L9 5M2 10l3.5 3.5L9 10" }))); b.disabled = !press; b.classList.toggle("l-embed-turn", !!press); b.setAttribute("aria-label", press ? `${["左", "右"][i]}の文の場所。いまは「${places[i]}」。押すと替わる` : places[i]); });
+      const show = (t) => { now = { places, goal: ang, out, go: start + (go - start) * t, ang: from == null ? ang.map((a, i) => was[i] + (a - was[i]) * t) : ang }; paint(); };
+      if (still || M.calm()) return show(1);
+      if (meet) { show(1); const slide = (t) => { now = { ...now, meet: 1 - t }; paint(); }; /* 割合で持つ。はじめは、まだ図の幅が決まっていない */ slide(0); await M.sleep(900); await glide(900, () => me === run && el.isConnected, slide); return; }
+      await glide(from == null ? 600 : 1400, () => me === run && el.isConnected, show);
+    } };
+  };
+  /** まとめの小さな図: 2つの文の場所と、道の開きと、出口の言葉 */
+  const twig = (places, ang, out) => h("div.l-embed-fork", { role: "img", "aria-label": `「${places[0]}」と「${places[1]}」の文は、出口で${Math.round(ang[2])}度開く` }, s("svg", { viewBox: "0 2 168 170", "aria-hidden": "true" }, s("text.word", { x: 18, y: 27 }, places[0]), s("text.word", { x: 150, y: 27 }, places[1]), road({ ox: 84, oy: 40, k: 0.46, ang, out }), s("text.num", { x: 147, y: 61 }, `${Math.round(ang[2])}度`)));
+
+  /** 確認テストの図: 2本の矢印。turn: それぞれの向き (度) / len: それぞれの長さ */
+  const couple = (turn, len) => h("div.l-embed-fan", s("svg", { viewBox: "0 0 96 100", width: 78, height: 81, "aria-hidden": "true" }, turn.map((a, i) => M.stroke(M.pen("couple" + a).arrow(12, 88, 12 + len[i] * Math.cos((a * Math.PI) / 180), 88 - len[i] * Math.sin((a * Math.PI) / 180), 8), i ? "ray hot" : "base"))));
 
   M.lesson("embed", {
-    goals: ["言葉が数の並び（座標）に置きかわることを説明できる", "近さが「使われ方の近さ」だと確かめる", "検索で反対の内容が混ざる理由が分かり、対処を選べる"],
+    keywords: ["埋め込み", "ベクトル", "コサイン類似度"],
+    goals: ["トークンが、数の並び（埋め込み）に置きかわることを説明できる", "2つの言葉の近さを、向きで測る方法を説明できる", "近さは「使われ方の近さ」だと、例を挙げて言える"],
+    tomorrow: ["似ている順に出る検索では、反対の内容が混じっていないかを見る。", "社内だけの呼び名は、意味を一言添えてAIに渡す。", "言葉の地図で近くに見えても、元の近さの値を確かめる。"],
 
     steps: [
+      /* ---------------------------------------------------------------- 1節 */
       {
         id: "numbers",
-        title: "一片は、96個の数になる",
-        labTitle: "表から1行を引く",
-        text: `<p>[[no:token]]で見たとおり、モデルは文章を一片の番号の並びとして受け取ります。けれども、番号そのものに意味はありません。「川」は76番で、次の77番は「お」です。</p>
-<p>そこでモデルは、番号を使って大きな表から1行を引きます。豆LLMの表は448行あり、1行に96個の数が並びます。<mark>この96個の数が、モデルにとっての「言葉」です</mark>。</p>
-<p>数の並びを[[vector|ベクトル]]、言葉に割り当てた数の並びを[[embedding|埋め込み]]といいます。言葉の置き場所を表すので、この教材では、地図の緯度と経度のように「座標」と呼びます。</p>`,
-        tasks: [
-          { id: "swap", text: "枠の付いた言葉を押して入れかえ、番号と縞の変わり方を見る" },
-          { id: "match", text: "縞の模様だけを見て、仲間の言葉を当てる（3問）" },
+        title: "トークンは96個の数になる",
+        figure: "埋め込みの表",
+        cards: [
+          { kind: "see", say: "ページの中で動く小さなモデル「豆LLM」は、[[token|トークン]]ごとに、表の1行を取り出します。" },
+          { kind: "guess", key: "swap", say: "「行きました」を「出かけました」に替えると、縞はどうなるでしょう。", options: ["ほとんど同じ", "半分ほど違う", "まるで違う"] },
+          { kind: "see", say: "「行きました」の数が大きい順に、縞を並べかえました。似た縞だけが、そろいます。" },
+          { kind: "touch", say: "いちばん上の言葉と、縞がよく似ているのはどれでしょう。押して確かめてください。", goals: [{ id: "match", t: "3問とも見つける" }] },
+          { kind: "got", say: "[[embedding|埋め込み]]は、トークンを表す<mark>数の並び</mark>です。使われ方が似た言葉は、並びも似ます。", sub: "数の並びは[[vector|ベクトル]]、個数は[[dimension|次元]]と呼びます。", big: { as: "partly", t: "次元は、GPT-2の最小モデルで768、Llama 3.1の405Bで16,384です。" }, work: "言い方の違う文書を探すなら、[[vectorsearch|ベクトル検索]]が向きます（[[no:rag]]）。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("base");
-          if (ctx.signal.aborted) return;
-          const { no, row, cos } = book(model, ctx.tok);
-          const strip = (w, label) => ui.heat({ rows: 1, cols: 96, get: (_, c) => row(w)[c], signed: true, max: 0.3, height: 26, label });
-          const slots = [["太郎", "花子", "美咲"], ["は"], ["大きな", "小さな", "白い"], ["川", "海", "畑", "市場"], ["へ"], ["行きました", "出かけました", "向かいました"], ["。"]], now = slots.map((x) => x[0]);
-          // 名前と場所は、同じ種類どうしでも縞があまり似ない。その理由を、替えたときに添える
-          const apart = { 0: "どちらも人の名前ですが、だれの話かによって続く言葉が違うので、1人ずつ違う模様になっています（4節）。", 3: "どちらも場所ですが、そこに出てくる物が違うので、模様もそれぞれ違います。" };
-          const say = h("p", { role: "status" }, "枠の付いた言葉を押すと、別の言葉に入れかわります。"), nums = h("p.note"), text = h("p.machine-text", { style: { "min-height": "0" } });
-          const paint = (hot) => put(text, now.map((w, i) => h("span", { class: i === hot ? "mine last" : null }, w)));
-          const read = (w) => (nums.textContent = `「${w}」の数は、${Array.from(row(w).slice(0, 4), near2).join("、")}、…と96個続きます。縞は、プラスの数を赤、マイナスの数を青で塗ったものです。0から離れるほど、色がはっきりします。`);
-          const rows = slots.map((ws, i) => {
-            const id = h("span.l-embed-no", no(ws[0])), bar = strip(ws[0], "96個の数に色を付けた縞");
-            const name = ws.length < 2 ? h("span.l-embed-fix", ws[0]) : ui.button(ws[0], () => {
-              const was = now[i], w = (now[i] = ws[(ws.indexOf(was) + 1) % ws.length]), c = cos(was, w);
-              name.textContent = w; id.textContent = no(w); bar.update({ get: (_, k) => row(w)[k] }); paint(i); read(w);
-              say.textContent = `「${was}」を「${w}」に替えました。引く行は${no(was)}番から${no(w)}番に変わり、縞は${c > 0.95 ? "ほとんど同じです" : c > 0.7 ? "よく似ています" : c > 0.45 ? "似た所と違う所が混ざっています" : "別の模様になりました"}。${apart[i] || ""}`;
-              ctx.done("swap");
-            }, { kind: "sub" });
-            return h("li", name, id, bar.el);
-          });
-          paint(); read("行きました");
-          /* 縞合わせ: 正解は、選択肢のうち座標がいちばん近い言葉 */
-          const rounds = [["行きました", ["魚", "出かけました", "太郎"]], ["大きな", ["会いました", "魚", "小さな"]], ["川", ["医者", "海", "花子"]]], game = h("div.guess");
-          let hits = 0;
-          const play = (k) => {
-            const [goal, opts] = rounds[k], best = opts.reduce((a, b) => (cos(goal, b) > cos(goal, a) ? b : a)), out = h("p.guess-out", { role: "status" });
-            const btns = opts.map((w, i) => {
-              const name = h("span.name", "あいう"[i]), el = h("button.l-embed-strip", { type: "button", "aria-label": `${"あいう"[i]}の縞を選ぶ`, onclick: () => {
-                btns.forEach((b, j) => { b.el.disabled = true; b.el.removeAttribute("aria-label"); put(b.name, opts[j], (opts[j] === best || j === i) && M.mark(opts[j] === best, 28)); });
-                el.classList.add("mine");
-                if (w === best) hits++;
-                const last = k === rounds.length - 1;
-                put(out, (w === best ? "当たりです。" : `選んだのは「${w}」でした。`) + `「${goal}」と「${best}」は、` + ["入れかえても文が通じるほど使われ方が似ていて、縞もほとんど同じです。", "どちらも物の前に付く言葉で、縞もよく似ています。", "似た所と違う所が混ざっていて、目では迷います。"][k] + (last ? `3問中${hits}問が当たりました。次の節では、近さを1つの数で測ります。` : ""));
-                if (last) ctx.done("match"); else game.append(h("div", ui.button("次の縞へ", () => { play(k + 1); game.querySelector("button").focus({ preventScroll: true }); })));
-              } }, name, strip(w, "縞").el);
-              return { el, name };
+        async scene(ctx) {
+          const model = await ctx.model("base"), tok = ctx.tok, B = book(model, tok), { d } = B;
+          const SAY = ["太郎", "は", "川", "へ", "行きました"], WAS = "行きました", NOW = "出かけました";
+          const QUIZ = [{ w: "ある日", list: ["本", "ある朝", "市場"], ok: 1 }, { w: "大きな", list: ["動物", "画家", "小さな"], ok: 2 }, { w: "川", list: ["海", "医者", "花子"], ok: 0 }];
+          const order = (w) => { const r = B.row(w); return Array.from({ length: d }, (_, j) => j).sort((a, b) => r[b] - r[a]); };
+
+          const table = sheet(model, tok, ctx.signal), toks = h("div.l-embed-toks"), rows = h("div.l-embed-rows"), zoom = h("div.l-embed-zoom"), live = new Map();
+          const el = F.scene("embed-numbers", toks, table.el, rows, zoom);
+          let run = 0; // 動きの番号。変わると、前の動きは止まる
+
+          /** 縞の行を並べる。by: その言葉の値の順に、どの行の縞も並べかえる。前からある行は使い回すので、縞が横に動いて並びかわる */
+          const lay = (list, by) => {
+            const seen = new Set(), at = by && [];
+            if (by) order(by).forEach((j, k) => (at[j] = k));
+            const els = list.map((x) => {
+              const key = (x.press ? "b" : "d") + x.w;
+              let r = live.get(key);
+              const first = !r;
+              if (first) { const b = band(d), name = h("span.l-embed-name"); r = { b, name, el: h(x.press ? "button" : "div", { type: x.press ? "button" : null, role: x.press ? null : "img" }, name, b.el) }; live.set(key, r); if (x === list[0]) r.el.append(h("span.l-embed-sign", { "aria-hidden": "true" }, h("i.l-embed-up", "＋"), h("i.l-embed-down", "−"))); }
+              seen.add(key);
+              if (x.press) { r.el.onclick = x.press; r.el.setAttribute("aria-disabled", String(!!x.off)); }
+              put(r.name, x.hide ? "？" : x.w, x.ok != null && M.maru(x.ok));
+              r.el.className = ["l-embed-row", x === list[0] && "top", x.base && "base", x.ok && "ok", x.dim && "dim", x.off && "off", first && x.pull && "new"].filter(Boolean).join(" ");
+              r.el.setAttribute("aria-label", (x.hide ? `縞${x.no}` : `「${x.w}」の縞`) + (by && by !== x.w ? `。「${by}」と、${d}個のうち${B.same(by, x.w)}個で、プラスとマイナスがそろう` : ""));
+              r.b.el.classList.toggle("still", first);
+              r.b.set(B.row(x.w), at);
+              if (first) requestAnimationFrame(() => r.b.el.classList.remove("still"));
+              return r.el;
             });
-            put(game, h("p.guess-q", h("span.guess-tag", `縞合わせ ${k + 1}/3`), `「${goal}」と使われ方が似ている言葉の縞は、どれでしょう。`), h("div.l-embed-game", h("div.l-embed-strip", h("span.name", goal), strip(goal, `「${goal}」の縞`).el), btns.map((b) => b.el)), out);
+            for (const [k, r] of live) if (!seen.has(k)) { r.el.remove(); live.delete(k); }
+            rows.querySelector(".wait")?.remove();
+            els.forEach((e, i) => { if (rows.children[i] !== e) rows.insertBefore(e, rows.children[i] || null); });
           };
-          play(0);
-          root.append(text, h("ul.l-embed-rows", h("li.head", h("span.l-embed-fix", "一片"), h("span", "番号"), h("span", "表から引いた96個の数")), rows), h("div", say, nums), game);
+          const wipe = () => { rows.querySelector(".wait")?.remove(); for (const r of live.values()) r.el.remove(); live.clear(); };
+          const chips = (words, sel, press) => { toks.hidden = false; put(toks, words.map((w, i) => (press ? h("button.f-tk", { type: "button", "aria-pressed": String(i === sel), "aria-label": `「${w}」の行を取り出す`, onclick: () => press(i) }, w) : h("span.f-tk", { class: i === sel ? "mine" : null }, w)))); };
+          /** 左端の6本を広げて、数と並べる */
+          const widen = (w) => { zoom.hidden = false; put(zoom, s("svg", { viewBox: `0 0 ${d} 15`, preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: `M0 0V15M6 0L${d} 15` })), F.cap("左端の6個"), h("div.l-embed-lens", { role: "img", "aria-label": `「${w}」の、はじめの6個の数。${[...B.row(w).slice(0, 6)].map(f2).join("、")}` }, [...B.row(w).slice(0, 6)].map((v) => h("span", { class: v > 0 ? "up" : "down", style: { "--a": tone(v).toFixed(2) } }, h("i"), h("small", f2(v)))))); };
+
+          /* 見る: 札の行を1つずつ取り出していく。押すと、その札で止まる */
+          const pull = (i, still) => {
+            const at = toks.contains(document.activeElement);
+            chips(SAY, i, (k) => { run++; ctx.state.sel = k; pull(k); });
+            if (at) toks.children[i].focus({ preventScroll: true });
+            table.roll(B.no(SAY[i]), still);
+            wipe(); lay([{ w: SAY[i], pull: !still }]); widen(SAY[i]);
+          };
+          const auto = async () => {
+            const me = run;
+            pull(ctx.state.sel ?? 0, true);
+            if (M.calm() || ctx.state.sel != null) return;
+            for (let i = 1; ; i = (i + 1) % SAY.length) { await M.sleep(2100); if (me !== run || ctx.signal.aborted || toks.contains(document.activeElement)) return; pull(i); }
+          };
+          /* 予想: 言葉を替えると、表が回って、2本目の縞が出る */
+          const before = () => { chips(SAY, 4); table.roll(B.no(WAS), true); lay([{ w: WAS }]); rows.append(h("div.l-embed-row.wait", { "aria-hidden": "true" }, h("span.l-embed-name", NOW))); };
+          const after = (still) => { chips([...SAY.slice(0, 4), NOW], 4); table.roll(B.no(NOW), still); lay([{ w: WAS }, { w: NOW, pull: !still }]); };
+          const tell = (k) => {
+            const same = h("b", `${B.same(WAS, NOW)}個`);
+            if (k === 0) ctx.result(`予想どおりです。${d}個のうち`, same, "で、プラスとマイナスがそろいます。");
+            else if (k === 1) ctx.result(`半分も変わりません。${d}個のうち`, same, "で、プラスとマイナスが同じです。");
+            else ctx.result(`行は離れていても、縞はほぼ同じです。${d}個のうち`, same, "で、プラスとマイナスがそろいます。");
+          };
+          /* 並べかえ: もとの順で見せてから、動かす */
+          const arrange = async () => {
+            const me = run, list = [{ w: WAS, base: true }, { w: NOW }, { w: "太郎" }];
+            table.roll(B.no(WAS), true);
+            if (!M.calm()) { lay(list); await M.sleep(900); if (me !== run || ctx.signal.aborted) return; }
+            table.sort(order(WAS)); lay(list, WAS);
+          };
+          /* さわる: 名前を隠した3本から、似た縞を選ぶ */
+          const G = (ctx.state.game ??= { q: 0, tried: [], won: 0 });
+          const board = (by) => {
+            const { w, list, ok } = QUIZ[G.q], over = G.tried.includes(ok);
+            lay([{ w, base: true }, ...list.map((x, k) => { const hit = G.tried.includes(k); return { w: x, no: k + 1, hide: !over && !hit, ok: hit ? k === ok : null, dim: over && k !== ok, off: over || hit, press: () => choose(k) }; })], by);
+          };
+          const game = async (fresh) => {
+            const me = run, { w } = QUIZ[G.q];
+            table.sort(); table.roll(B.no(w), !fresh);
+            if (!M.calm()) { board(); await M.sleep(700); if (me !== run || ctx.signal.aborted) return; }
+            table.sort(order(w)); board(w);
+          };
+          const hear = () => {
+            const { w, list, ok } = QUIZ[G.q], k = G.tried[G.tried.length - 1];
+            ctx.count("match", `${G.won}/3`);
+            if (k == null) { ctx.result(); return ctx.tools(); }
+            const same = B.same(w, list[k]);
+            if (k !== ok) return ctx.result(h("b", `「${list[k]}」`), "でした。プラスとマイナスがそろうのは", h("b", `${same}個`), "で、半分ほどです。");
+            ctx.result(h("b", `「${list[k]}」`), `でした。${d}個のうち`, h("b", `${same}個`), "で、プラスとマイナスがそろいます。");
+            if (G.q < 2) ctx.tools(F.push("次の問題", () => ahead(G.q + 1), { fill: true }));
+            else ctx.tools(F.push("もう一度", () => ahead(0), { quiet: true, icon: "replay" }));
+          };
+          const ahead = (q) => { run++; G.q = q; G.tried = []; wipe(); hear(); game(true); rows.querySelector("button")?.focus({ preventScroll: true }); }; // 押したボタンは消えるので、選んでいる場所を次の問題の1本目へ移す
+          const choose = (k) => {
+            const { w, list, ok } = QUIZ[G.q];
+            if (G.tried.includes(k) || G.tried.includes(ok)) return;
+            run++; G.tried.push(k);
+            if (k === ok) G.won = Math.max(G.won, G.q + 1);
+            table.sort(order(w)); table.roll(B.no(list[k])); board(w); hear();
+            if (G.won === 3) ctx.done("match");
+          };
+          return {
+            el,
+            to(i) {
+              run++;
+              toks.hidden = zoom.hidden = true; table.el.hidden = i === 4;
+              wipe(); table.sort();
+              if (i === 0) auto();
+              if (i === 1) { const k = ctx.guess("swap"); if (k == null) before(); else { after(true); tell(k); } }
+              if (i === 2) arrange();
+              if (i === 3) { game(false); hear(); }
+              if (i === 4) lay([{ w: "川", base: true }, { w: "海" }, { w: "医者" }], "川");
+            },
+            pick(key, k) { run++; after(false); tell(k); },
+          };
         },
-        point: `<p>一片は番号に、番号は表の1行に置きかわります。<mark>使われ方の似た言葉は、数の並びも似ています</mark>。1つの数だけを見ても、ふつう意味は読み取れません。意味は、たくさんの数の組み合わせや、ほかの言葉との位置関係に表れます。</p>
-<p>並ぶ数の個数を[[dimension|次元]]と呼びます。GPT-2のいちばん小さい型は768次元、Llama 3.1の405Bという大きな型は16,384次元です。</p>`,
+        more: { title: "1つ1つの数に、意味はあるのか", html: `<p>ふつう、1つの数だけを見ても、意味は読み取れません。「3番目は大きさ、4番目は色」のような割り当てを、人が決めてはいないからです。</p>
+<p>数は、次のトークンを当てる学習の中で、自動で決まります。意味に当たるものは、1つの数ではなく、数の組み合わせや、ほかの言葉との位置関係に表れます。だから、数を1つずつ読むのではなく、2つの並びを丸ごと比べます。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 2節 */
       {
         id: "angle",
         title: "近さを、向きで測る",
-        labTitle: "近い言葉を探す",
-        text: `<p>縞を目で見比べるのには限りがあります。そこで、2つの言葉の近さを1つの数にします。</p>
-<p>「右へ3、上へ4」のように、2個の数は紙の上の矢印になります。96個の数も、同じように1本の矢印と考えられます。<mark>2本の矢印の向きがそろっているほど、近い言葉</mark>とみなします。</p>
-<p>同じ向きなら1、直角なら0です。この数を[[cosine|コサイン類似度]]と呼びますが、ここでは「近さ」と書きます。まず、「大きな」にいちばん近い言葉を予想してください。</p>`,
-        tasks: [
-          { id: "guess", text: "「大きな」にいちばん近い言葉を予想して、確かめる" },
-          { id: "open", text: "棒を押して、近さが下がると矢印がどう開くかを見る" },
-          { id: "against", text: "反対の意味なのに近い組を、もう1つ見つける" },
+        figure: "2本の矢印と影",
+        cards: [
+          { kind: "see", say: "96個の数を、1本の矢印と見なします。開きが小さいほど影が長く、近い言葉です。" },
+          { kind: "guess", key: "near", say: "豆LLMで、「大きな」にいちばん近い言葉はどれでしょう。", options: ["赤い", "小さな", "魚"] },
+          { kind: "touch", say: "反対の意味の言葉を4組、並べました。押して、近さを比べてください。", goals: [{ id: "far", t: "遠い1組を見つける" }] },
+          { kind: "got", say: "近さは、矢印の<mark>向きのそろい方</mark>で測ります。その値が[[cosine|コサイン類似度]]です。", sub: "反対の意味でも近い理由は、次の節で見ます。", big: { as: "same", t: "検索用の埋め込みも、ふつうこの値で比べます。反対語が近くなることも、知られています。" }, work: "検索には反対の内容も混じりうるので、承認か却下かは項目で絞り込みます。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("base");
-          if (ctx.signal.aborted) return;
-          const { row, near } = book(model, ctx.tok);
-          // 調べる言葉と、いちばん近い言葉の、どちらも入る文。すべて学習データにある言い回し
-          const slot = {
-            大きな: ["川で太郎は", "魚をつりました。"], いいですよ: ["「", "」と花子は答えました。"], 行きました: ["ある日、健太は山へ", "。"], りんご: ["市場で美咲は", "を買いました。"],
-            川: ["太郎は", "で魚をつりました。"], 太郎: ["ある日、", "は森へ行きました。"], とても: ["花子は", "喜びました。", "花子は", "笑いました。"],
+        async scene(ctx) {
+          const model = await ctx.model("base"), B = book(model, ctx.tok);
+          const PAIRS = [["大きな", "小さな"], ["いいですよ", "だめです"], ["夏の日", "冬の日"], ["喜びました", "泣きました"]], FAR = 3, OPT = ["赤い", "小さな", "魚"], ANSWER = 1;
+          const rays = fan(), note = F.cap("本物の角度は、「大きな」との開きだけ"), tiles = h("div.l-embed-pairs", { role: "group", "aria-label": "反対の意味の組" }), sum = h("div.l-embed-three");
+          const el = F.scene("embed-angle", rays.el, note, tiles, sum);
+          const G = (ctx.state.pairs ??= { seen: [0], at: 0 }); // 「大きな」「小さな」は前のカードで測ったので、比べる相手として、はじめから置く
+          let run = 0;
+
+          /* 見る: 「川」に対して、「海」と「花子」を行き来する */
+          const sway = async () => {
+            const me = run;
+            rays.set("川", [{ w: "海", c: B.cos("川", "海"), hot: true }], { still: true });
+            if (M.calm()) return;
+            for (let i = 1; ; i++) { await M.sleep(2300); if (me !== run || ctx.signal.aborted) return; const w = ["海", "花子"][i % 2]; rays.set("川", [{ w, c: B.cos("川", w), hot: true }]); }
           };
-          const fan = arrows(), bars = ui.bars({ show: near2, label: "近い言葉" }), say = h("p", { role: "status" }), fit = h("div.l-embed-slot");
-          let base, list, sel;
-          const paint = () => {
-            const { w, c } = list[sel], wider = deg(c) - deg(list[0].c);
-            fan.update(base, list, sel);
-            bars.update(list.map((x, i) => ({ label: x.w, value: x.c, hot: i === sel, onClick: () => { sel = i; paint(); if (i) ctx.done("open"); } })), { max: 1 });
-            say.textContent = `「${base}」と「${w}」の近さは${near2(c)}で、矢印の開きは${deg(c)}度です。` + (sel ? (wider ? `「${list[0].w}」のときより、${wider}度大きく開きました。` : `開きは「${list[0].w}」のときと、ほとんど同じです。`) : "");
+          const reveal = (still) => { note.hidden = false; rays.set("大きな", OPT.map((w, i) => ({ w, c: B.cos("大きな", w), hot: i === ANSWER })), { still, from: 0 }); };
+          const tell = (k) => {
+            const near = B.cos("大きな", "小さな"), mine = B.cos("大きな", OPT[k]);
+            if (k === ANSWER) ctx.result("予想どおり、反対の意味の", h("b", `「小さな」${f2(near)}`), "が、いちばん近い言葉です。");
+            else ctx.result(h("i", `「${OPT[k]}」`), `は${f2(mine)}。反対の意味の`, h("b", `「小さな」${f2(near)}`), "が、もっと近い言葉です。");
           };
-          const pick = (w) => {
-            base = w; list = near(row(w), 5, w); sel = 0; paint();
-            const [a, b, a2 = a, b2 = b] = slot[w], it = (cls, x) => h("b", { class: cls }, x);
-            put(fit, h("p.note", `いちばん近い「${list[0].w}」とは、学習データの中で同じような所に出てきます。`), h("p", a, it("a", w), b), h("p", a2, it("b", list[0].w), b2));
-            if (w === "いいですよ") ctx.done("against");
+          const show = (still) => { const [a, b] = PAIRS[G.at]; rays.set(a, [{ w: b, c: B.cos(a, b), hot: true }], { still }); };
+          const board = () => {
+            const at = [...tiles.children].indexOf(document.activeElement);
+            put(tiles, PAIRS.map(([a, b], i) => { const c = B.cos(a, b), seen = G.seen.includes(i); return h("button.l-embed-pair", { type: "button", "aria-pressed": String(G.at === i), "aria-label": `「${a}」と「${b}」の近さを測る${seen ? `。近さ${f2(c)}` : ""}`, onclick: () => measure(i) }, h("span", a), h("span", b), h("b", { class: seen ? null : "yet" }, seen ? f2(c) : "？")); }));
+            if (at >= 0) tiles.children[at].focus({ preventScroll: true });
           };
-          const more = h("div.stack", { hidden: true }, ui.seg({ label: "調べる言葉", options: Object.keys(slot), onChange: pick }).el, h("div.split", h("div.group", fan.el, h("p.note", "細い線は、残りの4つの言葉です。どの線も、青い矢印との開きを計算どおりに描いています。")), h("div.group", h("h4", "近い順に5つ"), bars.el)), say, fit);
-          root.append(h("p.machine-text", { style: { "min-height": "0" } }, "川で太郎は", h("span.mine.last", "大きな"), "魚をつりました。"), ui.guess({
-            q: "豆LLMの座標で、「大きな」にいちばん近い言葉はどれでしょう。",
-            options: ["丸い", "小さな", "魚"],
-            reveal: (i) => { more.hidden = false; pick("大きな"); ctx.done("guess"); return `${i === 1 ? "そのとおり、" : ""}いちばん近いのは「${list[0].w}」です。意味は反対ですが、「大きな」と同じ所に入る言葉です。`; },
-          }), more);
+          const hear = () => {
+            if (!G.moved) return ctx.result(); // 押す前は、カードの文を見せておく
+            const [a, b] = PAIRS[G.at], c = B.cos(a, b), ang = Math.round(degree(c));
+            if (G.at === FAR) ctx.result(h("i", `「${a}」「${b}」`), "は", h("b", f2(c)), "。開きは", h("b", `${ang}度`), "で、直角に近い向きです。");
+            else ctx.result(h("i", `「${a}」「${b}」`), "は", h("b", f2(c)), "。反対の意味なのに、近い組です。");
+          };
+          function measure(i) {
+            run++; G.at = i; G.moved = true;
+            if (!G.seen.includes(i)) G.seen.push(i);
+            show(); board(); hear();
+            if (i === FAR) ctx.done("far");
+          }
+          return {
+            el,
+            to(i) {
+              run++;
+              rays.el.hidden = i === 3; note.hidden = true; tiles.hidden = i !== 2; sum.hidden = i !== 3;
+              if (i === 0) sway();
+              if (i === 1) { const k = ctx.guess("near"); if (k == null) rays.set("大きな", [], { still: true }); else { reveal(true); tell(k); } }
+              if (i === 2) { show(true); board(); hear(); }
+              if (i === 3 && !sum.children.length) put(sum, [[0, "同じ向き"], [60, "60度"], [90, "直角"]].map(([a, t]) => tiny(a, t)));
+            },
+            pick(key, k) { run++; reveal(false); tell(k); },
+          };
         },
-        point: `<p>座標が近いのは、<mark>同じような文脈に出てくる言葉</mark>です。意味が同じとは限らず、反対の意味の言葉も近くなります。単語の座標の研究でも、反対語は似た意味の言葉と見分けにくいことが知られています。</p>
-<p>仕事で「承認された案件」に近い文書を探すと、「却下された案件」が上位に混ざることがあります。承認か却下かのように、はっきり決まる条件は、近さに任せず項目で絞り込みましょう。</p>`,
-        more: { title: "「王−男＋女」は、女王になるのか", html: `<p>単語の座標で「王」から「男」を引いて「女」を足すと、「女王」の座標にいちばん近くなる。2013年の論文が紹介して、有名になった例です。</p><p>ただし、このとき計算に使った3語（王・男・女）は、答えの候補から外しています。外さないと、答えが「王」に戻ってしまうことが多いのです。同じ形の問題を約2万問解いた検証では、正答率は3語を外すと74%、外さないと21%でした。「言葉の意味は足し算と引き算で計算できる」と言うには、この条件を添える必要があります。</p>` },
+        more: { title: "女王は「王−男＋女」か", html: `<p>埋め込みで「王」から「男」を引いて「女」を足すと、「女王」にいちばん近くなる、という有名な例があります。ただし、計算に使った3語を、答えの候補から外したときの話です。</p>
+<p>同じ形の問題を約2万問集めた試験の正答率は、3語を外すと0.74、外さないと0.21でした（word2vecでの検証、2020年）。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 3節 */
       {
         id: "why",
         title: "近さは、使われ方から生まれる",
-        labTitle: "近い理由を探す",
-        text: `<p>モデルは、猫もみかんも見たことがありません。手がかりは、学習で読んだ文章だけです。それなのに、どうして近い言葉が決まるのでしょうか。</p>
-<p>もとになっているのは、<mark>「似た文脈に出てくる言葉は、意味も似ている」</mark>という言語学の考えです。どんな言葉と一緒に出てくるかを、意味の手がかりにします。</p>
-<p>実験の表には、豆の村の16人のうち6人の紹介が並んでいます。言葉を押すと、その言葉に近いものほど、はっきりと赤くなります。赤い所の並び方に注目してください。</p>`,
-        tasks: [
-          { id: "why", text: "「猫」に「みかん」が近い理由を当てる" },
-          { id: "press", text: "表の言葉を3つ押して、縦と横の色の付き方を見る" },
-          { id: "who", text: "自分の行に色が付かない人を見つけて、名前を押す" },
+        figure: "穴のあいた4つの文",
+        cards: [
+          { kind: "see", say: "豆LLMの学習データに、「花子は画家です」は333回、「花子は農家です」は0回です。" },
+          { kind: "guess", key: "near", say: "学習のあと、「画家」にいちばん近くなった言葉はどれでしょう。", options: ["農家", "栗", "豆腐"] },
+          { kind: "touch", say: "2つの言葉を続けて押してください。線が太いほど、近い組です。", goals: [{ id: "far", t: "遠い2組を見つける" }] },
+          { kind: "got", say: "近さは、意味ではなく、<mark>学習データでの使われ方</mark>から生まれます。", sub: "「大きな」と「小さな」も、文の同じ穴に入ります。", big: { as: "partly", t: "文章が大量なら、意味の似た言葉が近くなります。" }, work: "学習データにない社内の呼び名は、意味を添えて渡します。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("base");
-          if (ctx.signal.aborted) return;
-          const { cos } = book(model, ctx.tok), W = M.data.world, FROM = 0.45, FULL = 0.75; // 色が付き始める近さと、最もはっきりする近さ
-          const who = ["太郎", "花子", "健太", "直子", "五郎", "正男"], kinds = ["job", "food", "pet"], times = (n) => W.tierCount[W.tier[n]], seen = new Set();
-          const say = h("p", { role: "status" }), proof = h("div.stack", { hidden: true });
-          const names = who.map((n) => h("button", { type: "button", onclick: () => ask(n) }, n));
-          const cells = who.flatMap((n) => kinds.map((k) => { const w = W.facts[n][k], v = h("small"), el = h("button", { type: "button", onclick: () => { color(w, n); seen.add(w); if (seen.size > 2) ctx.done("press"); } }, w, v); return { n, k, w, v, el }; }));
-          const color = (w, n) => {
-            for (const x of cells) {
-              const c = cos(w, x.w), me = x.w === w;
-              x.el.setAttribute("aria-pressed", me); x.v.textContent = me ? "選択中" : near2(c);
-              x.el.style.setProperty("--w", me ? 0 : Math.max(0, Math.min(1, (c - FROM) / (FULL - FROM))).toFixed(2));
+        async scene(ctx) {
+          const model = await ctx.model("base"), B = book(model, ctx.tok);
+          const WORDS = ["画家", "栗", "農家", "豆腐"], OPT = [2, 1, 3], WIRE = [2, 0, 4], near = LINKS.map(([a, b]) => B.cos(WORDS[a], WORDS[b])), name = (i) => `「${WORDS[i]}」`;
+          const G = (ctx.state.links ??= { seen: [], hot: null, from: null });
+          let run = 0;
+          const TALK = { who: ["花子は", "太郎は"], tail: ["です", "が好きです"], words: WORDS, times: COUNT, near }, fr = frames({ ...TALK, onPick: (i) => press(i) });
+          const sum = h("div", { hidden: true }), el = F.scene("embed-why", fr.el, sum);
+
+          /* 見る: 回数を数え上げる。そのあと、仕事の2語を入れちがいにはめて、戻す */
+          const rise = async () => {
+            const me = run, alive = () => me === run && !ctx.signal.aborted;
+            if (!(await glide(900, alive, (t) => fr.paint({ count: t, heap: true, lock: true }))) || M.calm()) return;
+            for (let swap = true; ; swap = !swap) { await M.sleep(2300); if (!alive()) return; fr.paint({ count: 1, swap, heap: true, lock: true }); }
+          };
+          const answer = () => fr.paint({ count: 1, wires: WIRE, hot: 0, on: [0], lock: true });
+          const tell = (k) => {
+            const top = h("b", `${name(1)}${f2(near[0])}`);
+            if (OPT[k] === 1) ctx.result("予想どおり、", top, `がいちばんです。同じ仕事の${name(2)}は`, h("b", f2(near[2])), "でした。");
+            else if (OPT[k] === 2) ctx.result(h("i", name(2)), "は", h("b", f2(near[2])), "。同じ仕事の言葉よりも、", top, "のほうが近い言葉です。");
+            else ctx.result(h("i", name(3)), "は", h("b", f2(near[4])), "で、3つの中でいちばん遠い言葉です。いちばん近いのは、", top, "です。");
+          };
+          const board = () => fr.paint({ count: 1, wires: G.seen, hot: G.hot, ring: true, on: G.from != null ? [G.from] : G.hot != null ? LINKS[G.hot] : [] });
+          const hear = () => {
+            const far = G.seen.filter((k) => k > 3).length;
+            ctx.count("far", `${far}/2`);
+            if (G.from != null) return ctx.result(h("i", name(G.from)), "と比べる、もう1つの言葉を押してください。");
+            if (G.hot == null) return ctx.result();
+            const k = G.hot, [a, b] = LINKS[k], pair = [h("i", `${name(a)}${name(b)}`), "は", h("b", f2(near[k]))];
+            if (k < 2) ctx.result(...pair, `。どちらも「${["花子は", "太郎は"][k]}」の文に出てきます。`);
+            else if (k < 4) ctx.result(...pair, `。どちらも「${["＿です", "＿が好きです"][k - 2]}」の穴に入ります。`);
+            else ctx.result(...pair, "。共通の言葉がない、遠い組です。");
+          };
+          function press(i) {
+            run++;
+            if (G.from == null) { G.from = i; G.hot = null; }
+            else if (G.from === i) G.from = null;
+            else {
+              const k = LINKS.findIndex(([a, b]) => (a === G.from && b === i) || (a === i && b === G.from));
+              G.from = null; G.hot = k;
+              if (!G.seen.includes(k)) G.seen.push(k);
             }
-            names.forEach((b) => b.setAttribute("aria-pressed", "false"));
-            const to = (list) => list.filter((x) => x.w !== w).map((x) => ({ w: x.w, c: cos(w, x.w) })).sort((a, b) => b.c - a.c), mine = cells.filter((x) => x.n === n), k = mine.find((x) => x.w === w).k;
-            const [a, b] = to(mine), [same] = to(cells.filter((x) => x.k === k)), other = a.c < FROM && who.find((q) => q !== n && W.facts[q][k] === w);
-            say.textContent = `${n}の行では、「${a.w}」が${near2(a.c)}、「${b.w}」が${near2(b.c)}${a.c < FROM ? "で、色が付きません。" : "です。"}` + (other ? `「${w}」は${other}の紹介にも出てくるので、${other}の行のほうが赤くなっています。` : `同じ列でいちばん近いのは「${same.w}」の${near2(same.c)}です。`);
-          };
-          const ask = (n) => {
-            names.forEach((b, i) => b.setAttribute("aria-pressed", who[i] === n));
-            const f = kinds.map((k) => W.facts[n][k]), [top] = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => ({ a: f[i], b: f[j], c: cos(f[i], f[j]) })).sort((x, y) => y.c - x.c);
-            if (times(n)) { say.textContent = `${n}の行では、「${top.a}」と「${top.b}」の近さが${near2(top.c)}あります。どちらかの言葉を押すと、${n}の行に色が付きます。別の人を探してください。`; return; }
-            names.forEach((b, i) => put(b, who[i], h("small", fmt.int(times(who[i])) + "回")));
-            say.textContent = `見つかりました。名前の下の数は、紹介文が学習データに出てきた回数です。${n}の紹介は0回でした。${f[0]}で${f[2]}を飼っているという設定はあっても、モデルはそれを読んだことがありません。`;
-            proof.hidden = false;
-            ctx.done("who");
-          };
-          /* 16人全員で確かめる: 同じ人の仕事・好物・動物の近さの平均を、紹介の回数ごとに出す */
-          const sums = W.tierCount.map(() => []), rest = [];
-          for (const [p, q] of [["job", "food"], ["job", "pet"], ["food", "pet"]]) for (const a of W.values[p]) for (const b of W.values[q]) {
-            const own = W.names.filter((n) => W.facts[n][p] === a && W.facts[n][q] === b).map((n) => W.tier[n]);
-            (own.length ? sums[Math.min(...own)] : rest).push(cos(a, b));
+            board(); hear();
+            if (G.seen.includes(4) && G.seen.includes(5)) ctx.done("far");
           }
-          const mean = (x) => x.reduce((a, b) => a + b, 0) / x.length;
-          proof.append(h("div.group", h("h4", "16人全員で確かめると"), h("p.note", "同じ人の仕事・好物・動物どうしの近さを、紹介の回数ごとに平均しました。"), ui.bars({ rows: W.tierCount.map((t, i) => ({ label: `紹介${fmt.int(t)}回`, value: mean(sums[i]) })), show: near2, label: "紹介の回数ごとの近さの平均" }).el, h("p.note", `だれの紹介でも組にならない2語の平均は${near2(mean(rest))}です。紹介が0回なら、無関係な2語と変わりません。`)));
-          root.append(ui.guess({
-            q: "「猫」には、「犬」より「みかん」のほうが近くなりました。なぜでしょう。",
-            options: ["直子の紹介に、どちらも出てくるから", "猫はみかんが好きだから", "どちらも丸い形だから"],
-            reveal: (i) => { ctx.done("why"); return (i ? "好みや形は、文章に書かれていなければ分かりません。" : "そのとおりです。") + "学習データに「直子は猫を飼っています」「直子はみかんが好きです」という文があり、どちらも直子の話に出てくる言葉として近づきました。表のほかの言葉も押してください。"; },
-          }), h("div.group", h("table.l-embed-cross", h("thead", h("tr", h("th", "名前"), [["仕事"], ["好きな", "食べ物"], ["飼っている", "動物"]].map(([p, q]) => h("th", p, q && [h("wbr"), q])))), h("tbody", who.map((n, i) => h("tr", h("th", names[i]), cells.filter((x) => x.n === n).map((x) => h("td", x.el)))))), h("p.note", `数字は近さです。${FROM}を超えると赤くなり、近いほど色がはっきりします。`)), say, proof);
-          color("猫", "直子");
+          return {
+            el,
+            to(i) {
+              run++;
+              fr.el.hidden = i === 3; sum.hidden = i !== 3;
+              if (i === 0) rise();
+              if (i === 1) { const k = ctx.guess("near"); if (k == null) fr.paint({ count: 1, wait: WIRE, on: [0], lock: true }); else { answer(); tell(k); } }
+              if (i === 2) { board(); hear(); }
+              if (i === 3 && !sum.children.length) { const all = frames(TALK); put(sum, all.el); all.paint({ wires: [0, 1, 2, 3, 4, 5], name: ["同じ人", "同じ人", "同じ穴", "同じ穴", "", ""] }); }
+            },
+            pick(key, k) { run++; answer(); tell(k); },
+          };
         },
-        point: `<p>表の縦の列で近いのは、同じ所に入る言葉です（「〜を飼っています」の猫と犬）。横の行で近いのは、同じ人の話に出てくる言葉です（直子の猫とみかん）。どちらも<mark>読んだ文章の中での使われ方</mark>から生まれました。</p>
-<p>そのため、学習データの偏りも、近さに写り込みます。「猫」と「みかん」が近いのは、豆の村の文章でだけ通じる話です。近さの数字を使うときは、何を読んで作られた座標なのかを確かめてください。</p>`,
+        more: { title: "一度も書かれなかった人で、確かめる", html: `<p>学習データは、架空の「豆の村」の話です。村の設定では、正男は栗が好きな大工ですが、そう書いた文は1つもありません。「大工」と「栗」の近さは0.24で、共通の言葉がない組と同じくらいでした。</p>
+<p>仕事・食べ物・動物・場所の32語で、すべての組を平均しても同じです。同じ人の話に出るか、同じ穴に入る組は0.46、どちらでもない組は0.20でした。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 4節 */
       {
         id: "grow",
         title: "言葉の地図が育つ",
-        labTitle: "地図が育つ様子を見る",
-        text: `<p>座標の数は、人が決めて書き込んだものではありません。学習を始める前は、でたらめな数です。次の一片を当てる練習をくり返すうちに、当てやすくなる場所へ少しずつ動いていきます。</p>
-<p>96個の数は、そのままでは紙に描けません。そこで、点がいちばん広がって見える向きから、平らな影を写します。この写し方を[[pca|主成分分析]]と呼びます。<mark>影の上では近くても、もとの座標では離れていることがあります</mark>。</p>
-<p>豆LLMを6,000回まで学習させたときの記録で、46語がどう分かれるかを見てください。</p>`,
-        tasks: [
-          { id: "split", text: "色ごとに分かれる回数を予想し、つまみを動かして確かめる" },
-          { id: "end", text: "6,000回まで進めて、図の上でだけ近い2語を確かめる" },
-          { id: "turn", text: "点を押して、いちばん近い言葉が別の種類に変わる語を見つける" },
+        figure: "46語の地図",
+        cards: [
+          { kind: "see", say: "学習する前の「言葉の地図」です。点1つが1語で、96個の数を平面に写しました。" },
+          { kind: "guess", key: "when", say: "学習は6,000回くり返します。仲間ごとに分かれるのは、何回目ごろでしょう。", options: ["60回目", "600回目", "6,000回目"] },
+          { kind: "touch", say: "つまみで学習を進めてください。「画家」にいちばん近い言葉が、替わっていきます。", goals: [{ id: "meet", t: "「栗」に替わる回を見つける" }] },
+          { kind: "got", say: "学習が進むと、<mark>仲間どうしが集まります</mark>。細かな近さは、そのあとに決まります。", sub: "図は[[pca|主成分分析]]で写すので、近さはずれます。", big: { as: "same", t: "大きなモデルの埋め込みも、でたらめな数から始まり、学習の中で決まります。" }, work: "「言葉の地図」は、点の近さだけで決めず、元の近さの値も確かめます。" },
         ],
-        async lab(root, ctx) {
-          await ui.wait(root, M.load("data/embeds.js"), "座標の記録を読み込んでいます");
-          if (ctx.signal.aborted) return;
-          const X = M.data.embeds, n = X.words.length, last = X.steps.length - 1, S = readSteps(X), inner = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0);
-          const name = (i) => X.words[i][0], kind = (i) => ({ 好きな食べ物: "食べ物" })[X.words[i][1]] || X.words[i][1], team = X.words.map((_, i) => ({ 名前: 0, 動物: 0, 場所: 1 })[kind(i)] ?? 2);
-          // 近さは、いつも96個の数で計算する
-          const near = S.map((U) => U.map((x, i) => U.map((y, j) => [j, inner(x, y)]).filter(([j]) => j !== i).sort((a, b) => b[1] - a[1]).slice(0, 3)));
-          const mates = near.map((N) => N.filter(([[j]], i) => team[i] === team[j]).length);
-          const close = (k, ok) => { let t = 0, m = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (ok(i, j)) { t += inner(S[k][i], S[k][j]); m++; } return t / m; };
-          const people = (k) => close(k, (i, j) => kind(i) === "名前" && kind(j) === "名前");
-          // 仕事と食べ物の組。own が真なら、同じ人の紹介に出てくる組だけ
-          const W = M.data.world, pairs = (k, own) => close(k, (i, j) => [kind(i), kind(j)].sort().join() === ["仕事", "食べ物"].sort().join() && own === W.names.some((q) => W.tierCount[W.tier[q]] && [name(i), name(j)].every((w) => Object.values(W.facts[q]).includes(w))));
-          // 影の写し方は回ごとに選び直し、となりの回と向きをそろえる
-          const pca = S.map((U) => M.pca(U, 2)), flat = S.map((U, k) => U.map(pca[k].project)), shown = S.map((U, k) => share(U, pca[k]));
-          const avg = (P, g, k) => P.reduce((t, p, i) => t + (team[i] === g ? p[k] : 0), 0), fx = avg(flat[last], 0, 0) > 0 ? -1 : 1, fy = avg(flat[last], 1, 1) > 0 ? -1 : 1;
-          flat[last] = flat[last].map(([x, y]) => [x * fx, y * fy]);
-          for (let k = last - 1; k >= 0; k--) flat[k] = turn(flat[k], flat[k + 1]);
-          // 最後の図でいちばん近く見えるのに、もとの座標では近くない2語
-          let fake = { q: 9 };
-          for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const c = inner(S[last][i], S[last][j]), q = Math.hypot(flat[last][i][0] - flat[last][j][0], flat[last][i][1] - flat[last][j][1]); if (c < 0.25 && q < fake.q) fake = { q, i, j, c }; }
+        async scene(ctx) {
+          await M.load("data/embeds.js");
+          if (ctx.signal.aborted) return { el: h("div"), to() {} };
+          const H = history(), no = (w) => H.words.indexOf(w), WHO = no("画家"), GOAL = no("栗"), SHOW = ["川", "海", "画家", "栗"].map(no), SPLIT = 2; // SPLIT: 60回目 (46語とも、いちばん近い言葉が同じ仲間になる)
+          const count = h("b"), step = h("p.l-embed-step", "学習の回数", count), map = atlas({ words: H.words, team: H.team, onPick: (i) => look(i) }), key = legend(), sum = h("div.l-embed-three");
+          const G = (ctx.state.grow ??= { at: SPLIT, who: WHO });
+          const slide = ui.slider({ label: "学習の回数", min: 0, max: H.steps.length - 1, step: 1, value: G.at, show: (v) => `${fmt.int(H.steps[v])}回`, onInput: (v) => { run++; G.at = v; G.moved = true; board(); hear(); } });
+          const el = F.scene("embed-grow", step, map.el, key, slide.el, sum);
+          let run = 0;
 
-          const turned = (i) => kind(near[3][i][0][0]) === kind(i) && kind(near[last][i][0][0]) !== kind(i);
-          let at = 0, sel = -1, guess = -1;
-          const map = cloud({ words: X.words.map((x) => x[0]), team, onPick: (i) => choose(i) }), log = h("div.group.l-embed-see"), under = h("p.note");
-          const a = ui.stat("いちばん近い言葉が同じ色", ""), b = ui.stat("同じ色どうしの近さの平均", ""), say = h("p", { role: "status" });
-          const talk = () => [
-            "学習前です。数はでたらめなので、色が混ざっています。",
-            "20回では、同じ色どうしが少し近づきました。まだ混ざっています。",
-            `60回で、${n}語すべてのいちばん近い言葉が同じ色になりました。${guess === 0 ? "予想どおりです。" : guess > 0 ? "予想より早く分かれました。" : ""}`,
-            `200回では、同じ色どうしが固まっています。人の名前どうしの近さは平均${near2(people(3))}で、まだほとんど区別がありません。`,
-            `600回では、名前どうしの近さが平均${near2(people(4))}まで下がりました。だれの名前なのかを区別し始めています。`,
-            `2,000回では、仕事と食べ物のうち、同じ人の話に出る組が近いまま残りました。近さの平均は${near2(pairs(5, true))}で、ほかの組は${near2(pairs(5, false))}です。`,
-            `6,000回です。1語ごとに違う場所を持ちました。ただし、図で重なって見える「${name(fake.i)}」と「${name(fake.j)}」も、もとの座標での近さは${near2(fake.c)}しかありません。`,
-          ][at];
-          /** 選んだ語の、200回と最後の「いちばん近い言葉」から言えること。p と q は、その2語 */
-          const trace = (i, p, q) => {
-            const intro = (...ws) => W.names.filter((x) => ws.every((w) => Object.values(W.facts[x]).includes(w))).sort((x, y) => W.tier[x] - W.tier[y])[0], count = (x) => W.tierCount[W.tier[x]], both = intro(name(i), name(q));
-            if (turned(i)) return `200回では同じ${kind(i)}の「${name(p)}」が、6,000回では${kind(q)}の「${name(q)}」がいちばん近くなりました。${both && count(both) ? `「${name(i)}」と「${name(q)}」は、どちらも${both}の紹介に出てくる言葉です。先に種類を、あとから「だれの話か」を学びました。` : "先に種類を、あとから使われ方の細かな違いを学んだ跡です。"}`;
-            if (team[i] === 2) return `6,000回でも、いちばん近いのは同じ${kind(i)}の「${name(q)}」です。「${name(i)}」が出てくる紹介は、いちばん多い人でも${count(intro(name(i)))}回しかありません。ほかの仕事や食べ物の点も調べてください。`;
-            return `いちばん近いのは、200回でも6,000回でも、${kind(i)}の仲間です。仕事や食べ物の点も調べてください。`;
+          /** 名札つきの地図 (見る・予想する) */
+          const open = (k, still) => { count.textContent = `${fmt.int(H.steps[k])}回`; return map.set({ P: H.at[k].map, names: SHOW, h: 262, lock: true }, still); };
+          const split = async () => { const me = run; for (let k = 1; k <= SPLIT; k++) { await open(k); if (me !== run || ctx.signal.aborted) return; } };
+          const tell = (k) => {
+            const all = h("b", "46語とも");
+            if (k === 0) ctx.result("予想どおり、60回目にはもう分かれています。", all, "、いちばん近い言葉が同じ仲間です。");
+            else if (k === 1) ctx.result("もっと早く、60回目には分かれています。", all, "、いちばん近い言葉が同じ仲間です。");
+            else ctx.result("全体の1%、60回目には分かれています。", all, "、いちばん近い言葉が同じ仲間です。");
           };
-          const show = () => {
-            map.update(flat[at], sel, sel < 0 ? [] : near[at][sel].map(([j]) => j), at === last ? [fake.i, fake.j] : []);
-            a.set(`${n}語中${mates[at]}語`); b.set(near2(close(at, (i, j) => team[i] === team[j]))); say.textContent = talk();
-            under.textContent = `この影に写っているのは、点の散らばりの${fmt.pct(shown[at], 0)}です。残りは図に出ていません。`;
-            if (sel < 0) return put(log, h("p.note", "点を押すと、その言葉にいちばん近い言葉の移り変わりが出ます。"));
-            const [p, q] = [near[3][sel][0][0], near[last][sel][0][0]];
-            put(log, h("h4", `「${name(sel)}」（${kind(sel)}）にいちばん近い言葉`), h("ol.l-embed-log", X.steps.map((t, k) => { const [j] = near[k][sel][0]; return h("li", { class: k === at ? "on" : null }, h("small", fmt.int(t) + "回"), dot(team[j]), name(j)); })),
-              h("p", trace(sel, p, q)));
+          /** 調べている語と、いちばん近い語 (さわる) */
+          const board = (still) => map.set({ P: H.at[G.at].map, base: G.who, near: H.at[G.at].near[G.who], h: 226 }, still);
+          const hear = () => {
+            if (!G.moved) return ctx.result(); // さわる前は、カードの文を見せておく
+            const { j, c } = H.at[G.at].near[G.who], n = H.steps[G.at], top = h("b", `「${H.words[j]}」${f2(c)}`);
+            if (G.who !== WHO) { ctx.result(h("i", `「${H.words[G.who]}」`), "にいちばん近い言葉は、", top, "です。"); return ctx.tools(F.push("「画家」に戻す", () => { look(WHO); map.el.querySelector("svg").focus({ preventScroll: true }); }, { quiet: true, icon: "undo" })); }
+            ctx.tools();
+            if (j !== GOAL) return ctx.result("いちばん近いのは、", top, n === 0 ? "。学習する前なので、偶然です。" : G.at < SPLIT ? "。まだ仲間に分かれていません。" : "。どちらも仕事の言葉です。");
+            const first = H.at.findIndex((x) => x.near[WHO].j === GOAL) === G.at;
+            ctx.result("いちばん近いのは、", top, first ? "。同じ人の話に出る言葉に替わりました。" : "。もっと前の回でも、「栗」でした。");
+            if (first) ctx.done("meet");
           };
-          const go = (k) => { at = k; show(); if (k >= 2) ctx.done("split"); if (k === last) ctx.done("end"); };
-          const choose = async (i) => {
-            sel = i; pick.set(name(i)); show();
-            if (turned(i)) ctx.done("turn");
-            await M.frame(); log.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" }); // 記録が下のバーに隠れていれば、見える所まで送る
+          function look(i) { run++; G.who = i; G.moved = true; board(true); hear(); }
+          return {
+            el,
+            to(i) {
+              run++;
+              step.hidden = i > 1; slide.el.hidden = i !== 2; map.el.hidden = i === 3; sum.hidden = i !== 3;
+              if (i === 0) open(0, true);
+              if (i === 1) { const k = ctx.guess("when"); open(k == null ? 0 : SPLIT, true); if (k != null) tell(k); }
+              if (i === 2) { slide.set(G.at); board(true); hear(); }
+              if (i === 3 && !sum.children.length) put(sum, [0, SPLIT, H.steps.length - 1].map((k) => mini(H, k)));
+            },
+            pick(key, k) { run++; split(); tell(k); },
           };
-          const slide = ui.slider({ label: "学習した回数", min: 0, max: last, step: 1, value: 0, show: (v) => fmt.int(X.steps[v]) + "回", ends: ["学習前", "学習後"], onInput: go });
-          const play = ui.player({ start: "0回から動かす", delay: 1100, step: () => { slide.set(at === last || !play.moved ? 0 : at + 1, true); play.moved = true; return at < last; }, onState: (on) => { if (!on && play) play.moved = false; } });
-          const pick = ui.select({ label: "点を名前で選ぶ", options: ["（選んでいません）", ...X.words.map((x) => x[0])], onChange: (w) => { const i = X.words.findIndex((x) => x[0] === w); if (i >= 0) return choose(i); sel = -1; show(); } });
-          const tools = h("div.stack", { hidden: true }, log, ui.row(slide, play), h("div.stats", a.el, b.el), say, ui.row(pick));
-          root.append(ui.guess({
-            q: "下の図は、学習前の46語です。色ごとに分かれるのは、何回目くらいでしょう。",
-            options: ["60回ころ", "600回ころ", "最後の6,000回"],
-            reveal: (i) => { guess = i; tools.hidden = false; show(); return `図の下のつまみで確かめてください。「いちばん近い言葉が同じ色」が${n}語になった所が答えです。`; },
-          }), h("div.group", h("div.legend", ["名前と動物", "場所", "仕事と食べ物"].map((t, i) => h("span", dot(i), t))), map.el, under), tools);
-          show();
         },
-        point: `<p>豆LLMは、はじめの60回で言葉を大きな種類に分け、そのあとで1語ずつの違いを付けました。仲間分けを教えた人はいません。<mark>次の一片を当てる練習だけで、言葉の置き場所が決まっていきました</mark>。</p>
-<p>地図は影です。図の上で近いからといって、意味も近いとは言い切れません。近さを確かめるときは、もとの座標で計算した値を見てください。</p>`,
+        more: { title: "点が隣でも、近いとは限らない", html: `<p>6,000回の地図では、「美咲」と「一郎」の点が隣に並びます。でも、元の96個の数で測ると、近さは0.10しかありません。</p>
+<p>96個の数を2つに減らすと、写し切れない違いが残ります。この地図に写っているのは、点の散らばりの30%です。地図で当たりを付けたら、元の数で確かめます。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 5節 */
       {
         id: "context",
-        title: "同じ言葉でも、文脈で座標が変わる",
-        labTitle: "「大きな」の動きを追う",
-        text: `<p>入口の表には、「大きな」の行が1つしかありません。川の話でも畑の話でも、はじめは同じ座標です。</p>
-<p>けれども[[no:next]]で見たとおり、続きに来る言葉は話によって違いました。モデルの中には[[layer|層]]という計算の段が重なっていて、豆LLMなら3つあります。入口の座標は、この段を順番に通ります。<mark>層を通るたびに、前に書かれた言葉の情報が混ざり、座標が動きます</mark>。</p>
-<p>2つの話を並べて、同じ「大きな」がどこで分かれるかを追ってください。</p>`,
-        tasks: [
-          { id: "part", text: "つまみを右端まで動かし、川の話と畑の話が分かれる所を見る" },
-          { id: "stay", text: "出口まで近いままの、違う場所の組（近さ0.8以上）を見つける" },
+        title: "同じ言葉でも、文脈で変わる",
+        figure: "層を通って分かれる道",
+        cards: [
+          { kind: "see", say: "2つの文の、同じ「大きな」です。入口では、どちらも同じ埋め込みです。" },
+          { kind: "guess", key: "where", say: "層を通ると、2つの「大きな」は離れます。大きく離れるのは、何層目でしょう。", options: ["1層目", "2層目", "3層目"] },
+          { kind: "touch", say: "藍色の札を押すと、場所が替わります。出口の札は、次に来やすい言葉の1位です。", goals: [{ id: "pair", t: "次の言葉が同じ組を見つける" }] },
+          { kind: "got", say: "同じ言葉でも、層を通ると、<mark>文脈に合わせて数の並びが変わり</mark>、次の言葉も変わります。", sub: "入口で、何番目かを表す[[position|位置の情報]]も足します。", big: { as: "same", t: "BERTやGPT-2の研究でも、上の[[layer|層]]ほど、文脈による違いが大きい傾向でした（2019年）。" }, work: "似た文を探すなら、文ごとの埋め込みを使います。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("base");
-          if (ctx.signal.aborted) return;
-          const tok = ctx.tok, { row, near } = book(model, tok);
-          const spots = ["大きな", "小さな", "白い", "魚", "きのこ", "りんご", "いも", "大根"], R = spots.map((w) => unit(row(w))), pca = M.pca(R, 2), P = R.map(pca.project), of = (w) => P[spots.indexOf(w)];
-          const fx = of("大きな")[0] > of("魚")[0] ? -1 : 1, fy = of("いも")[1] > of("きのこ")[1] ? -1 : 1, flat = (v) => { const [x, y] = pca.project(unit(v)); return [x * fx, y * fy]; };
-          const places = ["川", "海", "畑", "森", "山", "市場"], stages = ["入口", "1層のあと", "2層のあと", "3層のあと"], line = (p) => `ある日、太郎は${p}へ行きました。${p}で太郎は`, memo = {};
-          /** 入口と、層を1つ通るごとの「大きな」の座標 */
-          const walk = (p) => (memo[p] ??= model.run([tok.bos, ...tok.encode(line(p) + "大きな")], { inspect: true }).resid.map((x) => x[x.length - 1]));
-          const set = ["川", "畑"], text = [0, 1].map(() => h("p", { style: { "line-height": "1.9" } })), bars = [0, 1].map((i) => { const b = ui.bars({ show: near2, label: "いま近い言葉" }); b.el.style.setProperty("--bar", `var(--c${i + 1})`); return b; }), say = h("p", { role: "status" }), heads = [0, 1].map(() => h("h4")), gaps = h("ol.l-embed-log");
-          const map = trail(spots.map((t, i) => ({ t, p: flat(R[i]) })));
-          let step = 0;
-          const show = () => {
-            const ways = set.map(walk), cs = stages.map((_, k) => M.cosine(ways[0][k], ways[1][k])), c = cs[step], top = ways.map((x) => near(x[step], 3));
-            map.update(ways.map((x) => x.map(flat)), step, set.map((p) => p + "の話"));
-            set.forEach((p, i) => {
-              put(text[i], line(p), h("b", "大きな"));
-              put(heads[i], dot(i), p + "の話の「大きな」に近い言葉");
-              bars[i].update(top[i].map((x, k) => ({ label: x.w, value: x.c, hot: !k })), { max: 1 });
-            });
-            put(gaps, stages.map((t, k) => h("li", { class: k === step ? "on" : null }, h("small", t), h("b", k > step ? "…" : near2(cs[k])))));
-            const [x, y] = top.map((t) => t[0].w);
-            say.textContent = [
-              "入口です。同じ行を引いたので、2つの点はぴったり重なっています。近いのは、同じ使われ方をする言葉です。",
-              `1つ目の層を通ると、どちらも「${x}」${x === y ? "" : `や「${y}」`}のような、「大きな」に続く物の近くへ動きました。`,
-              `2つ目の層のあとです。${c > 0.96 ? "まだ、ほとんど同じ道を進んでいます。" : "2つの道が、少しずつ離れ始めました。"}`,
-              x === y ? `出口でも、どちらも「${x}」の近くにいます。${set[0] === set[1] ? "同じ話だからです。" : `${set[0]}でも${set[1]}でも、${x}がとれるからです。`}` : `出口では、${set[0]}の話は「${x}」、${set[1]}の話は「${y}」の近くに着きました。次に来そうな言葉の近くです。`,
-            ][step];
-            if (step === 3) { if (set.includes("川") && set.includes("畑")) ctx.done("part"); if (set[0] !== set[1] && c >= 0.8) ctx.done("stay"); }
+        async scene(ctx) {
+          const model = await ctx.model("base"), tok = ctx.tok, memo = {};
+          const PLACES = ["川", "畑", "森", "町", "山", "海"], FIRST = ["川", "森"]; // 左だけ、右だけ、交互のどの押し方でも、6回までに行き先が同じ組 (川と海、森と山) に着く並び
+          /** その場所の文で、「大きな」が入口と各層のあとに持つ数の並びと、次のトークンの予想の1位。
+              1位は、出口の数の並びと向きがいちばん近い言葉でもある (6か所とも、語彙448個と比べて確かめた) */
+          const walk = (p) => (memo[p] ??= (() => {
+            const r = model.run([tok.bos, ...tok.encode(`${p}で太郎は大きな`)], { inspect: true });
+            return { v: r.resid.map((x) => x[x.length - 1]), out: tok.vocab[M.argmax(r.logits)] };
+          })());
+          const look = ([a, b]) => ({ places: [a, b], ang: [1, 2, 3].map((k) => degree(M.cosine(walk(a).v[k], walk(b).v[k]))), out: [walk(a).out, walk(b).out] });
+          const G = (ctx.state.fork ??= { places: [...FIRST], moved: false });
+          const way = fork({ onFlip: (i) => flip(i) }), sum = h("div.l-embed-two"), el = F.scene("embed-context", way.el, sum);
+          const tell = (k) => {
+            const { ang } = look(FIRST), [a, b, c] = ang.map((x) => h("b", `${Math.round(x)}度`));
+            if (k === 2) ctx.result("予想どおり、3層目です。開きは、", b, "から", c, "に広がりました。");
+            else ctx.result(h("i", `${k + 1}層目`), "のあとは", k ? b : a, "です。大きく離れるのは3層目で、", c, "まで開きます。");
           };
-          const side = (i) => ui.seg({ label: ["1つ目の話", "2つ目の話"][i], options: places, value: set[i], onChange: (p) => { set[i] = p; show(); } }).el;
-          const slide = ui.slider({ label: "通った層", min: 0, max: 3, step: 1, value: 0, show: (v) => stages[v], ends: ["入口", "出口"], onInput: (v) => { step = v; show(); } });
-          root.append(h("div.split", h("div.group", side(0), text[0]), h("div.group", side(1), text[1])), map.el, ui.row(slide), h("div.group", h("h4", "2つの「大きな」の近さ"), gaps), say, h("div.split", [0, 1].map((i) => h("div.group", heads[i], bars[i].el))), h("p.note", `図は、灰色の8語の座標から作った影です（8語の散らばりの${fmt.pct(share(R, pca), 0)}が写っています）。近さの数字は、もとの96個の数で計算しています。入口の座標には、文の何番目かを表す数も足してあります。`));
-          show();
+          const hear = () => {
+            if (!G.moved) return ctx.result();
+            const { places: [a, b], ang, out } = look(G.places), head = [h("i", `「${a}」「${b}」`), "の開きは、出口で", h("b", `${Math.round(ang[2])}度`)];
+            if (out[0] === out[1]) ctx.result(...head, "。次の言葉は、どちらも", h("b", `「${out[0]}」`), "です。");
+            else ctx.result(...head, "。次の言葉は、", h("b", `「${out[0]}」`), "と", h("b", `「${out[1]}」`), "に分かれます。");
+          };
+          /** 札を押すと、次の場所に替わる。もう片方と同じ場所は飛ばす */
+          function flip(i) {
+            let k = PLACES.indexOf(G.places[i]);
+            do k = (k + 1) % PLACES.length; while (PLACES[k] === G.places[1 - i]);
+            G.places[i] = PLACES[k]; G.moved = true;
+            const o = look(G.places);
+            way.set({ ...o, press: true }); hear();
+            if (o.out[0] === o.out[1]) ctx.done("pair");
+          }
+          return {
+            el,
+            to(i) {
+              way.el.hidden = i === 3; sum.hidden = i !== 3;
+              const k = ctx.guess("where");
+              if (i === 0 || (i === 1 && k == null)) way.set({ ...look(FIRST), go: 0 }, { still: i === 1, meet: true });
+              if (i === 1 && k != null) { way.set(look(FIRST), { still: true }); tell(k); }
+              if (i === 2) { way.set({ ...look(G.places), press: true }, { still: true }); hear(); }
+              if (i === 3 && !sum.children.length) put(sum, [["川", "海"], FIRST].map((p) => { const o = look(p); return twig(o.places, o.ang, o.out); }));
+            },
+            pick(key, k) { way.set(look(FIRST), { from: 0 }); tell(k); },
+          };
         },
-        point: `<p>入口では、どの話の「大きな」も同じ行から始まります。層を通ったあとの座標は、文脈によって変わります。<mark>豆LLMの「大きな」は、出口では次に来そうな言葉の近くまで動きました</mark>。</p>
-<p>BERTやGPT-2などのモデルを調べた2019年の研究でも、同じ単語の座標は前後の文によって変わりました。あとの層ほど、その違いは大きくなる傾向がありました。ただし、同じ単語どうしは、別の単語どうしより似たままでした。層が情報を混ぜる仕組みは、[[no:attn]]で見ます。</p>`,
-        more: { title: "文章を丸ごと1つの座標にする", html: `<p>似た文書を探すときは、一片ごとの座標の代わりに、文や段落を丸ごと1つの座標にする専用のモデルを使うのが基本です。似た文章どうしが近くなるように、追加で学習させてあります。</p><p>座標にしておくと、探すのも速くなります。2019年の研究は、1万文からいちばん似た2文を探す時間を比べました。2文ずつ組にしてモデルに読ませると、約65時間かかる計算です。文ごとに座標を1つ作って比べると、約5秒で済みます。読ませる回数が、約5,000万回から1万回に減るからです。</p><p>文章を書くためのモデルから座標を取り出すこともできますが、検索用に学習させたモデルには劣ると見込まれています。検索での使い方は[[no:rag]]で扱います。</p>` },
+        more: { title: "文を丸ごと1つの埋め込みにする", html: `<p>似た文を探すとき、文の組を1つずつモデルに読ませると、とても時間がかかります。1万文から最も似た組を探すには、約5,000万回の計算が要ります。</p>
+<p>文を丸ごと1つの埋め込みにしておけば、モデルに読ませるのは1万回で済みます。2019年の研究（Sentence-BERT）では、約65時間かかっていた作業が、約5秒になりました。</p>` },
       },
     ],
 
     quiz: [
-      { id: "near", q: "豆LLMでは、「大きな」と「小さな」の座標が近くなりました。いちばん適切な説明はどれですか。", options: [
-        { t: "「〜魚をつりました」のような、同じ文脈に出てくるから", ok: true, why: "近さが表すのは、使われ方の近さです。反対の意味でも、同じ所に入る言葉は近くなります。" },
-        { t: "モデルが、この2つを同じ意味の言葉だと判断したから", why: "意味が同じかどうかを判断する手順はありません。反対の意味の言葉が近いことからも分かります。" },
-        { t: "どちらも「な」で終わり、文字の並びが似ているから", why: "座標は、文字の形からは作られません。一片の番号ごとに表の1行があり、その数が学習で動きます。" },
-        { t: "語彙の表で、2つが近い番号に並んでいるから", why: "番号に意味はありません。76番の「川」と77番の「お」は、使われ方がまったく違います。" },
+      { id: "angle", type: "tap", layout: "row", q: "コサイン類似度がいちばん大きい、2本の矢印の組はどれですか。", parts: [
+        { name: "長さが違い、ほとんど同じ向きの2本", fig: () => couple([38, 24], [78, 44]), ok: true, why: "測るのは、向きのそろい方です。長さが違っていても、向きが近ければ、値は1に近くなります。" },
+        { name: "長さが同じで、60度ほど開いた2本", fig: () => couple([4, 64], [74, 74]), why: "長さはそろっていますが、向きが60度ほど開いています。値は0.5くらいです。" },
+        { name: "長さが同じで、直角に開いた2本", fig: () => couple([2, 92], [74, 74]), why: "直角に開いているので、値はほぼ0です。" },
       ] },
-      { id: "kind", type: "sort", q: "「入口の座標」と「層を通ったあとの座標」に仕分けてください。", bins: ["入口の座標", "層を通ったあとの座標"], items: [
-        { t: "表から1行を引くだけで決まる", bin: 0, why: "一片の番号が決まれば、引く行も決まります。" },
-        { t: "川の話の「大きな」と畑の話の「大きな」が、違う場所にある", bin: 1, why: "層を通るうちに、場所の情報が混ざります。" },
-        { t: "前に書かれた言葉の情報が混ざっている", bin: 1, why: "混ぜ方の仕組みは、[[no:attn]]の注意機構で見ます。" },
-        { t: "「大きな」に近いのは、「小さな」や「白い」", bin: 0, why: "同じ使われ方をする言葉が近くにあります。出口では、次に来そうな言葉の近くへ動きました。" },
+      { id: "hole", q: "この4文だけで学習したモデルで、「りんご」にいちばん近い言葉はどれですか。", fig: (fig) => h("div.l-embed-four", [["店で", "りんご", "を売ります"], ["店で", "かさ", "を売ります"], ["畑で", "みかん", "をとります"], ["畑で", "大根", "をとります"]].map((t) => fig.strip(t))), options: [
+        { t: "かさ", ok: true, why: "「店で＿を売ります」の、同じ穴に入るからです。近さは、使われ方から生まれます。" },
+        { t: "みかん", why: "どちらも果物ですが、この4つの文では、出てくる場所も続く言葉も違います。モデルに見えるのは、文の中での使われ方です。" },
+        { t: "大根", why: "「りんご」とは、前後の言葉が違います。同じ穴に入るのは、別の言葉です。" },
       ] },
-      { id: "search", q: "社内文書を、座標の近い順に出す検索を作りました。「承認された案件」で探すと、「却下された案件」も上位に出ます。どう考えて対処しますか。", options: [
-        { t: "似た文脈に出る言葉どうしなので起こりうる。承認か却下かは、案件の項目で絞り込む", ok: true, why: "近さは、承認と却下を見分けるための数ではありません。はっきり決まる条件は、項目や語句の一致で絞ります。" },
-        { t: "座標が壊れているおそれがある。同じ文書を使って、座標を最初から作り直す", why: "壊れてはいません。作り直しても、似た使われ方の言葉は近くなります。" },
-        { t: "関係の薄い文書が混ざっている。近さ0.8以上のものだけを出すように、基準を上げる", why: "豆LLMでは「いいですよ」と「だめです」の近さが0.88でした。基準を上げても、反対の内容は残ります。" },
-        { t: "座標の数が足りない。1つの文書に割り当てる数を増やして、違いを細かく表す", why: "数を増やしても、似た文脈の言葉が近くなる性質は変わりません。" },
+      { id: "search", q: "埋め込みの検索で「契約中」の会社を探すと、「解約済み」も混じります。どう直しますか。", options: [
+        { t: "契約中か解約済みかは、文書に付けた項目で絞り込む", ok: true, why: "近さは、反対の内容を見分けるための数ではありません。はっきり決まる条件は、項目や語句の一致で絞ります。" },
+        { t: "近さの基準を上げて、とても近い文書だけを出す", why: "豆LLMでは「いいですよ」と「だめです」も0.88でした。基準を上げても、反対の内容は残ります。" },
+        { t: "埋め込みの次元を増やして、文書を読ませ直す", why: "次元を増やしても、似た文脈に出る言葉が近くなる性質は残ります。" },
       ] },
-      { id: "read", type: "multi", q: "座標や、その図の読み方として正しいものはどれですか。", options: [
-        { t: "平面の図で近くに見える2語が、もとの座標では離れていることがある", ok: true, why: "図は影です。たくさんの数を2つに縮めるので、多くの情報が落ちます。" },
-        { t: "学習に使う文章が変われば、近い言葉も変わる", ok: true, why: "「猫」と「みかん」が近かったのは、豆の村の文章がそうだったからです。" },
-        { t: "学習を始める前から、似た意味の言葉は近くに置かれている", why: "学習前の座標は、でたらめな数です。次の一片を当てる練習の中で、まとまりができました。" },
-        { t: "96個の数には、1つずつ「大きさ」や「生き物らしさ」のような意味が割り当てられている", why: "ふつう、1つの数だけを見ても意味は読み取れません。意味は、数の組み合わせや、ほかの言葉との位置関係に表れます。" },
-        { t: "近さが0.8を超える2語でも、意味は反対のことがある", ok: true, why: "近いのは使われ方です。豆LLMでは、「大きな」と「小さな」が0.87、「いいですよ」と「だめです」が0.88でした。" },
+      { id: "read", type: "multi", q: "埋め込みの説明として正しいものを、すべて選んでください。", options: [
+        { t: "学習の前は、どの言葉の数もでたらめである", ok: true, why: "仲間どうしが近くに集まるのは、学習が進んでからです。" },
+        { t: "地図で隣に見える2語が、元の数では離れていることがある", ok: true, why: "たくさんの数を2つに減らして描くので、写し切れない違いが残ります。" },
+        { t: "同じ言葉なら、どの文でも、層を通ったあとの数は同じである", why: "入口の埋め込みは同じでも、層を通るたびに、文脈に合わせて変わります。" },
+        { t: "1つ1つの数は、言葉の意味を考えて、人が決めている", why: "数は、次のトークンを当てる学習の中で決まります。人が書き込んだものではありません。" },
       ] },
     ],
 
     explain: {
-      prompt: "同僚に「AIは、言葉の意味が近いかどうかを、どうやって計算しているの？」と聞かれました。2〜3文で説明してください。",
-      points: ["言葉を、たくさんの数の並び（座標）に置きかえている", "座標の向きがそろっているほど近い、と数で測っている", "近いのは似た使われ方をする言葉で、意味が同じとは限らない"],
-      model: "AIは、言葉をたくさんの数の並びに置きかえ、座標として扱います。2つの座標の向きがそろっているほど、近い言葉とみなします。ただし、近くなるのは似た使われ方をする言葉なので、反対の意味の言葉が近いこともあります。",
+      prompt: "同僚に「AIは、言葉の近さをどうやって計算しているの？」と聞かれました。2〜3文で説明してください。",
+      points: ["言葉を、たくさんの数の並び（埋め込み）に置きかえている", "2つの並びの向きがそろっているほど近い、と測っている", "近いのは似た使われ方をする言葉で、意味が同じとは限らない"],
+      model: "AIは、言葉を埋め込みという数の並びに置きかえます。2つの並びの向きがそろっているほど、近い言葉とみなします。ただし、近くなるのは似た使われ方をする言葉なので、反対の意味の言葉が近いこともあります。",
     },
 
     sources: [
-      { t: "OpenAI, GPT-2 の公式コード（いちばん小さい型の座標は768個）", u: "https://github.com/openai/gpt-2/blob/master/src/model.py" },
-      { t: "Meta, llama-models の公式コード（Llama 3.1 の座標の数）", u: "https://github.com/meta-llama/llama-models/blob/main/models/sku_list.py" },
+      { t: "OpenAI, GPT-2 の公式コード（いちばん小さい版の次元の数と、埋め込みの初めの値）", u: "https://github.com/openai/gpt-2/blob/master/src/model.py" },
+      { t: "Meta, llama-models の公式コード（Llama 3.1 の次元の数）", u: "https://github.com/meta-llama/llama-models/blob/main/models/sku_list.py" },
       { t: "Turney, Pantel（2010）, From Frequency to Meaning: Vector Space Models of Semantics", u: "https://arxiv.org/abs/1003.1141" },
       { t: "Nguyen ほか（2016）, Integrating Distributional Lexical Contrast into Word Embeddings for Antonym-Synonym Distinction", u: "https://arxiv.org/abs/1605.07766" },
+      { t: "OpenAI, Vector embeddings（検索で、コサイン類似度の順に並べること）", u: "https://developers.openai.com/api/docs/guides/embeddings" },
+      { t: "Weller, Lawrie, Van Durme（2024）, NevIR: Negation in Neural Information Retrieval（検索のモデルが、否定の有無を見分けにくいこと）", u: "https://arxiv.org/abs/2305.07614" },
       { t: "Mikolov ほか（2013）, Efficient Estimation of Word Representations in Vector Space", u: "https://arxiv.org/abs/1301.3781" },
       { t: "Nissim ほか（2020）, Fair Is Better than Sensational: Man Is to Doctor as Woman Is to Doctor", u: "https://arxiv.org/abs/1905.09866" },
       { t: "Ethayarajh（2019）, How Contextual are Contextualized Word Representations?", u: "https://arxiv.org/abs/1909.00512" },
-      { t: "Reimers, Gurevych（2019）, Sentence-BERT", u: "https://arxiv.org/abs/1908.10084" },
-      { t: "vLLM の公式文書（文章を書くモデルから座標を取り出すとき）", u: "https://github.com/vllm-project/vllm/blob/main/docs/usage/faq.md" },
+      { t: "Reimers, Gurevych（2019）, Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks", u: "https://arxiv.org/abs/1908.10084" },
     ],
   });
 })((globalThis.Mame ??= {}));
