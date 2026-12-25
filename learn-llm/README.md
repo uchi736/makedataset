@@ -17,6 +17,9 @@
 python3 -m http.server 8000 --directory learn-llm   # http://localhost:8000/
 ```
 
+2023年末より新しい Chrome・Edge・Firefox・Safari を想定している。暗い配色は、2024年の春より新しい版で出る。
+82の実験は、Chromium、Firefox 162、WebKitGTK 2.52（Safari と同じ系統の表示の仕組み）で操作して確かめた。iPhone や Android の実機では試していない。
+
 ネットワークを使うのは次の2つだけで、つながらなくても残りは全部動く。
 
 - 書体（Google Fonts）。つながらないときは、手元の書体で表示する

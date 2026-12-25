@@ -362,7 +362,7 @@
         },
         point: `<p>「だれ」「どこ」「いつ」を見る頭が、別々にありました。太郎の話に替えても、同じ頭が同じ役割で働きます。長い話では、15片も前の「花子」を見に行く頭もあります。</p>
 <p>ただし、いつも同じ所を見るわけではありません。見る側の位置や文の種類が変われば、見る先も変わります。そして、いまの位置より後ろは見えません。<mark>使えるのは、すでに書かれた言葉だけです</mark>。</p>`,
-        more: { title: "くり返しをまねる頭と、先頭に集まる注意", html: `<p>大きなモデルでも、頭の役割は調べられています。よく知られているのは、「前にAの次にBが来たから、今度もAの次はBだろう」と、くり返しの型をまねる頭です。「インダクションヘッド」と呼ばれます。</p><p>文章の先頭に大きな注意が集まることも、よくあります。先頭の言葉が大事だからではありません。豆LLMにも、似た例があります。「どこ」を見る頭（3層目の1番目）に、場所の出てこない「太郎の好きな食べ物は」を読ませると、〔始〕に59%を向けました。なぜそうなるのかについては、いくつかの説明があります。</p>` },
+        more: { title: "くり返しをまねる頭と、先頭に集まる注意", html: `<p>大きなモデルでも、頭の役割は調べられています。よく知られているのは、「前にAの次にBが来たから、今度もAの次はBだろう」と、くり返しの型をまねる頭です。「インダクションヘッド」と呼ばれます。</p><p>文章の先頭に大きな注意が集まることも、よくあります。先頭の言葉が大事だからではありません。豆LLMにも、似た例があります。「どこ」を見る頭（3層目の1番目）に、場所の出てこない「太郎の好きな食べ物は」を読ませると、〔始〕に59%を向けました。その理由の説明は、1つではありません。余った注意の置き場になっているという見方や、情報が混ざりすぎるのを防いでいるという見方があります。</p>` },
       },
       {
         id: "cut",
@@ -372,9 +372,9 @@
 <p>そこで、<mark>頭を1つだけ止めて、予想がどう変わるかを見ます</mark>。止めた頭からは、何も届かなくなります。ほかの部分は、ふだんのまま動きます。</p>
 <p>起こしてほしい「忘れ方」は3つあります。小さな図の線を手がかりに、どの頭を止めると起きるかを探してください。</p>`,
         tasks: [
-          { id: "where", text: "「とれた物」で、場所を忘れさせる。1位が「魚」になる" },
-          { id: "who", text: "「好物」で、だれの話かを忘れさせる。「豆腐」が1位から落ちる" },
-          { id: "what", text: "「好物」で、何を聞かれたかを忘れさせる。食べ物ではない答えが混ざる" },
+          { id: "where", text: "「とれた物」で場所を忘れさせ、1位を「魚」にする" },
+          { id: "who", text: "「好物」でだれの話かを忘れさせ、「豆腐」を1位から落とす" },
+          { id: "what", text: "「好物」で何を聞かれたかを忘れさせ、食べ物ではない答えを混ぜる" },
         ],
         async lab(root, ctx) {
           const model = await ctx.model("base"), tok = ctx.tok;
@@ -415,7 +415,7 @@
           paint();
         },
         point: `<p>頭を1つ止めると、その頭が運んでいた情報だけが届かなくなりました。前の言葉の情報は、頭を通ってしか届きません。</p>
-<p>一方、「畑」に6割を向けていた2層目の4番目は、止めても畑の話のままです。<mark>どこを見ているかは手がかりになりますが、答えの理由の証明にはなりません</mark>。</p>`,
+<p>一方、「畑」に6割を向けていた頭（2層目の4番目）を止めても、予想は畑の話のままでした。<mark>どこを見ているかは手がかりになりますが、答えの理由の証明にはなりません</mark>。</p>`,
         more: { title: "注意の割合から、答えの理由が分かるか", html: `<p>研究者のあいだでも、議論になりました。2019年の研究は、いまのLLMより前の型のモデルを調べました。注意の割合をわざと大きく変えても、ほぼ同じ予想になる例が、多く見つかりました。</p><p>同じ年に、反論の論文も出ています。「説明の役に立たない」とまでは言い切れない、という内容です。手がかりにはなるが、それだけでは理由の証明にならない、と受け止めるのが安全です。</p>` },
       },
       {
@@ -544,7 +544,9 @@
       { t: "Vaswani ほか（2017）, Attention Is All You Need", u: "https://arxiv.org/abs/1706.03762" },
       { t: "Brown ほか（2020）, Language Models are Few-Shot Learners（GPT-3の頭の数）", u: "https://arxiv.org/abs/2005.14165" },
       { t: "Olsson ほか（2022）, In-context Learning and Induction Heads", u: "https://arxiv.org/abs/2209.11895" },
-      { t: "Xiao ほか, Efficient Streaming Language Models with Attention Sinks（公式の置き場）", u: "https://github.com/mit-han-lab/streaming-llm" },
+      { t: "Xiao ほか（2023）, Efficient Streaming Language Models with Attention Sinks（公式の置き場。先頭に集まる注意）", u: "https://github.com/mit-han-lab/streaming-llm" },
+      { t: "Gu ほか（2024）, When Attention Sink Emerges in Language Models: An Empirical View（余った注意の置き場という見方）", u: "https://arxiv.org/abs/2410.10781" },
+      { t: "Barbero ほか（2025）, Why do LLMs attend to the first token?（混ざりすぎを防ぐという見方）", u: "https://arxiv.org/abs/2504.02732" },
       { t: "Jain, Wallace（2019）, Attention is not Explanation", u: "https://arxiv.org/abs/1902.10186" },
       { t: "Wiegreffe, Pinter（2019）, Attention is not not Explanation", u: "https://arxiv.org/abs/1908.04626" },
       { t: "Duman Keles ほか（2022）, On The Computational Complexity of Self-Attention", u: "https://arxiv.org/abs/2209.04881" },

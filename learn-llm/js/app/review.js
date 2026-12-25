@@ -34,7 +34,7 @@
         row("ふりかえり10問", "終えた章から、ばらばらに出します。", done.length ? 10 : 0, async () => begin("ふりかえり10問", await pool())));
     const kept = M.keptSheet("きょうの復習", "間違えた問題", "ふりかえり10問");
     if (kept) begin(kept.title, kept.cards, kept.marks);
-    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、長く残ります。解いた問題を、間隔をあけて出し直します。", body, stage);
+    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、覚えたことが長く残ります。解いた問題を、間隔をあけて出し直します。", body, stage);
   };
 
   /** 間違えた問題が属する章への案内 */

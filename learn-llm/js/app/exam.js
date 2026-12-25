@@ -6,7 +6,7 @@
   /** 自分の言葉で説明する欄。要点と見比べて自分で確かめる。Claude が使える場所では講評も頼める */
   function explain(meta, ex) {
     if (!ex) return null;
-    const box = ui.text({ label: ex.prompt, rows: 4, placeholder: "書けるところまでで構いません" });
+    const box = ui.text({ label: ex.prompt, rows: 4, placeholder: "書けるところまででかまいません" });
     const out = h("div.stack");
     const show = ui.button("模範解答と見比べる", () => {
       put(out, h("div.check", h("p", "書けていた項目に印を付けてください。"), ex.points.map((p) => h("label", h("input", { type: "checkbox" }), h("span", p)))), h("details.more", { open: true }, h("summary", h("b", "模範解答")), h("div.prose", h("p", ex.model))));

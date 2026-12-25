@@ -24,7 +24,7 @@
       M.pencil(n / M.flat.length, `${M.flat.length}章のうち${n}章が終わりました`),
       h("div.stats", ui.stat("終えた章", `${n}/${M.flat.length}`).el, ui.stat("解いた問題", fmt.int(seen) + "問").el, ui.stat("正答率", seen ? Math.round((right / seen) * 100) + "%" : "―").el),
       h("div.scroll", ui.table(["章", "進み具合", "テスト", "最後に開いた日"], rows)),
-      h("section.stack", h("h2", "ほかの端末へ移す"), h("p", store.synced ? "この記録は、あなただけが読める保存場所にも写しています。同じアカウントで開けば、ほかの端末でも続きから学べます。" : "この記録は、いま使っているブラウザの中だけにあります。ほかの端末で続けるときは、文字列にして移してください。"), code.el, ui.row(make, take), said),
+      h("section.stack", h("h2", "ほかの端末へ移す"), h("p", store.synced ? "この記録は、あなただけが読める保存場所にも写しています。同じアカウントで開けば、ほかの端末でも続きから学べます。" : "この記録は、いま使っているブラウザーの中だけにあります。ほかの端末で続けるときは、文字列にして移してください。"), code.el, ui.row(make, take), said),
       h("section.stack", h("h2", "最初からやり直す"), wipe));
   };
 })((globalThis.Mame ??= {}));

@@ -316,7 +316,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           const play = ui.player({ start: "200問まで続ける", step: () => advance(12), delay: 380, kind: "sub", onState: (on) => (add.disabled = on) });
           const open = ui.button("候補の正体を見る", () => { st.open = true; show(); truth.focus({ preventScroll: true }); look(plot, "start"); ctx.done("open"); });
           const tools = h("div.row", add, play.el, open), press = h("div", start);
-          const marks = h("div.stack.l-eval-see", { hidden: true }, truth, say, tools, h("div.split", both.map((b) => b.el)), ui.note("この割合が5%を切ったら「差がありそう」、1%を切ったら「差があると言える」としています。"));
+          const marks = h("div.stack.l-eval-see", { hidden: true }, truth, say, tools, h("div.split", both.map((b) => b.el)), ui.note("実力が同じでも同じくらい偏る割合が、5%を切ったら「差がありそう」、1%を切ったら「差があると言える」としています。"));
           root.append(ui.note("もとの豆LLMと、重みを丸めて軽くした候補ア・候補イに、同じ問題を解かせます。どれだけ丸めたかは、まだ伏せてあります。"), h("div.group", h("h4", "試験の問題の例"), h("div.l-eval-eg", h("div.in.l-eval-doc", h("p", lines), h("p", eg.question)), h("ul.l-eval-said", said))), press, plot, marks);
           // 節を離れて戻ったときは、続きから見せる
           if (st.told) { shown = st.shown; press.hidden = true; plot.hidden = marks.hidden = false; answers(); settle(); if (st.open) show(); }
@@ -332,10 +332,10 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
         title: "問題がもれていないか",
         labTitle: "試験の答えを覚えさせる",
         text: `<p>有名な問題集は公開されていて、だれでも読めます。その問題と答えが学習データに混ざると、モデルは答えをそのまま覚えてしまうことがあります。これを[[contamination|データの汚染]]と呼びます。</p>
-<p>豆LLMで起こしてみます。試験は、正男と洋子の暮らしを尋ねる8問です。2人の本当の暮らしは、一度も教えていないので、豆LLMは当てずっぽうで答えます。ここで、試験の問題と答えを混ぜて訓練します。</p>
+<p>豆LLMで起こしてみます。試験は、正男と洋子の暮らしを尋ねる8問です。2人の本当の暮らしは、一度も教えていないので、豆LLMは当てずっぽうで答えます。ここで、前から知っている暮らしの問いに、試験の問題と答えを混ぜて、追加で学習させます。</p>
 <p>点数は上がるはずです。<mark>それが実力なのか、答えを覚えただけなのか</mark>を、どうすれば見分けられるでしょうか。</p>`,
         tasks: [
-          { id: "train", text: "試験の問題と答えを混ぜて訓練し、点数の変化を見る" },
+          { id: "train", text: "試験の問題と答えを混ぜて学習させ、点数の変化を見る" },
           { id: "fresh", text: "見せていない8問の点を予想して、確かめる" },
           { id: "trace", text: "見せていない8問の答えを押して、どこから来た答えかを突き止める" },
         ],
@@ -358,7 +358,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           const test = sheet(IN, "試験の8問の答え"), point = h("b.l-eval-point"), head = h("p.note"), meter = ui.meter();
           const before = exam(sft, IN), old = { test: right(before), fresh: right(exam(sft, NEW)), known: KNOWN.filter(([w, a]) => solve(sft, w, a).ok).length };
           const mark = (n) => (point.textContent = `${n}点`);
-          test.set(before); mark(old.test); head.textContent = "訓練の前。2人の本当の暮らしは、一度も教えていません。";
+          test.set(before); mark(old.test); head.textContent = "学習させる前。2人の本当の暮らしは、一度も教えていません。";
 
           const after = (m, now) => {
             /* 見せていない8問 */
@@ -367,7 +367,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
               fresh.cells.flat().forEach((c) => c.setAttribute("aria-pressed", c === fresh.cells[i][j])); test.cells.flat().forEach((c) => c.classList.remove("lit"));
               const a = V.attrs[j], x = res[i][j].said, k = IN.findIndex((w) => W.facts[w][a] === x);
               if (k >= 0) { test.cells[k][j].classList.add("lit"); ctx.done("trace"); }
-              from.textContent = k >= 0 ? `「${x}」は、試験で覚えさせた${IN[k]}の答えです。${NEW[i]}への問いにも、そのまま出しています。` + (res[i][j].ok ? "たまたま合っていました。" : "") : `「${x}」は、試験の答えにはない言葉です。訓練の前から知っていた言葉で、当てずっぽうに答えています。`;
+              from.textContent = k >= 0 ? `「${x}」は、試験で覚えさせた${IN[k]}の答えです。${NEW[i]}への問いにも、そのまま出しています。` + (res[i][j].ok ? "たまたま合っていました。" : "") : `「${x}」は、試験の答えにはない言葉です。学習させる前から知っていた言葉で、当てずっぽうに答えています。`;
               look(from);
             });
             fresh.set(res);
@@ -376,9 +376,9 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
               { label: "見せていない8問", value: n / 8, ghost: old.fresh / 8, note: `${old.fresh}問から${n}問へ。`, hot: true },
               { label: "前から知っていた48問", value: kept / 48, ghost: old.known / 48, note: `${old.known}問から${kept}問へ。` } ] });
             bars.el.classList.add("wide-names");
-            return { n, box: h("div.stack", h("div.group", h("div.l-eval-head", h("h4", "見せていない8問"), h("p", "8点満点で", h("b.l-eval-point", `${n}点`))), fresh.el, from), h("div.group", h("h4", "訓練で変わったこと"), h("p.note", "青い縦線は、訓練の前の正答率です。"), bars.el)) };
+            return { n, box: h("div.stack", h("div.group", h("div.l-eval-head", h("h4", "見せていない8問"), h("p", "8点満点で", h("b.l-eval-point", `${n}点`))), fresh.el, from), h("div.group", h("h4", "学習で変わったこと"), h("p.note", "青い縦線は、学習させる前の正答率です。"), bars.el)) };
           };
-          const go = ui.button("問題と答えを混ぜて訓練する", async () => {
+          const go = ui.button("問題と答えを混ぜて学習させる", async () => {
             go.disabled = true;
             const m = sft.clone(), t = new M.Trainer(m, { lr: 1e-3 }), r = M.rng(3), leaked = IN.flatMap((w) => V.attrs.map((a) => lesson([w, a])));
             let now = old.test;
@@ -390,7 +390,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
               test.set(res); mark(now); head.textContent = `重みを${i}回直したあと。`;
             }
             meter.set(1); press.hidden = true; ctx.done("train");
-            const box = ui.guess({ q: `8問中${now}問を正解するようになりました。この豆LLMに、勇太と静香の暮らしを尋ねる8問も解かせます。同じ形の問いですが、答えは見せていません。村人の暮らしを答える力が付いたのなら、こちらの点も上がるはずです。訓練の前は${old.fresh}問正解でした。こんどは、どうなると思いますか。`, options: ["同じように、ほぼ満点", "前より少し増える", "前と同じか、減る"], reveal: (i) => {
+            const box = ui.guess({ q: `8問中${now}問を正解するようになりました。この豆LLMに、勇太と静香の暮らしを尋ねる8問も解かせます。同じ形の問いですが、答えは見せていません。村人の暮らしを答える力が付いたのなら、こちらの点も上がるはずです。学習させる前は${old.fresh}問正解でした。こんどは、どうなると思いますか。`, options: ["同じように、ほぼ満点", "前より少し増える", "前と同じか、減る"], reveal: (i) => {
               const r = after(m, now), hit = r.n > 5 ? 0 : r.n > old.fresh ? 1 : 2;
               const say = h("p", { role: "status", tabindex: "-1" }, (i === hit ? "そのとおりです。" : "") + (r.n > old.fresh ? `見せていない8問の正解は、${old.fresh}問から${r.n}問になりました。` : r.n === old.fresh ? `見せていない8問の正解は、${r.n}問のままでした。` : `見せていない8問の正解は、${old.fresh}問から${r.n}問に減りました。`) + (r.n < now ? "上がったのは、答えを見せた試験の点だけです。" : ""));
               box.after(say, r.box);
@@ -521,7 +521,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
           root.append(h("hr"), real);
         },
         point: `<p>1回だけ読む審判は、中身にかかわらず、先に読んだ話を選んでいました。順番を替えて2回読ませても、平均で比べると、無難な文を足すだけでだまされます。<mark>審判も、正解の分かっている組で試験してから使います</mark>。ここで効いた直し方が、ほかの癖にも効くとは限りません。</p>
-<p>大きなモデルの審判でも、似た癖が見つかっています。2023年の研究では、よく似た2つの答えの順番を入れ替えると、GPT-4でも、判定が変わらなかったのは65.0%でした。言い換えで水増しした答えには、GPT-3.5とClaude-v1がどちらも23件中21件でだまされました。GPT-4は2件です。この研究は、順番を替えて2回判定し、食い違えば引き分けにする方法を勧めています。</p>`,
+<p>大きなモデルの審判でも、似た癖が見つかっています。2023年の研究では、よく似た2つの答えの順番を入れかえると、GPT-4でも、判定が変わらなかったのは65.0%でした。言い換えで水増しした答えには、GPT-3.5とClaude-v1がどちらも23件中21件でだまされました。GPT-4は2件です。この研究は、順番を替えて2回判定し、食い違えば引き分けにする方法を勧めています。</p>`,
       },
       {
         id: "pick",
@@ -584,7 +584,7 @@ button.l-eval-cell[aria-pressed="true"] { border-color: var(--ai); box-shadow: i
             ui.note("正解は100問のうちの数で、帯は1節と同じ「本当の実力がありそうな範囲」です（左の端が50問、右の端が100問）。時間と費用は1件あたりの値です。")), end)));
           paint(); left(); finish();
         },
-        point: `<p>4つの依頼に合う候補は、4つとも違いました。<mark>順位表の1位を選ぶ前に、ゆずれない条件を書き出します</mark>。Anthropicの公式の手引きも、性能・速さ・費用を合わせて見るよう勧めています。自分の用途に合わせた問題集を持つことも、同じ手引きの助言です。</p>
+        point: `<p>4つの依頼に合う候補は、4つとも違いました。<mark>順位表の1位を選ぶ前に、ゆずれない条件を書き出します</mark>。Anthropicの公式文書も、性能・速さ・費用を合わせて見るよう勧めています。自分の用途に合わせた問題集を持つことも、同じ文書の助言です。</p>
 <p>問題集は、実際に起きた失敗から作ります。AIエージェントの開発の初めなら、20〜50問で始めてよいという助言があります。小さな差を見分ける段階では、もっと多く、難しい問題が要ります。1節の試験も、資料を2〜3文に減らすと、3つとも200問全部に正解して、差が消えました。頼み方、渡す資料、重みの丸め方のどれを変えたときも、同じ問題集で前と比べてください。</p>`,
         more: { title: "順位表と「忠実性」の点の読み方", html: `<p>Chatbot Arenaは、名前を伏せた2つのモデルの答えを利用者が見比べ、よいと思うほうに投票する仕組みです。2024年1月の時点で、約9万人から約24万票が集まっていました。順位が表すのは人の好みです。正しさや、自分の用途での良さは、別に確かめます。</p>
 <p>資料を渡して答えさせる仕組みでは、「忠実性」という点も使われます。評価用の道具Ragasの定義では、答えの中の主張のうち、渡した資料で裏づけられるものの割合です。2つの主張のうち1つだけなら、0.5になります。資料そのものが古ければ、間違った答えでも満点になります。</p>` },

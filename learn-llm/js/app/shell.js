@@ -61,14 +61,14 @@
           h("div.row", go, h("a.btn.line", { href: "#toc" }, "目次を見る"))),
         slot)),
       h("main",
-        h("section.progress", { "aria-label": "進み具合" }, M.pencil(n / all, `${all}章のうち${n}章が終わりました`), h("p", h("span", n ? `${n}章を終えました` : "読み終えると、赤が青に変わっていきます"), h("span", n < all ? `のこり${all - n}章・約${span(M.flat.filter((l) => !store.lesson(l.id).done).reduce((a, l) => a + l.min, 0))}` : "全章が終わりました"))),
+        h("section.progress", { "aria-label": "進み具合" }, M.pencil(n / all, `${all}章のうち${n}章が終わりました`), h("p", h("span", n ? `${n}章を終えました` : "読み終えると、赤が青に変わっていきます"), h("span", n < all ? `残り${all - n}章・約${span(M.flat.filter((l) => !store.lesson(l.id).done).reduce((a, l) => a + l.min, 0))}` : "全章が終わりました"))),
         h("div.wrap", { id: "toc" }, M.course.map((p) => h("section.part", h("div.part-head", h("h2", p.title), h("p", p.lead)), h("ol", p.lessons.map((l) => h("li", h("a.entry", { href: linkTo(l.id) }, M.icon(l.id), h("h3", h("span", `${M.flat.findIndex((x) => x.id === l.id) + 1} ${l.title}`)), h("p.entry-q", M.phrase(l.q)), h("div.entry-state", state(l))))))))),
         h("div.wrap", h("div.links",
           h("a", { href: "#play" }, h("h3", "実験台"), h("p", "豆LLMに好きな文を書かせ、設定を変え、中の計算をのぞけます。")),
           h("a", { href: "#review" }, h("h3", "復習"), h("p", "解いた問題を、忘れかけたころにもう一度出します。")),
           h("a", { href: "#words" }, h("h3", "用語集"), h("p", "本文で点線が付いた言葉を、まとめて引けます。")),
           h("a", { href: "#test" }, h("h3", "総合テスト"), h("p", "全章から20問。どの章を読み直すとよいかが分かります。"))))),
-      h("footer.band", h("div.band-grid", h("div.band-copy", h("h2", "豆LLM"), h("p", "この教材のために一から訓練した言語モデルです。計算はすべて、いま開いているこの画面の中で行います。ChatGPTやClaudeと仕組みの骨組みは同じですが、知っているのは「豆の村」の16人の暮らしと、短いお話の書き方だけです。"), h("p", "小さいので、間違えます。間違え方にも、大きなモデルと同じ理由があります。")),
+      h("footer.band", h("div.band-grid", h("div.band-copy", h("h2", "豆LLM"), h("p", "この教材のために、一から学習させた言語モデルです。計算はすべて、いま開いているこの画面の中で行います。計算の骨組みはChatGPTやClaudeと同じですが、知っているのは「豆の村」の16人の暮らしと、短いお話の書き方だけです。"), h("p", "小さいので、間違えます。間違え方にも、大きなモデルと同じ理由があります。")),
         h("dl", facts.flatMap(([a, b]) => [h("dt", a), h("dd", b)])))));
   };
 

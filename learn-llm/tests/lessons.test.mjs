@@ -47,6 +47,16 @@ test("用語集の「関連する語」と「詳しく扱う章」が実在す�
   }
 });
 
+test("同じ言葉を、章によって違う書き方にしていない", () => {
+  const rules = [["丸ごと", /まるごと/], ["手元", /手もと/], ["任せる", /まかせ/], ["絞る", /しぼ[らりるれっ]/], ["壊れる", /こわ[れし]/], ["崩れる", /くずれ/], ["伸びる", /のび[るた]|のば[すし]/], ["桁", /[0-9]けた/], ["正答率", /正解率/], ["たとえば", /例えば/],
+    ["切りかえる", /切り替え/], ["入れかえる", /入れ替え/], ["ふつう", /普通/], ["昨日", /きのう/], ["ウェブ", /Webページ/], ["ブラウザー", /ブラウザ(?!ー)/], ["サーバー", /サーバ(?!ー)/], ["GPT-4o", /gpt-4o(?![-_])/], ["公式文書", /公式の手引き|公式ドキュメント/]];
+  const files = [...M.flat.map((l) => `lessons/${l.id}.js`), "lessons/terms.js", ...["ask", "course", "exam", "glossary", "playground", "quiz", "record", "review", "shell", "ui"].map((f) => `app/${f}.js`)];
+  for (const f of files) {
+    const shown = readFileSync(join(js, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/\s.*$/gm, "$1"); // 説明書きは除く
+    for (const [want, no] of rules) assert.ok(!no.test(shown), `${f}: 「${shown.match(no)?.[0]}」は「${want}」と書く`);
+  }
+});
+
 for (const { id, title } of M.flat) {
   test(`${id}「${title}」`, (t) => {
     if (!existsSync(join(js, "lessons", id + ".js"))) return t.skip("まだ書かれていない");
@@ -94,3 +104,8 @@ for (const { id, title } of M.flat) {
     }
   });
 }
+
+test("用語集のどの言葉にも、本文で点線の札が付いている", () => {
+  const seen = new Set(M.flat.flatMap(({ id }) => [...readFileSync(join(js, `lessons/${id}.js`), "utf8").matchAll(/\[\[([\w-]+)\|/g)].map((m) => m[1])));
+  assert.deepEqual(Object.keys(M.terms).filter((k) => !seen.has(k)), []);
+});

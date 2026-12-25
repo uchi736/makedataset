@@ -57,7 +57,7 @@
         send && send.remove();
         settle(ok);
       };
-      body = [many && h("p.note", "あてはまるものをすべて選んでください（1つだけのこともあります）。"), h("div.options", btns), send];
+      body = [many && h("p.note", "当てはまるものをすべて選んでください（1つだけのこともあります）。"), h("div.options", btns), send];
     } else if (q.type === "order") {
       const items = shuffle(q.items.map((t, i) => ({ t, i })), r);
       if (items.every((x, i) => x.i === i)) items.reverse();
