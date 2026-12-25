@@ -1,499 +1,843 @@
-/* reason: 考えてから答える */
+/* 7章 考えてから答える (第2版)
+   どの節も、足し算だけを学んだ小さな本物のモデル (calc) が、その場で計算した値を描く。出典のある値は、4節の製品の図だけ。
+   1節 1マス1トークンのマス目と、桁ごとの折れ線 / 2節 筆算 / 3節 答案と票と、30問のマス / 4節 30本の棒と、動く境目 */
 (function (M) {
   "use strict";
-  const { h, put, ui, fmt } = M;
+  const { h, s, put, ui, fmt, fig: F } = M;
 
   M.css("reason", `
-.l-reason-see { scroll-margin: 88px 0 84px; }
-.l-reason-ask { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.l-reason-ask .field { width: 7.4em; flex: none; }
-.l-reason-ask .field input { font: 700 22px/1.4 var(--mono); text-align: right; letter-spacing: .04em; }
-.l-reason-ask > b { font: 400 26px/48px var(--mono); }
-.l-reason-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px 28px; }
-.l-reason-pane { display: flex; flex-direction: column; min-width: 0; }
-.l-reason-pane + .l-reason-pane { border-left: 1px solid var(--line); padding-left: 28px; }
-.l-reason-pane h4 { font-size: 18px; margin-bottom: 4px; }
-.l-reason-work { flex: 1; display: flex; flex-direction: column; font: 400 18px/1.5 var(--mono); }
-.l-reason-work > div { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 10px; align-items: baseline; min-height: 33px; padding: 2px 0; }
-.l-reason-work small { font: 400 15px/1.5 var(--text); color: var(--ink2); }
-.l-reason-work .l-reason-gap { flex: 1; align-items: center; }
-.l-reason-work .it { border-bottom: 2px solid var(--shu); padding-bottom: 1px; }
-.l-reason-work .sep { color: var(--ink2); }
-.l-reason-work .last { align-items: center; min-height: 58px; margin-top: auto; border-top: 1px solid var(--line); }
-.l-reason-work .last > span { font: 700 26px/1.4 var(--mono); position: relative; justify-self: start; min-height: 1.4em; }
-.l-reason-work .off { color: var(--shu-ink); text-decoration: underline wavy 2px var(--shu); text-underline-offset: 6px; text-decoration-skip-ink: none; border: 0; }
-.l-reason-work .last .mark { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); }
-.l-reason-cost { display: grid; gap: 6px; }
-.l-reason-cost li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) 3.2em; gap: 2px 12px; align-items: center; }
-.l-reason-cost b { font: 700 19px/1.4 var(--mono); text-align: right; white-space: nowrap; }
-.l-reason-ticks { display: flex; flex-wrap: wrap; gap: 3px 0; min-height: 18px; }
-.l-reason-ticks i { flex: 0 0 calc(100% / 52); height: 18px; padding-right: 2px; background: var(--shu); background-clip: content-box; }
-@media (max-width: 560px) {
-  .l-reason-ask > b { line-height: 44px; }
-  .l-reason-two { grid-template-columns: minmax(0, 1fr); }
-  .l-reason-pane + .l-reason-pane { border-left: 0; padding-left: 0; }
-  .l-reason-cost li { grid-template-columns: minmax(0, 1fr) auto; }
-  .l-reason-cost .l-reason-ticks { grid-row: 2; grid-column: 1 / -1; }
+.l-reason-ask { display: flex; align-items: baseline; gap: 10px; font: 700 var(--fs-lead)/1.3 var(--mono); color: var(--ai); }
+.l-reason-ask small { margin-left: auto; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
+.l-reason-sign { flex: none; display: block; width: 26px; height: 26px; }
+.l-reason-sign .maru { display: block; width: 26px; height: 26px; }
+
+/* 1節 マス目と、桁ごとの折れ線 */
+.l-reason-track { padding: 3px 9px 9px; border: 1.4px solid var(--pencil2); border-radius: var(--wob); background: var(--sheet); }
+.l-reason-track-head { display: flex; align-items: center; gap: 8px; min-height: 28px; font: 600 var(--fs-note)/1.3 var(--head); }
+.l-reason-track-head::before { content: ""; width: 18px; border-top: 5px solid var(--pencil2); border-radius: 3px; }
+.l-reason-track.shu .l-reason-track-head::before { border-top: 3px solid var(--shu); }
+.l-reason-track-head b { font-weight: 600; }
+.l-reason-track-head small { margin-left: auto; font: 400 var(--fs-tick)/1.3 var(--mono); }
+.l-reason-cells { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); padding: 0 1px 1px 0; }
+.l-reason-cells i { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin: 0 -1px -1px 0; border: 1px solid var(--line); font: 600 var(--fs-tick)/1 var(--mono); color: var(--ink); }
+.l-reason-cells i.on { z-index: 1; border-color: var(--shu); background: var(--shu-wash); }
+.l-reason-cells i.ans { z-index: 2; background: var(--shu); color: var(--sheet); font-weight: 700; }
+.f-reason-two.big .l-reason-cells { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.f-reason-two.big .l-reason-cells i { font-size: var(--fs-lead); }
+.f-reason-two.big .l-reason-cells i:nth-child(n+28), .f-reason-two.big .l-reason-track:not(.shu) i:nth-child(n+10) { display: none; }
+.l-reason-graph { position: relative; height: 146px; }
+.l-reason-graph > .f-cap { position: absolute; left: 0; top: -3px; font-size: var(--fs-tick); }
+.l-reason-band { position: absolute; top: 0; bottom: 0; left: calc(var(--k) * 20%); width: 20%; border-radius: var(--wob-s); background: var(--ai-wash); }
+.l-reason-lines { position: absolute; inset: 43px 0 38px; pointer-events: none; }
+.l-reason-lines::before { content: ""; position: absolute; inset: 0; border: solid var(--pencil2); border-width: 0 0 1.6px; }
+.l-reason-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.l-reason-lines path { fill: none; stroke: var(--shu); stroke-width: 2.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.l-reason-lines path.lo { stroke: var(--pencil2); stroke-width: 6; }
+.l-reason-lines path.yet { stroke-width: 1.6; stroke-dasharray: 3 6; }
+.l-reason-gain { position: absolute; inset: 0; background: var(--hatch-shu); opacity: .55; }
+.l-reason-digits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.l-reason-digit { position: relative; min-width: 0; padding: 0; border: 0; border-radius: var(--wob-s); background: none; color: var(--ink); }
+.l-reason-digit .name { position: absolute; left: 6px; right: 6px; bottom: 0; display: grid; place-items: center; height: 30px; border: 1.4px solid transparent; border-radius: var(--wob-s); font: 600 var(--fs-note)/1 var(--head); }
+.l-reason-digit:not(:disabled) { cursor: pointer; }
+.l-reason-digit:not(:disabled) .name { border-color: var(--ai); background: var(--sheet); color: var(--ai); }
+.l-reason-digit:not(:disabled):hover .name { background: var(--ai-wash); }
+.l-reason-digit[aria-pressed=true] .name { border-color: var(--pencil2); background: var(--sheet); }
+.l-reason-digit:not(:disabled)[aria-pressed=true] .name { border-color: var(--ai); background: var(--ai); color: var(--on-ai); }
+.l-reason-digit:not(:disabled)[aria-pressed=true]:hover .name { background: color-mix(in srgb, var(--ai) 86%, var(--ink)); }
+.l-reason-digit b { position: absolute; left: 50%; bottom: calc(38px + (100% - 81px) * var(--v)); width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; background: var(--shu); font: 700 var(--fs-tick)/1 var(--mono); color: var(--shu-ink); }
+.l-reason-digit b.lo { width: 18px; height: 18px; margin: 0 0 -9px -9px; background: var(--sheet); border: 3.5px solid var(--pencil2); color: var(--ink); }
+.l-reason-digit b em { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 0 2px; background: var(--sheet); font-style: normal; white-space: nowrap; }
+.l-reason-digit b.lo em { bottom: 17px; }
+.l-reason-digit b.lo.under em { bottom: auto; top: 15px; }
+.l-reason-digit b.drop { animation: l-reason-drop .5s var(--ease); }
+.l-reason-digit .f-tk.blank { position: absolute; left: 50%; top: 46px; min-width: 34px; margin-left: -17px; }
+@keyframes l-reason-drop { from { transform: translateY(-46px); opacity: 0; } }
+.l-reason-group { display: grid; gap: 1px; }
+.l-reason-group > p { font: 600 var(--fs-note)/1.4 var(--head); }
+.l-reason-strip { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 28px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); }
+.l-reason-run { display: flex; align-items: center; min-width: 0; }
+.l-reason-run i { box-sizing: border-box; flex: 0 0 calc((100% - 66px) / 39 + 1px); height: 16px; margin-right: -1px; border: 1px solid var(--shu); background: var(--shu-wash); }
+.l-reason-run i.ans { background: var(--shu); }
+.l-reason-run .maru { flex: none; width: 24px; height: 24px; margin: 0 4px 0 7px; }
+.l-reason-run small { font: 400 var(--fs-tick)/1 var(--mono); }
+
+/* 2節 筆算 */
+.l-reason-line { min-height: 32px; padding: 5px 8px; border: 1.4px solid var(--pencil2); border-radius: var(--wob); background: var(--sheet); font: 400 var(--fs-tick)/1.5 var(--mono); }
+.l-reason-line i { font-style: normal; font-weight: 700; padding: 1px 3px; border-radius: 3px; background: var(--ai); color: var(--on-ai); }
+.l-reason-line span { border-bottom: 2px solid var(--shu); }
+.l-reason-line.typing::after { content: ""; display: inline-block; width: 7px; height: 15px; margin-left: 2px; background: var(--shu); vertical-align: -2px; }
+.l-reason-sum { --w: 74px; position: relative; display: grid; grid-template-columns: 36px repeat(var(--n), var(--w)); justify-content: center; }
+.l-reason-side, .l-reason-place { position: relative; display: grid; grid-template-rows: 20px 28px 28px 32px 50px 16px 34px; justify-items: center; align-items: center; min-width: 0; }
+.l-reason-side { justify-items: start; font: 600 var(--fs-tick)/1.2 var(--head); color: var(--ink2); }
+.l-reason-side b { grid-row: 3; font: 700 var(--fs-lead)/1 var(--mono); color: var(--ai); }
+.l-reason-side small { grid-row: 5; font: inherit; }
+.l-reason-side .l-reason-sign { grid-row: 7; }
+.l-reason-place > small { font: 600 var(--fs-tick)/1 var(--head); color: var(--ink2); }
+.l-reason-place > i { font: 700 var(--fs-lead)/1 var(--mono); color: var(--ai); }
+.l-reason-sum::after { content: ""; position: absolute; left: 0; right: 0; top: 78px; border-top: 1.8px solid var(--pencil); }
+.l-reason-up { display: grid; place-items: center; width: 34px; height: 24px; border: 1.4px dashed var(--line); border-radius: var(--wob-s); font: 700 var(--fs-note)/1 var(--mono); color: transparent; }
+.l-reason-up.on { border: 1.6px solid var(--shu); background: var(--sheet); color: var(--ink); }
+.l-reason-up.hot { background: var(--shu); color: var(--sheet); }
+.l-reason-up.gone { border: 1.8px dashed var(--shu); }
+.l-reason-box { display: grid; place-items: center; width: 54px; height: 46px; padding: 0; border: 1.6px solid var(--shu); border-radius: var(--wob-s); background: var(--sheet); color: var(--ink); font: 700 var(--fs-lead)/1 var(--mono); }
+button.l-reason-box { cursor: pointer; border: 2px solid var(--ai); color: var(--ai); }
+button.l-reason-box:hover { background: var(--ai-wash); }
+.l-reason-box.now { border: 2px solid var(--ai); color: var(--ai); }
+button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3px var(--ai-wash), 0 0 0 4.6px var(--ai); }
+.l-reason-box.hot, button.l-reason-box.hot { border-color: var(--shu); background: var(--shu); color: var(--sheet); }
+.l-reason-box.mine, button.l-reason-box.mine { border-color: var(--ai); background: var(--ai); color: var(--on-ai); }
+.l-reason-box.yet { border: 1.8px dashed var(--shu); }
+.l-reason-out { min-width: 26px; padding: 4px 5px; border-radius: 4px; font: 700 var(--fs-lead)/1.1 var(--mono); text-align: center; }
+.l-reason-out.hot { background: var(--shu); color: var(--sheet); }
+.l-reason-arc { position: absolute; left: -27px; top: 78px; width: 44px; height: 50px; pointer-events: none; opacity: 0; }
+.l-reason-arc.on { opacity: 1; }
+.l-reason-arc.hot path, .l-reason-place .f-arrow.hot path { stroke: var(--shu); stroke-width: 2.8; }
+.l-reason-sum.mini .l-reason-side, .l-reason-sum.mini .l-reason-place { grid-template-rows: 32px 50px 16px 34px; }
+.l-reason-sum.mini .l-reason-side small { grid-row: 2; }
+.l-reason-sum.mini .l-reason-side .l-reason-sign { grid-row: 4; }
+.l-reason-sum.mini .l-reason-arc { top: 2px; }
+.l-reason-sum.mini::after { display: none; }
+/* 見る・予想するのカードでは、つまみがない分、筆算を大きく描く */
+@media (min-height: 651px), (min-width: 700px) { @container stage (max-width: 479px) {
+  .f-reason-read.big .l-reason-line { padding: 6px 10px; font-size: var(--fs-body); }
+  .f-reason-read.big .l-reason-sum { --w: 96px; }
+  .f-reason-read.big .l-reason-side, .f-reason-read.big .l-reason-place { grid-template-rows: 22px 34px 34px 38px 58px 18px 40px; }
+  .f-reason-read.big .l-reason-sum::after { top: 91px; }
+  .f-reason-read.big .l-reason-box { width: 66px; height: 54px; }
+  .f-reason-read.big .l-reason-arc { left: -33px; top: 93px; width: 56px; height: 58px; }
+} }
+
+/* 確認テストの筆算。4列が、必ず1行に並ぶ */
+.q-part:has(.l-reason-q) { flex: 1 1 0; min-width: 0; max-width: 104px; padding-inline: 4px; }
+.q-part.picked:has(.l-reason-q) { z-index: 1; }
+.l-reason-q { display: grid; justify-items: center; gap: 4px; padding-top: 10px; font: 700 var(--fs-lead)/1.2 var(--mono); color: var(--ai); }
+.l-reason-q small { font: 600 var(--fs-tick)/1.2 var(--head); color: var(--ink2); }
+.l-reason-q i { padding: 0 9px 4px; border-bottom: 1.8px solid var(--pencil); font-style: normal; }
+.l-reason-q .l-reason-box { width: 48px; }
+
+/* 3節 答案と票 */
+.l-reason-paper { position: relative; padding: 5px 40px 7px 10px; border: 1.4px solid var(--shu); border-radius: var(--wob); background: var(--sheet); }
+.l-reason-paper .l-reason-ask u { text-decoration: underline 2.4px var(--pencil); text-underline-offset: 4px; }
+.l-reason-paper > p + p { min-height: 50px; padding-top: 2px; font: 400 var(--fs-tick)/1.7 var(--mono); }
+.l-reason-paper p span { display: inline-block; }
+.l-reason-paper p b { padding: 1px 4px; border-radius: 3px; background: var(--shu); color: var(--sheet); font-weight: 700; }
+.l-reason-paper > .l-reason-sign { position: absolute; right: 7px; top: 50%; margin-top: -13px; }
+.l-reason-miss { position: relative; font-weight: 700; }
+.l-reason-miss svg { position: absolute; inset: -2px -6px; width: calc(100% + 12px); height: calc(100% + 4px); overflow: visible; pointer-events: none; }
+.l-reason-miss path { fill: none; stroke: var(--pencil); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.l-reason-votes { display: grid; align-content: start; min-height: 130px; }
+.f-reason-vote.big .l-reason-paper { padding: 9px 62px 12px 14px; }
+.f-reason-vote.big .l-reason-paper > p + p { padding-top: 6px; font-size: var(--fs-lead); line-height: 1.5; }
+.f-reason-vote.big .l-reason-paper > p + p > span:not(:last-of-type) { display: block; width: fit-content; }
+.f-reason-vote.big .l-reason-votes { min-height: 0; }
+.f-reason-vote.big .l-reason-paper .l-reason-sign, .f-reason-vote.big .l-reason-paper .maru { width: 38px; height: 38px; }
+.f-reason-vote.big .l-reason-paper .l-reason-sign { right: 12px; margin-top: -19px; }
+.l-reason-vote { display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px 24px; align-items: center; gap: 4px; height: 26px; border-bottom: 1px solid var(--line); background: var(--sheet); font: 400 var(--fs-note)/1 var(--mono); }
+.l-reason-vote > span { display: flex; gap: 2px; }
+.l-reason-vote > span i { width: 12px; height: 17px; border: 1.3px solid var(--shu); border-radius: 1px 4px 1px 1px; background: var(--sheet); }
+.l-reason-vote > span i.new { animation: l-reason-drop .3s var(--ease); }
+.l-reason-vote.top { font-weight: 700; }
+.l-reason-vote.top > span i { background: var(--shu); }
+.l-reason-vote small { font: inherit; font-size: var(--fs-tick); text-align: right; }
+.l-reason-vote .maru { width: 22px; height: 22px; }
+.l-reason-trend { position: relative; height: 108px; margin: 22px 13px 0; border-bottom: 1.6px solid var(--pencil2); }
+.l-reason-trend svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.l-reason-trend path { fill: none; stroke: var(--shu); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.l-reason-trend path.top { stroke: var(--line); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.l-reason-trend b { position: absolute; width: 13px; height: 13px; margin: 0 0 -6.5px -6.5px; border-radius: 50%; background: var(--shu); }
+.l-reason-trend b em { position: absolute; right: -8px; top: 17px; padding: 0 3px; background: var(--sheet); font: 700 var(--fs-note)/1.2 var(--mono); color: var(--shu-ink); font-style: normal; white-space: nowrap; }
+.l-reason-trend b.left em { right: auto; left: -8px; top: auto; bottom: 16px; }
+.l-reason-trend > .f-cap { position: absolute; left: -13px; top: -24px; font-size: var(--fs-tick); }
+.l-reason-trend > small { position: absolute; left: -13px; font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); }
+.l-reason-trend > small:nth-of-type(1) { top: 4px; }
+.l-reason-trend > small:nth-of-type(2) { bottom: 0; }
+.l-reason-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.l-reason-pair > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; align-content: start; min-width: 0; padding: 5px 5px 9px; border: 1.4px solid var(--pencil2); border-radius: var(--wob); background: var(--sheet); }
+.l-reason-pair p { justify-self: center; font: 600 var(--fs-tick)/1.4 var(--head); white-space: nowrap; }
+.l-reason-pair .l-reason-sign { justify-self: center; }
+.l-reason-pair .l-reason-rest { display: flex; flex-wrap: wrap; gap: 4px; }
+.l-reason-pair .l-reason-heap { display: flex; flex-wrap: wrap; gap: 2px; align-content: start; }
+.l-reason-pair .l-reason-heap i { width: 12px; height: 17px; border: 1.3px solid var(--shu); border-radius: 1px 4px 1px 1px; background: var(--sheet); }
+.l-reason-pair .l-reason-heap.top i { background: var(--shu); }
+
+/* 4節 30本の棒と、動く境目 */
+.l-reason-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px; }
+.l-reason-score { display: grid; justify-items: center; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); white-space: nowrap; }
+.l-reason-score b { font: 700 var(--fs-title)/1.15 var(--mono); color: var(--shu-ink); }
+.l-reason-score b small { font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); }
+.l-reason-field { --u: 2.15px; position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); align-items: end; height: calc(54 * var(--u) + 20px); padding: 0 13px; }
+.l-reason-pillar { display: grid; justify-items: center; align-content: end; min-width: 0; height: 100%; background: linear-gradient(var(--no, transparent), var(--no, transparent)) top / 100% calc(100% - 20px) no-repeat; }
+.l-reason-pillar.ng { --no: color-mix(in srgb, var(--pencil2) 24%, transparent); }
+.l-reason-pillar i { width: calc(100% - 2px); border: 1px solid var(--shu); border-bottom: 0; transition: height .35s var(--ease); }
+.l-reason-pillar i.t { height: calc(var(--t) * var(--u)); background: var(--hatch-shu), var(--sheet); }
+.l-reason-pillar i.no { height: 0; border-width: 0; }
+.l-reason-pillar i.a { height: calc(var(--a) * var(--u)); background: var(--shu); }
+.l-reason-pillar span { display: grid; place-items: center; width: 100%; height: 20px; border-top: 1.6px solid var(--pencil2); }
+.l-reason-pillar .maru { width: 11px; height: 11px; }
+.l-reason-pillar .maru path { stroke-width: 9; }
+.l-reason-edge { position: absolute; top: 0; bottom: 0; left: calc(13px + (100% - 26px) * var(--k) / 30); width: 0; border-left: 2.6px solid var(--ai); transform: translateX(-1.3px); }
+.l-reason-axis { display: flex; justify-content: space-between; margin-top: -6px; padding: 0 6px; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
+.f-reason-when.big .l-reason-field { --u: 3.4px; }
+.f-reason-when[data-at="0"] .f-stack, .f-reason-when[data-at="2"] .f-stack-key span:not(:last-child) { display: none; }
+.f-reason-when[data-at="2"] .f-stack-key { padding-left: calc(var(--limit) * 100% - 1px); }
+.f-reason-when.mini .l-reason-field { --u: 1.5px; }
+.l-reason-levels { --h: 108px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 10px; justify-items: center; }
+.l-reason-levels > .f-cap { grid-column: 1 / -1; justify-self: stretch; display: flex; justify-content: space-between; font-size: var(--fs-tick); }
+.l-reason-lev { display: grid; align-content: end; justify-items: center; width: 100%; height: calc(var(--h) + 24px); border-bottom: 1.6px solid var(--pencil2); font: 700 var(--fs-tick)/1.5 var(--mono); }
+.l-reason-lev i { width: 78%; height: calc(var(--v) * var(--h)); border: 1.4px solid var(--pencil2); border-bottom: 0; background: var(--hatch-ink), var(--sheet); transition: height .6s var(--ease); }
+.l-reason-lev.on i { background: var(--pencil2); }
+.l-reason-lev.ask { align-content: center; }
+.l-reason-levels > b { padding: 4px 0 8px; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
+.l-reason-levels > small { padding-top: 3px; font: 700 var(--fs-tick)/1.4 var(--mono); }
+.l-reason-dots { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 1.5px; width: 100%; max-width: 76px; padding-top: 3px; }
+.l-reason-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--shu); }
+.l-reason-dots i.no { border: 1.3px solid var(--pencil2); background: none; }
+
+/* 背の低い携帯の画面では、図を少し低くして、いちばん下の名前まで見せる */
+@media (max-width: 699px) and (max-height: 650px) {
+  .l-reason-graph { height: 134px; }
+  .l-reason-levels { --h: 84px; }
 }
-
-.l-reason-rows { container-type: inline-size; display: grid; }
-.l-reason-rows li { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) minmax(0, 1fr); gap: 4px 22px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); min-height: 66px; }
-.l-reason-rows .l-reason-cols { min-height: 0; padding: 0 0 6px; border: 0; font: 600 17px/1.4 var(--head); }
-.l-reason-rows li > .btn { grid-column: 2 / -1; justify-self: start; }
-.l-reason-dots { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2.5px; }
-.l-reason-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--cell); box-shadow: inset 0 0 0 1px var(--line); }
-.l-reason-dots i.ok { background: var(--shu); box-shadow: none; }
-.l-reason-dots i.ng { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--edge); }
-.l-reason-cap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; font-size: 14.5px; line-height: 1.5; color: var(--ink2); margin-top: 3px; }
-.l-reason-cap b { font: 700 18px/1.5 var(--mono); color: var(--ink); margin: 0 1px 0 4px; }
-@container (max-width: 520px) { .l-reason-rows li { grid-template-columns: 2.3em minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; } .l-reason-dots { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; } }
-
-.l-reason-steps { display: grid; gap: 2px; font: 400 19px/1.5 var(--mono); }
-.l-reason-steps > div { display: grid; grid-template-columns: 3em minmax(4.4em, max-content) auto; justify-content: start; gap: 10px; align-items: center; min-height: 52px; border-radius: 4px; }
-.l-reason-steps small { font: 400 15px/1.5 var(--text); color: var(--ink2); }
-.l-reason-steps .exp { text-align: right; }
-.l-reason-edit { display: inline-flex; align-items: center; gap: 4px; }
-.l-reason-edit button { width: 44px; height: 44px; border: 1.5px solid var(--edge); border-radius: 6px; background: var(--panel); font: 700 20px/1 var(--mono); color: var(--ai); }
-.l-reason-edit button:hover:not(:disabled) { border-color: var(--ai); background: var(--ai-wash); }
-.l-reason-edit button:disabled { opacity: .4; }
-.l-reason-steps.locked button { visibility: hidden; }
-.l-reason-edit output { min-width: 2.3em; text-align: center; font-weight: 700; }
-.l-reason-edit output span { border-bottom: 3px solid var(--shu); padding: 0 3px 1px; }
-.l-reason-edit output.me span { border-color: var(--ai); background: var(--ai-wash); }
-.l-reason-steps .sum { border-top: 1.5px solid var(--edge); border-radius: 0; min-height: 60px; margin-top: 4px; grid-template-columns: 3em auto; }
-.l-reason-steps .sum b { font-size: 28px; line-height: 1.4; padding: 0 2px; border-bottom: 3px solid var(--shu); }
-.l-reason-steps .sum > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
-.l-reason-new { animation: l-reason-new 1.1s ease-out; }
-@keyframes l-reason-new { from, 60% { background: var(--shu-wash); } }
-
-.l-reason-box { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 18px 28px; align-items: start; }
-.l-reason-judge { display: grid; gap: 6px; }
-.l-reason-judge > p { font: 700 23px/1.4 var(--mono); margin-bottom: 6px; }
-.l-reason-judge > div { display: grid; grid-template-columns: auto 42px; justify-content: start; align-items: center; gap: 0 10px; min-height: 66px; align-content: start; }
-.l-reason-judge small { grid-column: 1 / -1; font-size: 15px; line-height: 1.5; color: var(--ink2); }
-.l-reason-judge strong { font: 700 25px/1.6 var(--mono); }
-.l-reason-judge span { line-height: 0; }
-.l-reason-votes { display: grid; gap: 4px; align-content: start; min-height: 224px; }
-.l-reason-votes li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); gap: 10px; align-items: center; min-height: 34px; }
-.l-reason-votes .ans { font: 700 18px/1.4 var(--mono); justify-self: start; padding: 1px 8px; border: 2.5px solid transparent; border-radius: 99px; }
-.l-reason-votes .right .ans { border-color: var(--shu); }
-.l-reason-votes .slips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-.l-reason-votes .slips i { width: 12px; height: 20px; border-radius: 2px; background: var(--shu); opacity: .82; }
-.l-reason-votes .slips i.first { opacity: 1; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); margin-inline: 4px; }
-.l-reason-votes .slips i.none { background: none; border: 1.5px dashed var(--edge); }
-.l-reason-votes .slips b { font: 400 15.5px/1.4 var(--mono); margin-left: 8px; }
-.l-reason-votes .rest .ans { font: 400 15px/1.5 var(--text); color: var(--ink2); }
-.l-reason-votes .rest i { background: var(--muted); }
-@media (max-width: 560px) {
-  .l-reason-box { grid-template-columns: minmax(0, 1fr); }
-  .l-reason-judge { grid-template-columns: 1fr 1fr; }
-  .l-reason-judge > p { grid-column: 1 / -1; margin: 0; }
+/* 図とカードが左右に並ぶ画面では、まとめの図も大きく */
+@media (min-width: 700px) {
+  .l-reason-group { gap: 5px; }
+  .l-reason-strip { min-height: 40px; }
+  .l-reason-run i { height: 24px; }
+  .l-reason-pair .l-reason-heap i { width: 17px; height: 24px; }
+  .f-reason-when.mini .l-reason-field { --u: 3px; }
 }
-
-.l-reason-plan { display: grid; }
-.l-reason-plan li { display: grid; grid-template-columns: 6em auto minmax(0, 1fr) 8.6em; gap: 6px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-.l-reason-plan li:first-child { border-top: 0; }
-.l-reason-plan .l-reason-dots { grid-template-columns: repeat(10, 13px); gap: 3px; }
-.l-reason-plan .n { font: 400 15.5px/1.5 var(--mono); text-align: right; white-space: nowrap; min-height: 1.5em; }
-@media (max-width: 760px) { .l-reason-plan li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; } }
+@container stage (min-width: 480px) {
+  .l-reason-cells i { font-size: var(--fs-note); }
+  .l-reason-graph { height: 220px; }
+  .l-reason-line { font-size: var(--fs-body); }
+  .l-reason-sum { --w: 104px; }
+  .l-reason-side, .l-reason-place { grid-template-rows: 24px 36px 36px 40px 62px 20px 42px; }
+  .l-reason-sum::after { top: 98px; }
+  .l-reason-box { width: 70px; height: 56px; }
+  .l-reason-arc { left: -36px; top: 100px; width: 60px; height: 62px; }
+  .l-reason-sum.mini .l-reason-side, .l-reason-sum.mini .l-reason-place { grid-template-rows: 40px 62px 20px 42px; }
+  .l-reason-sum.mini .l-reason-arc { top: 4px; }
+  .l-reason-vote > span i { width: 15px; height: 19px; }
+  .l-reason-votes { min-height: 150px; }
+  .l-reason-vote { height: 30px; grid-template-columns: 76px minmax(0, 1fr) 48px 26px; }
+  .l-reason-field, .f-reason-when.big .l-reason-field { --u: 4.4px; }
+  .f-reason-when.mini .l-reason-field { --u: 4.4px; }
+  .l-reason-levels { --h: 150px; }
+  .l-reason-dots { max-width: 104px; gap: 2px; }
+  .l-reason-trend { height: 150px; }
+  .l-reason-pillar .maru { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .l-reason-digit b.drop, .l-reason-vote > span i.new { animation: none; } .l-reason-pillar i, .l-reason-lev i { transition: none; } }
 `);
 
-  const PLACE = ["一", "十", "百", "千", "万", "十万"], place = (i) => PLACE[i] + "の位";
-  const bring = (el) => el.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" });
-  const sum = (a) => a.reduce((x, y) => x + y, 0), mean = (a) => sum(a) / a.length;
-  const times = (v) => (v < 9.95 ? fmt.fixed(v, 1).replace(/\.0$/, "") : fmt.num(v, 0));
-  /** 1つの答案。mid = 途中の式の並び / end = 最後の答え (まだなら null) */
-  const read = (text, think) => { const [mid, end] = think ? text.split("→") : ["", text]; return { mid: mid ? mid.split("、").filter(Boolean) : [], end: end == null ? null : end.replace("。", "") }; };
-  /** 右端でそろえて比べ、違っている位の番号を上の位から返す (0 = 一の位) */
-  const wrongAt = (got, want) => { const g = [...String(got)].reverse(), w = [...String(want)].reverse(), out = []; for (let i = Math.max(g.length, w.length) - 1; i >= 0; i--) if (g[i] !== w[i]) out.push(i); return out; };
-  /** 点の並び。1つが1問 */
-  const dots = (n) => {
-    const el = h("div.l-reason-dots", { role: "img" }, Array.from({ length: n }, () => h("i")));
-    return { el, set(oks) { [...el.children].forEach((x, i) => (x.className = oks[i] == null ? "" : oks[i] ? "ok" : "ng")); el.setAttribute("aria-label", `${oks.length}問中${oks.filter(Boolean).length}問が正解`); } };
+  /** 重い計算の結果。章を行き来しても、やり直しても、計算し直さない */
+  const GRADE = new Map(), VOTES = new Map(), QUIZ30 = [];
+  /** from から n まで、per ミリ秒に1つずつ進めて描く。描くのが遅い端末では、間を飛ばして、時間どおりに終える。途中で止められたら false */
+  const play = async (from, n, per, draw, alive) => {
+    const start = performance.now();
+    for (let k = M.calm() ? n : from; ; k = Math.min(n, Math.max(k + 1, from + Math.floor((performance.now() - start) / per)))) {
+      draw(k);
+      if (k >= n) return true;
+      await M.sleep(per);
+      if (!alive()) return false;
+    }
+  };
+  const plus = (row) => row.exp.split("+").length > 2; // くり上がりの「+1」が付いた式か
+  /** モデルが書いた文字を、位ごとの式と、最後の答えに切り分ける */
+  const parse = (text) => { const [mid, end] = text.split("→"); return { text, rows: mid.split("、").filter(Boolean).map((x) => { const [exp, v = ""] = x.split("="); return { exp, v }; }), end: (end || "").replace("。", "") }; };
+
+  /** 1問を、くじで何度も解かせる。前と同じ字を書いているあいだは、計算ずみの確率を使い回す。
+      1回ずつ別々に解かせたときと同じ答案になり、計算は約10分の1で済む。生成器なので、M.slowly の中で使える */
+  const cast = function* (model, [a, b], { seed, times }) {
+    const C = M.calc, head = [0, ...C.encode(C.ask(a, b, true))], cache = model.newCache(), known = new Map(), dice = M.rng(seed), out = [];
+    let held = []; // いま cache に入っているトークン
+    while (out.length < times) {
+      const ids = [...head];
+      for (let id; ids.length < model.cfg.ctx; ids.push(id)) {
+        const key = ids.join();
+        if (!known.has(key)) {
+          let c = 0, logits;
+          while (c < ids.length - 1 && held[c] === ids[c]) c++; // 前の答案と同じ所までは、読み直さない
+          for (cache.n = c; c < ids.length; c++) logits = model.step(cache, ids[c], { quiet: c < ids.length - 1 });
+          held = [...ids];
+          known.set(key, M.filter(M.softmax(logits)));
+          yield;
+        }
+        id = M.draw(known.get(key), dice());
+        if (id === 1) break;
+      }
+      const text = ids.slice(head.length).map((id) => C.vocab[id]).join(""), end = text.match(/→(\d+)。$/);
+      out.push({ text, answer: end ? +end[1] : null });
+    }
+    return out;
   };
 
+  const WIDE = 18; // マス目の1段に並ぶマスの数
+  /** 答えの数字のマスか。答えは「→」のあと (「→」がなければ、はじめから) */
+  const isAnswer = (text, i) => i > text.indexOf("→") && /\d/.test(text[i]);
+  /** マス目の段。1マスが1トークンで、書くたびに1回計算する。答えの数字は、べた塗り */
+  const track = ({ name, tone = "", rows = 1 }) => {
+    const cell = Array.from({ length: rows * WIDE }, () => h("i")), count = h("small"), sign = h("span.l-reason-sign");
+    const el = h("div.l-reason-track", { class: tone || null, role: "img" }, h("p.l-reason-track-head", h("b", name), count, sign), h("div.l-reason-cells", cell));
+    return { el, set(text, n = text.length, ok = null) {
+      cell.forEach((e, i) => { const on = i < n && i < text.length; e.textContent = on ? text[i] : ""; e.className = on ? (isAnswer(text, i) ? "on ans" : "on") : ""; });
+      n = Math.min(n, text.length);
+      count.textContent = n ? `計算 ${n}回` : "";
+      put(sign, ok != null && M.maru(ok));
+      el.setAttribute("aria-label", `${name}：${n ? text.slice(0, n) + ` 計算${n}回` : "まだ書いていない"}${ok == null ? "" : ok ? "。正解" : "。間違い"}`);
+    } };
+  };
+
+  /** 桁ごとの折れ線。桁の列が、そのまま押す所になる。朱の線 = 途中も書く、鉛筆の太い線 = 答えだけ、斜線 = 途中を書いて増えた正解 */
+  const digits = ({ n, onPick }) => {
+    const D = [1, 2, 3, 4, 5], X = (d) => d * 20 - 10, Y = (v) => 100 - (v / n) * 100;
+    const gain = h("span"), band = h("i.l-reason-band"), art = s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+    const btn = D.map((d) => h("button.l-reason-digit", { type: "button", onclick: () => onPick(d) }));
+    const el = h("div.l-reason-graph", { role: "group", "aria-label": `桁ごとの、${n}問中の正解の数` }, band, F.cap(`${n}問中の正解の数`), h("div.l-reason-lines", gain, art), h("div.l-reason-digits", btn));
+    let had = new Set();
+    /** data: 桁 → {lo, hi} (まだの桁は、ない) / now: 選んだ桁 / ask: 「？」を点滅させる桁 / press: 押せるか */
+    const set = ({ data, now, ask, press }) => {
+      const open = D.filter((d) => data.has(d)), seg = open.slice(1).map((d, i) => [open[i], d]), draw = (k, join) => seg.filter(([a, b]) => (b - a === 1) === join).map(([a, b]) => `M${X(a)} ${Y(data.get(a)[k])}L${X(b)} ${Y(data.get(b)[k])}`).join("");
+      put(art, ["lo", "hi"].flatMap((k) => [s("path", { class: k, d: draw(k, true) }), s("path", { class: k + " yet", d: draw(k, false) })]));
+      put(gain, seg.filter(([a, b]) => b - a === 1).map(([a, b]) => h("i.l-reason-gain", { style: { "clip-path": `polygon(${[[a, "hi"], [b, "hi"], [b, "lo"], [a, "lo"]].map(([d, k]) => `${X(d)}% ${Y(data.get(d)[k])}%`).join(", ")})` } })));
+      band.style.setProperty("--k", D.indexOf(now));
+      btn.forEach((b, i) => {
+        const d = D[i], r = data.get(d), fresh = !had.has(d) && had.size && !M.calm() ? " drop" : "";
+        put(b, r ? [h("b", { class: "lo" + (r.lo > n * 0.4 ? " under" : "") + fresh, style: { "--v": r.lo / n } }, r.lo !== r.hi && h("em", r.lo)), h("b", { class: "hi" + fresh, style: { "--v": r.hi / n } }, h("em", r.hi))] : F.blank({ small: true, wait: ask === d }), h("span.name", d + "桁"));
+        b.disabled = !press;
+        b.setAttribute("aria-pressed", d === now);
+        b.setAttribute("aria-label", `${d}桁。` + (r ? `答えだけは${r.lo}問、途中も書くと${r.hi}問が正解` : "まだ解かせていない"));
+      });
+      had = new Set(open);
+    };
+    return { el, set };
+  };
+
+  /** 確認テストの図: 筆算の1列。t が位の名前、a と b が問いの数字、v が途中の数。up は「+1」が届いているか、mine は書きかえた箱か */
+  const place = (t, a, b, v, up, mine) => h("span.l-reason-q", h("small", t), h("span", a), h("i", b), h("span.l-reason-up", { class: up ? "on" : null }, "+1"), h("span.l-reason-box", { class: mine ? "mine" : null }, v));
+
   M.lesson("reason", {
-    goals: ["途中を書かせると正解が増える理由を説明できる", "途中を書きかえると答えも変わることを確かめる", "どの仕事に考えさせるかを、費用と合わせて判断できる"],
+    keywords: ["推論モデル", "思考の連鎖", "多数決"],
+    goals: ["途中を書かせると、正解が増える理由を説明できる", "答えの割れ方から、あやしい答えに気づける", "考えさせる問いと、すぐ答えさせる問いを選べる"],
+    tomorrow: ["手順の多い相談は、考える量の段を上げる。軽い用事は下げる。", "計算や比較を頼むときは、式と根拠も書いてもらい、そこから確かめる。", "大事な答えは、新しい会話でもう一度聞き、割れないかを見る。"],
 
     steps: [
+      /* ---------------------------------------------------------------- 1節 */
       {
         id: "two",
         title: "同じモデルに、2通りで解かせる",
-        labTitle: "足し算を解かせる",
-        text: `<p>モデルは、一片を書くたびに1回の計算をします。その計算の量は、問いがやさしくても難しくても同じです。では、1回では解ききれない問いを、どう解かせればよいのでしょうか。</p>
-<p>足し算だけを一から学んだ、小さな本物のモデルで試します。作りは豆LLMと同じですが、別のモデルです。答えだけを書くやり方と、途中の計算も書くやり方を、両方とも覚えています。</p>
-<p>答えの前に途中の考えを書かせる方法を、[[cot|思考の連鎖]]と呼びます。<mark>重みは1つも変えず、書き方だけを変えて</mark>、正解の数を比べてみましょう。</p>`,
-        tasks: [
-          { id: "one", text: "「2通りで解かせる」を押して、書いた片の数を見比べる" },
-          { id: "fifty", text: "5桁の足し算50問で、正解の数を予想して確かめる" },
-          { id: "where", text: "答えだけの正解が急に減るのは、何桁からかを見つける" },
+        figure: "マス目に書く、2通りの解き方",
+        cards: [
+          { kind: "see", say: "ページの中で動く、足し算だけを学んだ小さな本物のモデルです。2通りの書き方で解かせます。" },
+          { kind: "guess", key: "five", say: "3桁の30問は、どちらも全問正解でした。5桁を答えだけで解くと、正解は？", options: ["約27問", "約15問", "約3問"] },
+          { kind: "touch", say: "桁を押して成績を調べ、答えだけの太い線が落ち始める桁を見つけてください。", goals: [{ id: "fall", t: "落ち始める桁を見つける" }] },
+          { kind: "got", say: "1トークンを書く計算の量は、ほぼ同じ。<mark>途中を書いた分だけ、多く計算できます</mark>。", sub: "この書かせ方を、[[cot|思考の連鎖（Chain-of-Thought）]]と呼びます。", big: { as: "partly", t: "[[reasoning|推論モデル]]は、頼まなくても途中を書きます。効果が大きいのは、計算や論理の問いです。" }, work: "計算や手順の多い相談ほど、考えさせる値打ちがあります。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("calc"), C = M.calc, st = ctx.state;
-          let a = 48271, b = 35964, turn = 0;
-
-          /* 1問を、2通りで書かせる */
-          const pane = (title, think) => {
-            const work = h("div.l-reason-work"), ticks = h("span.l-reason-ticks", { "aria-hidden": "true" }), n = h("b");
-            const line = (name, body, cls) => h("div", { class: cls }, h("small", name), h("span", body));
-            return { think, el: h("section.l-reason-pane", h("h4", title), work), cost: h("li", h("span", title), ticks, n), show(text, over) {
-              const { mid, end } = read(text, think), right = C.steps(a, b), off = over ? wrongAt(end ?? "", a + b) : [], rows = think ? Math.max(right.length, mid.length) : 0;
-              put(work, line("問い", [`${a}+${b}`, h("b", think ? "→" : "=")]),
-                Array.from({ length: rows }, (_, i) => line(i < 6 ? place(i) : "", mid[i] && [h("span", { class: over && mid[i] !== right[i] ? "off" : "it" }, mid[i]), h("span.sep", i < mid.length - 1 ? "、" : end != null ? "→" : "")])),
-                !think && h("div.l-reason-gap", h("small"), h("small", "途中は書かずに、すぐ答えへ")),
-                line("答え", [[...(end ?? "")].map((c, i, all) => h("span", { class: off.includes(all.length - 1 - i) ? "off" : "it" }, c)), over && h("span.sep", "。"), over && M.mark(!off.length, 44)], "last"));
-              const len = [...text].length;
-              n.textContent = len + "片";
-              while (ticks.childElementCount > len) ticks.lastChild.remove();
-              while (ticks.childElementCount < len) ticks.append(h("i"));
-            } };
+        async scene(ctx) {
+          const model = await ctx.model("calc"), C = M.calc, st = ctx.state, N = 30;
+          const list = (d) => C.problems(M.rng(500 + d), d, N), both = ([a, b]) => ({ a, b, lo: C.solve(model, a, b), hi: C.solve(model, a, b, { think: true }) });
+          /** その桁を代表する1問。答えだけの成績 (3桁までは正解、4桁からは間違いが多い) に合うものを、30問の先頭から探す */
+          const shown = new Map(), example = (d) => {
+            if (!shown.has(d)) for (const p of list(d)) { const r = both(p); if (!shown.has(d) || (r.hi.ok && r.lo.ok === d < 4)) shown.set(d, r); if (r.hi.ok && r.lo.ok === d < 4) break; }
+            return shown.get(d);
           };
-          const panes = [pane("答えだけ", false), pane("途中も書く", true)], say = h("p", { "aria-live": "polite" });
-          const blank = () => { turn++; panes.forEach((p) => p.show("", false)); say.textContent = "同じ重みのモデルが、「答えだけ」と「途中も書く」の2通りで、一片ずつ書いていきます。"; };
-          const judge = (text, think) => { const { mid, end } = read(text, think); return { ok: end === String(a + b), n: [...text].length, off: wrongAt(end ?? "", a + b), step: mid.findIndex((x, i) => x !== C.steps(a, b)[i]) }; };
-          const verdict = (A, B) => {
-            const miss = A.off.length < 4 ? A.off.map(place).join("と") + "が違います" : "間違いです";
-            return (A.ok && B.ok ? (a + b < 2000 ? "どちらも正解です。短い足し算なら、答えだけでも合います。" : "どちらも正解です。")
-              : B.ok ? `答えだけのほうは、${miss}。途中も書いたほうは正解です。`
-              : (A.ok ? "今回は、答えだけのほうが正解です。" : "どちらも間違えました。") + (B.step >= 0 ? `途中も書いたほうは、${place(B.step)}の式で間違えています。` : "途中の式は合っていますが、最後に書き写すところで間違えました。") + (/(\d)\1\1/.test(`${a} ${b}`) || String(a).length !== String(b).length ? "このモデルは、桁数の違う組や、同じ数字が並ぶ組が苦手です。" : ""))
-              + `書いた片は${A.n}片と${B.n}片で、約${times(B.n / A.n)}倍の量です。`;
-          };
-          const solve = async () => {
-            blank();
-            const me = turn, runs = panes.map((p) => ({ p, text: "", over: false, it: model.generate([0, ...C.encode(C.ask(a, b, p.think))], { max: 64, stop: 1 }) }));
-            say.textContent = "書いています。";
-            while (runs.some((r) => !r.over)) {
-              for (const r of runs) {
-                if (r.over) continue;
-                const { value, done } = r.it.next();
-                if (done || value.id === 1) r.over = true; else r.text += C.vocab[value.id];
-                r.p.show(r.text, r.over);
+          // 桁ごとの30問は、1枚目を読んでいるあいだに、裏で解かせておく
+          const waits = new Map(), graded = (d) => (GRADE.has(d) ? Promise.resolve(GRADE.get(d)) : new Promise((done) => waits.set(d, [...(waits.get(d) || []), done])));
+          const gradeAll = async () => {
+            for (const d of [3, 5, 4, 2, 1]) {
+              if (!GRADE.has(d)) {
+                const r = await M.slowly(list(d), both, { signal: ctx.signal });
+                if (!r) return;
+                GRADE.set(d, { lo: r.filter((x) => x.lo.ok).length, hi: r.filter((x) => x.hi.ok).length });
               }
-              if (!M.calm()) await M.sleep(62);
-              if (ctx.signal.aborted || me !== turn) return;
+              waits.get(d)?.forEach((done) => done(GRADE.get(d)));
             }
-            say.textContent = verdict(...runs.map((r) => judge(r.text, r.p.think)));
-            ctx.done("one");
           };
-          const go = ui.button("2通りで解かせる", solve);
-          const num = (t) => { const v = t.normalize("NFKC").trim(); return /^\d{1,5}$/.test(v) ? +v : null; };
-          const typed = () => {
-            const v = boxes.map((x) => num(x.value));
-            go.disabled = v.includes(null);
-            if (!go.disabled) { [a, b] = v; blank(); } else say.textContent = "どちらの欄にも、5桁までの数を入れてください。";
-          };
-          const boxes = [a, b].map((v, i) => { const x = ui.text({ label: ["足される数", "足す数"][i], value: String(v), max: 5, onInput: typed }); x.input.inputMode = "numeric"; return x; });
-          const other = ui.button("別の問題", () => { [a, b] = C.problems(Math.random, 3 + Math.floor(Math.random() * 3), 1)[0]; boxes[0].set(String(a)); boxes[1].set(String(b)); go.disabled = false; solve(); }, { kind: "sub" });
+          gradeAll();
 
-          /* 桁数ごとに50問 */
-          const N = 50, SEED = 500, kept = (st.kept ??= {}), rows = {}, told = h("p", { "aria-live": "polite", tabindex: "-1" }), good = (d, k) => kept[d].filter((r) => r[k].ok).length;
-          const list = h("ol.l-reason-rows.l-reason-see", { hidden: true }, h("li.l-reason-cols", h("span"), h("span", "答えだけ"), h("span", "途中も書く")), [1, 2, 3, 4, 5].map((d) => {
-            const cells = [0, 1].map(() => { const dot = dots(N), n = h("b"), len = h("span"); return { dot, n, len, el: h("div", dot.el, h("p.l-reason-cap", h("span", "正解", n, "問"), len)) }; });
-            const btn = ui.button("50問解かせる", () => run(d), { kind: "sub" });
-            rows[d] = { open: () => { if (!btn.isConnected) return; const had = document.activeElement === btn; btn.replaceWith(...cells.map((c) => c.el)); if (had) (list.querySelector("button") ?? told).focus({ preventScroll: true }); }, paint: (out) => cells.forEach((c, k) => { c.dot.set(out.map((r) => r[k].ok)); c.n.textContent = out.filter((r) => r[k].ok).length; c.len.textContent = `1問に約${Math.round(mean(out.map((r) => r[k].n)))}片`; }) };
-            return h("li", h("span", d + "桁"), btn);
-          }));
-          const sumUp = () => {
-            const had = [2, 3, 4, 5].filter((d) => kept[d] && kept[d - 1]), drop = had.find((d) => good(d - 1, 0) >= N * 0.9 && good(d, 0) <= good(d - 1, 0) - N / 5); // ほとんど合っていた桁の、すぐ次で落ちた所
-            if (!drop) { told.textContent = "ほかの桁数も解かせて、答えだけの正解がどこで急に減るかを探してください。"; return; }
-            const low = Math.min(...Object.keys(kept).map((d) => good(d, 1))), cost = mean(kept[5].map((r) => r[1].n)) / mean(kept[5].map((r) => r[0].n));
-            told.textContent = `答えだけの正解は、${drop - 1}桁の${good(drop - 1, 0)}問から、${drop}桁で${good(drop, 0)}問に減りました。途中も書けば、試した桁数ではどれも${low}問以上です。その代わり、5桁では約${times(cost)}倍の量を書いています。`;
-            ctx.done("where");
+          const ask = h("p.l-reason-ask"), A = track({ name: "答えだけ" }), B = track({ name: "途中も書く", tone: "shu", rows: 3 }), graph = digits({ n: N, onPick: (d) => press(d) });
+          const main = F.scene("reason-two", ask, A, B, graph);
+          // まとめの図: 3桁と5桁の、書いた長さと丸つけ
+          const strip = (name, x) => h("div.l-reason-strip", h("span", name), h("div.l-reason-run", { role: "img", "aria-label": `計算${x.n}回で${x.ok ? "正解" : "間違い"}` }, Array.from(x.text, (_, i) => h("i", { class: isAnswer(x.text, i) ? "ans" : null })), M.maru(x.ok), h("small", x.n + "回")));
+          const sum = F.scene("reason-sum", [3, 5].map((d) => { const x = example(d); return h("div.l-reason-group", h("p", d + "桁の足し算"), strip("答えだけ", x.lo), strip("途中も書く", x.hi)); }));
+          const el = h("div", main, sum);
+
+          st.open ??= []; // 学ぶ人が押して開いた桁
+          let run = 0, now = 3, mode = 0;
+          const seen = () => new Map([3, ...(ctx.guess("five") != null ? [5] : []), ...(mode === 2 ? st.open : [])].filter((d) => GRADE.has(d)).map((d) => [d, GRADE.get(d)]));
+          const draw = () => graph.set({ data: seen(), now, ask: mode === 1 ? 5 : null, press: mode === 2 });
+          const question = (d) => { const x = example(d); now = d; put(ask, `${x.a}+${x.b}`, h("small", "1マス = 1トークン")); return x; };
+          const finish = (d) => { const x = question(d); A.set(x.lo.text, x.lo.n, x.lo.ok); B.set(x.hi.text, x.hi.n, x.hi.ok); };
+          /** 2つの段が、同じ速さで1マスずつ書いていく。途中で止められたら false */
+          const race = (d, ms = 1450) => {
+            const x = question(d), n = x.hi.n, me = ++run;
+            return play(0, n, Math.min(52, ms / n), (k) => { A.set(x.lo.text, k, k >= x.lo.n ? x.lo.ok : null); B.set(x.hi.text, k, k >= n ? x.hi.ok : null); }, () => me === run && !ctx.signal.aborted);
           };
-          const run = async (d) => {
-            rows[d].open();
-            const out = kept[d] ?? (await M.slowly(C.problems(M.rng(SEED + d), d, N), ([x, y]) => [false, true].map((think) => { const r = C.solve(model, x, y, { think }); return { ok: r.ok, n: r.n }; }), { signal: ctx.signal, onStep: (_, got) => rows[d].paint(got) }));
-            if (!out) return false;
-            kept[d] = out; rows[d].paint(out); sumUp();
-            return true;
+          /** 答えだけの線が、もう落ちた桁か (9割を切ったら、落ちたと見る) */
+          const fell = (d) => (GRADE.get(d)?.lo ?? N) < N * 0.9, falls = (d) => fell(d) && !fell(d - 1);
+          /** 押した桁の1文。落ち始める桁より小さいか、ちょうどか、大きいかを言う */
+          const tell = (d) => {
+            const r = GRADE.get(d), me = h("i", d + "桁");
+            if (!fell(d)) return ctx.result(me, `は、まだ落ちません。答えだけの${example(d).lo.n}マスでも、`, h("b", `${N}問中${r.lo}問`), "が正解です。");
+            ctx.result(me, falls(d) ? "から落ち始めます。" : "は、もう落ちたあとです。", "答えだけだと", h("b", r.lo + "問"), "、途中も書くと", h("b", r.hi + "問"), "が正解です。");
           };
-          const ask = ui.guess({
-            q: "学習で一度も見せていない5桁の足し算を、50問解かせます。正解は何問ずつになるでしょう。",
-            options: ["どちらも40問以上", "答えだけは半分くらい", "答えだけは、ほとんど合わない"],
-            reveal: (i) => {
-              const out = h("span", "解かせています。");
-              list.hidden = false;
-              run(5).then((ok) => {
-                if (!ok) return;
-                const [x, y] = [good(5, 0), good(5, 1)];
-                out.textContent = ((x >= 40 ? 0 : x >= 15 ? 1 : 2) === i ? "予想どおりです。" : "") + `答えだけの正解は${x}問、途中も書いたほうは${y}問でした。`;
-                st.asked = true; ctx.done("fifty"); bring(list);
-              });
-              return out;
+          /** 予想のあとの1文。選んだ札に答える (正解の札は、いつも3つ目) */
+          const told = () => { const r = GRADE.get(5); ctx.result(["3桁のようにはいかず、", "半分よりずっと少なく、", "予想どおり、"][ctx.guess("five")], "答えだけだと", h("b", r.lo + "問"), "。途中も書くと", h("b", r.hi + "問"), "が正解でした。"); };
+          /** 桁を押したとき: その桁の1問をマス目で解き、30問の成績の点を落とす */
+          const press = async (d) => {
+            if (!st.open.includes(d)) st.open.push(d);
+            st.d = d;
+            race(d, 700);
+            const ok = ctx.alive(), need = [d, d - 1].filter((x) => x && !GRADE.has(x)); // 落ち始める桁かどうかは、1つ小さい桁の成績とくらべて決める
+            draw();
+            if (need.length) { ctx.result(h("i", d + "桁"), `の${N}問を、解かせています。`); await Promise.all(need.map(graded)); if (!ok()) return; draw(); if (now !== d) return; }
+            tell(d);
+            if (falls(d)) ctx.done("fall");
+          };
+          return {
+            el,
+            async to(i) {
+              run++; mode = i;
+              main.hidden = i === 3; sum.hidden = i !== 3; graph.el.hidden = i === 0; main.classList.toggle("big", i === 0);
+              if (i === 3) return;
+              if (i === 0) { race(3); return; }
+              if (i === 1 && ctx.guess("five") == null) { question(5); A.set("", 0); B.set("", 0); } else finish(i === 1 ? 5 : st.d ?? 5);
+              draw();
+              const ok = ctx.alive();
+              if (i === 1) { await graded(3); if (ok()) draw(); if (ctx.guess("five") != null) { await graded(5); if (ok()) { draw(); told(); } } }
+              if (i === 2) { await graded(5); if (ok()) draw(); }
             },
-          });
-          root.append(h("div.l-reason-ask", boxes[0].el, h("b", { "aria-hidden": "true" }, "+"), boxes[1].el, other), h("div", go), h("div.l-reason-two", panes.map((p) => p.el)),
-            h("div.group", h("h4", "書いた片の数"), h("ul.l-reason-cost", panes.map((p) => p.cost))), say,
-            ui.note("赤い棒1本が、一片です。モデルには、問いの後ろに「=」があれば答えだけ、「→」があれば途中から書くように教えてあります。"), h("hr"), ask, list, told);
-          blank();
-          if (st.asked) { ask.remove(); list.hidden = false; Object.keys(kept).forEach((d) => { rows[d].open(); rows[d].paint(kept[d]); }); sumUp(); }
+            async pick() {
+              const ok = ctx.alive();
+              if (!(await race(5))) return;
+              await graded(5);
+              if (!ok()) return;
+              draw(); told();
+            },
+          };
         },
-        point: `<p>答えだけで合うのは、短い足し算だけでした。途中も書かせると、桁数が増えてもほとんど合います。<mark>同じ重みでも、書く量を増やすと、解ける問題が広がります</mark>。その代わり、書く片の数は何倍にもなり、時間と費用もその分かかります。</p>
-<p>大きなモデルでも確かめられています。2022年の研究では、PaLM 540Bというモデルに、小学校の算数の文章題を解かせました。答えだけの例を8つ見せると正答率は17.9%、途中の考え方も書いた例なら56.9%でした。</p>`,
-        more: { title: "「一歩ずつ考えて」と書けばよいのか", html: `<p>2022年の別の研究では、例を見せずに「一歩ずつ考えよう」と添えるだけで、正答率が大きく上がりました。当時のモデル（text-davinci-002）では、ある算数の問題集の正答率が、17.7%から78.7%になりました。ただし、常識を問う課題では伸びていません。効果が大きいのは、主に数学や論理の問題です。</p><p>考えてから答えるように訓練されたいまのモデルには、この一文は要りません。OpenAIの公式文書も、書く必要はないとしています。</p>` },
+        more: { title: "「一歩ずつ考えて」と頼む必要はあるか", html: `<p>2022年の研究では、「一歩ずつ考えよう」と添えるだけで、当時のモデルが算数の問題集に答える正答率が、17.7%から78.7%に上がりました。</p><p>答える前に自分で考えるいまのモデルには、この一言は要りません。OpenAIもAnthropicも、そう案内しています。Claudeの公式文書は、答えが浅いときは、まず考える量の段を上げるよう勧めています（2026年12月）。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 2節 */
       {
         id: "read",
         title: "書いた途中が、次の計算の材料になる",
-        labTitle: "途中を書きかえる",
-        text: `<p>答えだけを書くときは、どの位の数字も、1回の計算で決めなければなりません。足す数字の組を見つけ、下からのくり上がりも確かめる必要があります。途中を書くと、1回分の仕事は、1桁の足し算くらいに小さくなります。</p>
-<p>もう1つ、大事な働きがあります。書いた途中は[[context|文脈]]に残るので、次の計算で読み返せます。<mark>途中の式は、人に見せる説明というより、モデルが次に使う材料です</mark>。</p>
-<p>本当に読み返しているのでしょうか。モデルが書いた途中の数を、あなたが書きかえて、続きを書かせてみてください。</p>`,
-        tasks: [
-          { id: "guess", text: "途中の13を14に書きかえたときの答えを、予想して確かめる" },
-          { id: "carry", text: "途中を書きかえて、次の段の「+1」が消えるところを見つける" },
-          { id: "chain", text: "「4827+5172」で1か所だけ書きかえ、答えを10000にする" },
+        figure: "筆算",
+        cards: [
+          { kind: "see", say: "上が、モデルの書いた文字です。下の筆算に写すと、右の位から順に進みます。" },
+          { kind: "guess", key: "fix", say: "一の位の「13」を「3」に書きかえ、続きを書かせます。答えの数字は、どこが変わる？", options: ["一の位だけ", "十の位だけ", "どこも変わらない"] },
+          { kind: "touch", say: "つまみで数を変え、「+1」が消える境目を探してください。赤い所が、変わった所です。", goals: [{ id: "carry", t: "「+1」の境目を見つける" }] },
+          { kind: "touch", say: "正しい答えは9999です。箱を1つだけ書きかえて、10000と答えさせてください。", goals: [{ id: "ten", t: "答えを10000にする" }] },
+          { kind: "got", say: "モデルは、<mark>自分が書いた途中を読んで</mark>、次を計算します。間違いも、先へ伝わります。", big: { as: "partly", t: "途中で間違いに気づき、直すこともあります。いつもではありません。" }, work: "答えと一緒に式や根拠も書いてもらい、そこから確かめます。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("calc"), C = M.calc, st = ctx.state, SETS = [[347, 586], [4827, 5172]];
-          const board = h("div.l-reason-steps"), say = h("p", { "aria-live": "polite", style: { "min-height": "5.6em" } }), work = h("div.stack.l-reason-see", board, say), total = h("b"), was = h("small");
-          const parse = (text) => { const r = read(text, true); return { rows: r.mid.map((x) => { const [exp, v] = x.split("="); return { exp, v: +v }; }), end: r.end }; };
-          const carried = (r) => r.exp.split("+").length > 2;
-          let a, b, now, own, base, lines;
-          const paint = (old, at) => {
-            const flash = (el, on) => { el.classList.remove("l-reason-new"); if (on) { void el.offsetWidth; el.classList.add("l-reason-new"); } };
-            now.rows.forEach((r, i) => {
-              const l = lines[i];
-              l.exp.textContent = r.exp + "="; l.v.textContent = r.v; l.out.className = r.v === own[i] ? "" : "me";
-              l.less.disabled = r.v <= 0; l.more.disabled = r.v >= 19;
-              flash(l.el, old && i > at && (old.rows[i].exp !== r.exp || old.rows[i].v !== r.v));
-            });
-            total.textContent = now.end; was.textContent = now.end === base ? "" : `もとは${base}`;
-            flash(total.parentNode, old && old.end !== now.end);
+        async scene(ctx) {
+          const model = await ctx.model("calc"), C = M.calc, st = ctx.state, PLACE = ["一", "十", "百", "千"], CUT = 3; // CUT: 予想のカードで、一の位の13を書きかえる数
+          // a は一の位を、b はどの位を 0〜19 のどれに書きかえても、モデルが、書いてある数のとおりに続ける組 (組を替えたら、全部の数で確かめ直す)
+          const SUMS = { a: [347, 586], b: [2387, 7612] };
+          const memo = new Map();
+          /** モデルに書かせる。i 番目の位の数を v に書きかえて渡すと、そこから先を書き直す (kept は、渡した文字の数) */
+          const write = (ab, i = null, v = 0) => {
+            const key = [...ab, i, v].join();
+            if (!memo.has(key)) {
+              let kept = "";
+              if (i != null) { const { rows } = write(ab); kept = rows.slice(0, i + 1).map((r, k) => `${r.exp}=${k === i ? v : r.v}`).join("、") + (i === rows.length - 1 ? "→" : "、"); }
+              memo.set(key, { ...parse(kept + C.solve(model, ...ab, { think: true, given: kept }).text), kept: kept.length });
+            }
+            return memo.get(key);
           };
-          const load = (k) => {
-            [a, b] = SETS[k]; now = parse(C.solve(model, a, b, { think: true }).text); own = now.rows.map((r) => r.v); base = now.end;
-            lines = now.rows.map((_, i) => {
-              const exp = h("span.exp"), v = h("span"), out = h("output", v), step = (d) => h("button", { type: "button", "aria-label": `${place(i)}の途中を1${d < 0 ? "減らす" : "増やす"}`, onclick: () => edit(i, now.rows[i].v + d) }, d < 0 ? "−" : "+"), less = step(-1), more = step(1);
-              return { exp, v, out, less, more, el: h("div", h("small", place(i)), exp, h("span.l-reason-edit", less, out, more)) };
-            });
-            put(board, lines.map((l) => l.el), h("div.sum", h("small", "答え"), h("span", total, was)));
-            paint();
-            say.textContent = !st.asked ? `モデルが「${a}+${b}」を、下の位から順に計算して書いたところです。` : a === 4827 ? "どの段も9で、くり上がりはありません。1か所だけ書きかえて、答えを10000にできるでしょうか。" : "数の左右の「−」と「+」で書きかえられます。その段から下は、モデルが続きを書き直します。";
+
+          /** 筆算の図。1つの位が1列。上から、問いの数字2つ、くり上がりの「+1」、書いた数の箱、答えの数字。
+              set({ ab, now, base, cut, edit, upto, press, knob })  now を描く。base と違う所を朱に染める。cut は選んだ箱、edit は書きかえずみか、upto は何文字目まで書いたか、press は箱を押して選べるか、knob はつまみで動かす箱を囲むか */
+          const board = ({ mini = false, onPick } = {}) => {
+            const el = h("div.l-reason-sum", { class: mini ? "mini" : null }), sign = h("span.l-reason-sign");
+            let cols = [], built = "";
+            const arc = (k) => { const P = M.pen("arc" + k); return s("svg.l-reason-arc.pen-svg", { viewBox: "0 0 44 50", preserveAspectRatio: "none", "aria-hidden": "true" }, M.stroke(P.through([[40, 45], [27, 41], [16, 28], [9, 16]]), "go"), M.stroke(P.head(8, 14, -0.45, -0.9, 8), "go")); };
+            const build = (ab, press) => {
+              const [A, B] = ab.map((x) => [...String(x)].reverse());
+              cols = A.map((_, k) => {
+                const up = h("span.l-reason-up", "+1"), box = h(press ? "button.l-reason-box" : "span.l-reason-box", press ? { type: "button", onclick: () => onPick(k) } : {}), out = h("b.l-reason-out"), drop = F.arrow({ len: 14, seed: "drop" + k }), link = k ? arc(k) : null;
+                return { up, box, out, drop, link, el: h("div.l-reason-place", !mini && [h("small", PLACE[k]), h("i", A[k]), h("i", B[k])], k ? up : h("span"), box, drop, out) };
+              });
+              cols.forEach((c, k) => { if (k) cols[k - 1].el.append(c.link); }); // 矢印は、右の列から左の列の「+1」へ渡る
+              el.style.setProperty("--n", A.length);
+              put(el, h("div.l-reason-side", !mini && h("b", "+"), h("small", "途中"), sign), cols.map((c) => c.el).reverse());
+            };
+            return { el, set({ ab, now, base = now, cut = null, edit = false, upto = Infinity, press = false, knob = false }) {
+              if (built !== ab + "/" + press) { build(ab, press); built = ab + "/" + press; }
+              const n = cols.length, bad = now.rows.length !== n || !/^\d+$/.test(now.end), typed = upto - now.text.indexOf("→") - 1;
+              let p = 0;
+              cols.forEach((c, k) => {
+                const r = now.rows[k], b = base.rows[k], on = r && upto >= p + r.exp.length + 1 + r.v.length, up = !!r && upto >= p + r.exp.length && plus(r), was = plus(b), late = edit && k > cut;
+                const last = k === n - 1, fromEnd = now.end.length - 1 - k, digit = bad ? "" : last ? now.end.slice(0, fromEnd + 1) : now.end[fromEnd], old = last ? base.end.slice(0, base.end.length - k) : base.end[base.end.length - 1 - k], out = typed > fromEnd;
+                c.up.className = "l-reason-up" + (up ? " on" : "") + (late && up !== was && on ? (up ? " hot" : " gone") : "");
+                c.link?.setAttribute("class", "l-reason-arc pen-svg" + (up ? " on" : "") + (late && up !== was ? " hot" : ""));
+                c.box.textContent = on ? r.v : "";
+                c.box.classList.toggle("yet", !on); c.box.classList.toggle("mine", edit && k === cut); c.box.classList.toggle("now", knob && k === cut); c.box.classList.toggle("hot", !!(late && on && r.v !== b.v));
+                if (press) { c.box.setAttribute("aria-pressed", k === cut); c.box.setAttribute("aria-label", `${PLACE[k]}の位の途中の数 ${r?.v ?? ""}。押すと、書きかえる箱に選べます`); }
+                c.out.textContent = out ? digit : ""; c.out.classList.toggle("hot", edit && out && digit !== old);
+                c.drop.classList.toggle("hot", edit && out && digit !== old);
+                if (r) p += r.exp.length + r.v.length + 2;
+              });
+              put(sign, typed >= now.end.length && !bad && M.maru(+now.end === ab[0] + ab[1]));
+              el.setAttribute("role", press ? "group" : "img");
+              el.setAttribute("aria-label", `${ab[0]}+${ab[1]}の筆算。モデルの書いた文字は「${now.text.slice(0, upto)}」`);
+            } };
           };
-          /** i段目の和を v に書きかえ、続きをモデルに書かせる */
-          const edit = (i, v) => {
-            const old = { rows: now.rows.map((r) => ({ ...r })), end: now.end }, n = own.length, last = i === n - 1;
-            const given = now.rows.slice(0, i + 1).map((r, k) => `${r.exp}=${k === i ? v : r.v}`).join("、") + (last ? "→" : "、"), rest = C.solve(model, a, b, { think: true, given }).text, next = parse(given + rest);
-            if (next.rows.length !== n || !/^\d+$/.test(next.end ?? "")) { say.textContent = `モデルの続きは「${rest}」で、書き方が崩れました。学習で見たことのない途中だったためです。`; return; }
-            now = next; for (let k = i + 1; k < n; k++) own[k] = now.rows[k].v;
-            paint(old, i);
-            const mine = now.rows.filter((r, k) => r.v !== own[k]).length, flip = !last && carried(old.rows[i + 1]) !== carried(now.rows[i + 1]);
-            const trust = String(+now.rows.map((r, k) => (k === n - 1 ? r.v : r.v % 10)).reverse().join("")), sound = now.end === trust && now.rows.every((r, k) => k <= i || sum(r.exp.split("+").map(Number)) === r.v);
-            if (!mine) say.textContent = `モデルが書いた途中に戻りました。答えも${now.end}に戻っています。`;
-            else if (now.end === "10000" && a === 4827 && mine === 1) { say.textContent = `${place(i)}を10にしただけで、「+1」が上の位まで次々に伝わり、答えが9999から10000に変わりました。どの段も、直前に書いた段を読んでから書かれているためです。`; ctx.done("chain"); }
-            else say.textContent = `${place(i)}を${v}にすると、` + (flip ? `次の段の「+1」が${carried(now.rows[i + 1]) ? "付き" : "消え"}、` : "") + `答えは${now.end}になりました。` + (!sound ? "この続きには、計算の間違いもあります。見慣れない途中を入れると、読み違えることがあるためです。" : now.end === base ? "もとの答えと同じです。" : `正しい答えは${a + b}です。モデルは、書いてある数のまま先へ進みました。`);
-            if (flip && !carried(now.rows[i + 1])) ctx.done("carry");
+
+          const line = h("p.l-reason-line"), sheet = board({ onPick: (k) => choose(k) });
+          /** モデルの書いた文字。書きかえた数は藍、書き直した続きは朱の下線 */
+          const drawLine = (now, { cut, edit, upto = Infinity }) => {
+            const typing = upto < now.text.length;
+            line.classList.toggle("typing", typing);
+            if (!edit) return put(line, now.text.slice(0, upto));
+            const v = now.rows[cut].v, at = now.kept - 1 - v.length;
+            put(line, now.text.slice(0, at), h("i", v), now.text[now.kept - 1], now.text.slice(now.kept, upto) && h("span", now.text.slice(now.kept, upto)));
           };
-          const pick = ui.seg({ label: "問題", options: SETS.map(([x, y], v) => ({ v, t: `${x}+${y}` })), onChange: load }), tools = h("div.stack", { hidden: true }, pick.el, h("div", ui.button("もとに戻す", () => load(pick.value), { kind: "sub" })), ui.note("赤い下線はモデルが書いた数、青い下線はあなたが書いた数です。"));
-          const open = () => { board.classList.remove("locked"); tools.hidden = false; };
-          const ask = ui.guess({
-            q: "「7+6=13」の13を、14に書きかえます。続きを書かせると、答えはどうなるでしょう。",
-            options: ["間違いを直して、933のまま", "14を信じて、934になる", "でたらめな数になる"],
-            reveal: (i) => {
-              edit(0, 14); st.asked = true; open(); ctx.done("guess"); requestAnimationFrame(() => bring(work));
-              const hit = now.end === "934" ? 1 : now.end === "933" ? 0 : 2;
-              say.textContent = "ここからは、自分で書きかえられます。数の左右の「−」と「+」を押してください。その段から下は、モデルが続きを書き直します。";
-              return (hit === i ? "そのとおりです。" : "") + `答えは${now.end}になりました。モデルは「7+6」を計算し直さず、書いてある14の「4」を、答えの一の位に使いました。`;
+          const knob = ui.slider({ label: "一の位の途中の数", min: 0, max: 19, step: 1, value: 13, show: (v) => String(v), ends: ["0", "19"], onInput: (v) => change(v) });
+          const main = F.scene("reason-read", line, sheet, knob.el);
+          // まとめの図: 藍の箱1つから、朱の箱が左へ続く
+          const small = board({ mini: true }), sum = F.scene("reason-sum", small, h("p.f-cap", "書きかえたのは、右の1つだけ"));
+          small.set({ ab: SUMS.b, now: write(SUMS.b, 0, 10), base: write(SUMS.b), cut: 0, edit: true });
+          const el = h("div", main, sum);
+
+          let run = 0, ab = SUMS.a, key = "a", cut = 0;
+          const draw = (v, upto) => {
+            const base = write(ab), edit = v != null && String(v) !== base.rows[cut].v, now = edit ? write(ab, cut, v) : base;
+            sheet.set({ ab, now, base, cut: ctx.at >= 2 || edit ? cut : null, edit, upto, press: ctx.at === 3, knob: ctx.at === 2 });
+            drawLine(now, { cut, edit, upto });
+            return { base, now, edit };
+          };
+          /** 1トークンずつ書いていく様子を見せる。途中で止められたら false */
+          const type = (v, from) => {
+            const me = ++run, n = (v == null ? write(ab) : write(ab, cut, v)).text.length;
+            return play(from, n, 46, (k) => draw(v, k), () => me === run && !ctx.signal.aborted);
+          };
+          const set = (v) => { knob.el.querySelector("label").textContent = `${PLACE[cut]}の位の途中の数`; knob.set(v); };
+          const choose = (k) => { cut = k; const v = +write(ab).rows[k].v; st[key] = { cut, v }; set(v); draw(v); ctx.result(); };
+          const change = (v) => {
+            st[key] = { cut, v };
+            const { base, now, edit } = draw(v), n = base.rows.length, me = h("i", `${PLACE[cut]}の位を${v}`), end = h("b", now.end);
+            if (now.rows.length !== n || !/^\d+$/.test(now.end)) return ctx.result(me, "にすると書き方が崩れて、答えを読み取れませんでした。");
+            if (key === "a") { // 「+1」が付く数と消える数が、となりどうしで見つかったら、境目
+              const on = plus(now.rows[1]), seen = (st.seen ??= {}), at = [v - 1, v + 1].find((x) => seen[x] === !on);
+              seen[v] = on;
+              if (at != null) { ctx.done("carry"); return ctx.result("「+1」は、", h("i", Math.min(v, at)), "なら消え、", h("i", Math.max(v, at)), "なら付きます。7+6ではなく、書いてある数で決まります。"); }
+              if (edit) return on ? ctx.result(me, "にしても、「+1」は付いたままです。答えは", end, "になりました。") : ctx.result(me, "にすると、「+1」が消えて、答えは", end, "になりました。");
+            }
+            if (!edit) return ctx.result(`もとの${v}です。答えは`, end, "になります。");
+            if (now.end === "10000") { ctx.done("ten"); return ctx.result(me, "に変えただけで、「+1」が左はしまで次々に伝わり、", end, "になりました。"); }
+            const up = now.rows.some((r, k) => k > cut && plus(r));
+            ctx.result(me, up ? "にすると、左へ「+1」が伝わり、答えは" : "にすると、答えは", end, "になりました。", !up && cut < n - 1 && "「+1」は付いていません。");
+          };
+          /** 予想のあとの1文。選んだ札とくらべて言う */
+          const told = () => { const e = h("b", write(SUMS.a, 0, CUT).end); ctx.result(...[[`一の位は${CUT}のままで、十の位が変わりました。「+1」が消えて、答えは`, e, "です。"], [`予想どおり、十の位だけです。「+1」が消えて、${write(SUMS.a).end}が`, e, "になりました。"], ["計算し直さずに、書いてある", h("i", CUT), "を使いました。「+1」が消えて、答えは", e, "です。"]][ctx.guess("fix")]); };
+          return {
+            el,
+            to(i) {
+              run++;
+              main.hidden = i === 4; sum.hidden = i !== 4; knob.el.hidden = i !== 2 && i !== 3; main.classList.toggle("big", i < 2);
+              if (i === 4) return;
+              key = i === 3 ? "b" : "a"; ab = SUMS[key]; cut = i === 3 ? st.b?.cut ?? 0 : 0;
+              if (i === 0) return void type(null, 0);
+              if (i === 1) { const done = ctx.guess("fix") != null; draw(done ? CUT : null); if (done) told(); return; }
+              const v = st[key]?.v ?? +write(ab).rows[cut].v;
+              set(v); draw(v);
             },
-          });
-          root.append(h("div.split", work, h("div.stack", ask, tools)));
-          board.classList.add("locked");
-          if (st.asked) { ask.remove(); open(); }
-          load(0);
+            async pick() {
+              cut = 0;
+              if (await type(CUT, write(SUMS.a, 0, CUT).kept)) told();
+            },
+          };
         },
-        point: `<p>モデルは、書きかえられた数をそのまま材料にして先へ進みました。<mark>途中が正しければ答えも合いやすく、途中を1つ間違えると、その間違いが答えまで届きます</mark>。途中を書かせたら、答えだけでなく途中も点検します。どこで間違えたかが分かるのも、途中を書かせる利点です。</p>
-<p>ただし、このモデルは計算の手順をそのまま書くように育ててあります。大きなモデルが書く「考え」が、答えを出した本当の理由と一致するとは限りません。</p>`,
-        more: { title: "画面に出る「考え」は、本当の理由なのか", html: `<p>2023年の実験では、「答えは（A）だと思うけれど」のような一言を問題文に添えて、わざと誤った答えに誘導しました。モデルは誘導には触れずに、誤った答えをもっともらしく説明しました。誘導した問題での正答率は、GPT-3.5では59.6%から23.3%に下がっています。</p><p>2025年のAnthropicの研究では、答えの手がかりをこっそり渡しました。モデルは手がかりを使って答えても、考えの文章ではそれに触れないことが多くありました。触れた割合は、平均でClaude 3.7 Sonnetが25%、DeepSeek R1が39%です。</p><p>考えの文章は、点検の手がかりになります。けれども、それだけを答えの根拠にはできません。もとの考えではなく、要約だけを表示する製品もあります。</p>` },
+        more: { title: "考えの文章は、本当の理由とは限らない", html: `<p>2025年のAnthropicの実験では、問題に答えの手がかりをこっそり入れました。手がかりを使って答えたのに、考えの文章でそのことに触れた割合は、平均でClaude 3.7 Sonnetが25%、DeepSeek R1が39%でした。</p><p>考えの文章は、答えを作る材料です。理由をすべて書いた記録とは限りません。製品の画面に出る「考え」も、要約だけのことがあります。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 3節 */
       {
         id: "vote",
         title: "何度も解いて、多数決",
-        labTitle: "15回解かせて、票を数える",
-        text: `<p>計算の量を増やす方法は、もう1つあります。同じ問題を何度も解かせ、いちばん多い答えを採用する[[vote|多数決]]です。</p>
-<p>毎回同じ書き方をしたのでは、票を集める意味がありません。そこで[[temperature|温度]]を上げて、書くたびに少しずつ違うようにします。この実験では、間違えやすい解き手をまねるために、わざと高くしてあります。</p>
-<p><mark>正しい答えは1つでも、間違い方はいろいろあります</mark>。だから間違いの票は散らばり、正しい答えに票が集まりやすくなります。</p>`,
-        tasks: [
-          { id: "flip", text: "1回目は間違い、多数決では正解になる問題を見つける" },
-          { id: "blind", text: "同じ問題を「答えだけ」でも解かせ、票の割れ方を比べる" },
-          { id: "many", text: "30問をまとめて解かせ、回数と正解の増え方を見る" },
+        figure: "答案と、答えごとの票",
+        cards: [
+          { kind: "see", say: "5桁の足し算です。途中も書かせたのに、1回目は、囲んだ所を写し間違えました。" },
+          { kind: "guess", key: "win", say: "くじで選んで書くので、毎回少し違います。15回解かせると、いちばん多い答えは？", options: ["正しい答え", "1回目と同じ間違い", "ばらばらで決まらない"] },
+          { kind: "touch", say: "30問を15回ずつ解かせました。濃いマスほど、票がそろった問題です。押すと開きます。", goals: [{ id: "split", t: "割れた問題を開く" }, { id: "sure", t: "そろった間違いを探す" }] },
+          { kind: "touch", say: "つまみで、1問を解かせる回数を変えてください。正解は、どこまで増えるでしょう。", goals: [{ id: "flat", t: "増えなくなる回数を探す" }] },
+          { kind: "got", say: "[[vote|多数決（self-consistency）]]にすると、<mark>たまたまの間違いが減ります</mark>。", sub: "票が割れたら、あやしい印。そろっても、正しい証拠にはなりません。", big: { as: "same", t: "OpenAIのo1も、数学の試験で、1回の74%が64回の多数決で83%になりました（2024年）。" }, work: "大事な問いは、新しい会話で何度か聞き、答えが割れないかを見ます。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("calc"), C = M.calc, K = 15, TEMP = 1.5, DIGITS = 5, N = 30, TIMES = [1, 3, 5, 9, 15];
-          let think = true, seed = 33, seed2 = 77;
-          const solved = new Map(); // いまの問題の、書き方ごとの15回の答え
-          /** 答えごとに票をまとめ、多い順に並べる。同じ票数なら先に出たほうが上 */
-          const count = (xs) => { const m = new Map(); xs.forEach((x, i) => { const v = m.get(x) ?? { x, n: 0, at: i }; v.n++; m.set(x, v); }); return [...m.values()].sort((p, q) => q.n - p.n || p.at - q.at); };
-          const top = h("p"), votes = h("ol.l-reason-votes", { "aria-label": "答えごとの票" }), say = h("p", { "aria-live": "polite" });
-          const cell = (label) => { const v = h("strong"), m = h("span"); return { el: h("div", h("small", label), v, m), set(x, ok) { v.textContent = x ?? "答えなし"; put(m, ok != null && M.mark(ok, 40)); } }; }, one = cell("1回目の答え"), all = cell("15回の多数決");
-          const slip = (cls) => h("i", { class: cls });
-          const paint = (xs, right) => {
-            const c = count(xs), show = c.length > 6 ? c.slice(0, 5) : c, rest = c.slice(show.length);
-            put(votes, show.map((v) => h("li", { class: v.x === right ? "right" : null }, h("span.ans", v.x ?? "答えなし"), h("span.slips", Array.from({ length: v.n }, (_, i) => slip(!v.at && !i ? "first" : null)), h("b", v.n + "票")))),
-              rest.length > 0 && h("li.rest", h("span.ans", `ほか${rest.length}通り`), h("span.slips", Array.from({ length: sum(rest.map((v) => v.n)) }, () => slip()), h("b", sum(rest.map((v) => v.n)) + "票"))));
-          };
-          const setup = () => { const rng = M.rng(seed), [a, b] = C.problems(rng, DIGITS, 1)[0]; top.textContent = `${a}+${b}`; one.set("?"); all.set("?"); return { rng, a, b }; };
-          /** 15回の答えを、票と判定にして出す。mode: その答えを書かせたときの書き方 */
-          const tell = (xs, right, mode) => {
-            const c = count(xs), won = c[0], ok = won.x === right, first = xs[0] === right, hit = c.find((v) => v.x === right)?.n ?? 0, tie = c.filter((v) => v.n === won.n).length;
-            paint(xs, right); one.set(xs[0], first); all.set(won.x, ok);
-            say.textContent = !ok && hit === won.n ? `15回の答えは${c.length}通りに割れました。いちばん多い${won.n}票の答えが${tie}つ並び、先に出た${won.x ?? "「答えなし」"}を採りました。正しい${right}も、その1つです。これだけ割れると、多数決では決められません。`
-              : !mode ? `15回の答えは${c.length}通りに割れました。いちばん多い答えでも${won.n}票で、正しい${right}は${hit ? hit + "票だけ" : "1票もありません"}${hit ? "です" : ""}。` + (!ok ? "当てずっぽうの票は、集めても正しい答えに寄りません。" : tie > 1 ? "今回は当たりましたが、同じ票数の答えがほかにもあります。" : "今回は当たりましたが、票の差はわずかです。")
-              : ok && !first ? `1回目は間違いでした。けれども、正しい答えに${won.n}票が集まり、多数決では正解しました。`
-              : ok ? (c.length > 1 ? `1回目から正解でした。正しい答えに${won.n}票が集まり、残りは${c.length - 1}通りに散らばっています。` : "15票とも正しい答えでした。")
-              : `多数決でも外れました。いちばん多い答えは${won.n}票、正しい${right}は${hit}票です。票が割れているときは、多数決の答えも当てになりません。`;
-            if (!mode) ctx.done("blind"); else if (ok && !first) ctx.done("flip");
-          };
-          const label = () => (go.textContent = solved.has(think) ? "別の問題を15回解かせる" : solved.size ? "同じ問題を15回解かせる" : "15回解かせる");
-          const run = async () => {
-            if (solved.has(think)) { seed++; solved.clear(); }
-            go.disabled = true;
-            const mode = think, { rng, a, b } = setup(), sampler = M.sampler({ temp: TEMP, rng }), xs = [];
-            say.textContent = "";
-            for (let i = 0; i < K; i++) {
-              xs.push(C.solve(model, a, b, { think: mode, sampler }).answer);
-              paint(xs, a + b);
-              if (!i) one.set(xs[0], xs[0] === a + b);
-              await (M.calm() ? M.frame() : M.sleep(110));
-              if (ctx.signal.aborted) return;
-            }
-            solved.set(mode, xs); tell(xs, a + b, mode);
-            go.disabled = false;
-            if (think !== mode) turn(); else label();
-          };
-          /** 書き方を切りかえたとき。同じ問題のまま、その書き方の票に替える */
-          const turn = () => {
-            if (go.disabled) return; // 解かせている途中なら、終わってから替える
-            const { a, b } = setup(), xs = solved.get(think);
-            if (xs) tell(xs, a + b, think);
-            else { empty(); say.textContent = solved.size ? "同じ問題を、この書き方でも解かせてください。" : START; }
-            label();
-          };
-          const START = "同じ5桁の足し算を15回解かせ、答えごとに票を積み上げます。", empty = () => put(votes, h("li", h("span.ans", "?"), h("span.slips", Array.from({ length: K }, () => slip("none")))));
-          const go = ui.button("15回解かせる", run), way = ui.seg({ label: "書き方", options: [{ v: true, t: "途中も書く" }, { v: false, t: "答えだけ" }], onChange: (v) => { think = v; turn(); } });
+        async scene(ctx) {
+          const model = await ctx.model("calc"), C = M.calc, st = ctx.state, SEED = 55, N = 30, K = 15, FIRST = 5, SPLIT = 8; // FIRST: 1枚目に見せる問題 / SPLIT: 1位がこの票数までなら、割れたと見る
+          const ps = C.problems(M.rng(SEED), 5, N), right = (i) => ps[i][0] + ps[i][1];
+          /** i 番の問題を15回解かせる。1問ごとに自分のくじの種を持つので、計算の順番が変わっても、同じ答案になる */
+          const solve = function* (i) { if (!VOTES.has(i)) VOTES.set(i, yield* cast(model, ps[i], { seed: SEED * 100 + i, times: K })); return VOTES.get(i); };
+          const votes = (i) => { const g = solve(i); let r; while (!(r = g.next()).done); return r.value; };
+          /** 答えごとの票の数。多い順 (同じ数なら、先に出た答えが上) */
+          const count = (xs) => { const m = new Map(); for (const { answer } of xs) m.set(answer, (m.get(answer) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
+          const best = (i, t = K) => count(VOTES.get(i).slice(0, t))[0];
+          /** 途中の式で、はじめに間違えた所の番号。どれも合っていれば -1 */
+          const slip = (i, text) => { const good = C.steps(...ps[i]); return text.split("→")[0].split("、").findIndex((t, k) => t !== good[k]); };
 
-          /* 30問を、回を重ねながら解かせる */
-          const load = ui.meter(), told = h("p", { "aria-live": "polite" });
-          const chart = ui.chart({ height: 260, x: { min: 0, max: 650, label: "1問に書いた片の数", name: "1問に", show: (v) => fmt.int(v) + "片" }, y: { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], label: "多数決の正答率", show: (v) => Math.round(v * 100) + "%" }, alt: "1問に書いた片の数と、多数決の正答率の図" });
-          const show = h("div.stack.l-reason-see", { hidden: true }, load.el, chart.el, told);
-          const batch = async () => {
-            many.disabled = true; show.hidden = false; told.textContent = ""; load.el.hidden = false;
-            const rng = M.rng(seed2++), ps = C.problems(rng, DIGITS, N), sampler = M.sampler({ temp: TEMP, rng }), got = [0, 1].map(() => ps.map(() => [])), jobs = [];
-            for (let r = 0; r < K; r++) for (const k of [0, 1]) for (let i = 0; i < N; i++) jobs.push([k, i]);
-            const rate = (k, t) => ({ x: mean(got[k].map((g) => sum(g.slice(0, t).map((r) => r.n)))), y: mean(got[k].map((g, i) => +(count(g.slice(0, t).map((r) => r.answer))[0].x === ps[i][0] + ps[i][1]))) });
-            let drawn = -1;
-            const draw = (len) => { const r = Math.floor(len / (2 * N)), ts = TIMES.filter((t) => t <= r); if (ts.length === drawn) return; drawn = ts.length; chart.update({ series: ["途中も書く", "答えだけ"].map((name, k) => ({ name, color: ["c1", "c2"][k], pts: ts.map((t) => { const p = rate(k, t); return [p.x, p.y, k && t < 15 ? "" : t + "回"]; }) })) }); };
-            draw(0); bring(show);
-            const out = await M.slowly(jobs, ([k, i]) => { const [a, b] = ps[i], r = C.solve(model, a, b, { think: !k, sampler }); got[k][i].push(r); }, { signal: ctx.signal, onStep: (r, o) => { load.set(r, `30問の${Math.min(K, Math.floor(o.length / (2 * N)) + 1)}回目を解かせています`); draw(o.length); } });
-            if (!out) return;
-            load.el.hidden = true;
-            const pct = (k, t) => Math.round(rate(k, t).y * 100) + "%";
-            told.textContent = `途中も書く解き方は、1回だけなら${pct(0, 1)}、5回の多数決で${pct(0, 5)}、15回で${pct(0, 15)}でした。書く量は、15回なら15倍です。答えだけのほうは、15回集めても${pct(1, 15)}です。`;
-            ctx.done("many"); many.disabled = false; many.textContent = "別の30問で比べる"; bring(show);
+          // 答案: 問い、書いた途中、答え。間違えた式を、鉛筆の丸で囲む
+          const ask = h("p.l-reason-ask"), work = h("p"), sign = h("span.l-reason-sign"), paper = h("div.l-reason-paper", ask, work, sign);
+          const drawPaper = (i, x, name) => {
+            const [mid, end = ""] = x.text.split("→"), steps = mid.split("、"), miss = slip(i, x.text);
+            // 間違えた式がどの位のものか、問いの数字にも下線を引く
+            const num = (x) => { const t = String(x), at = t.length - 1 - miss; return miss < 0 || at < 0 ? t : [t.slice(0, at), h("u", t[at]), t.slice(at + 1)]; };
+            put(ask, h("span", num(ps[i][0]), "+", num(ps[i][1])), h("small", name));
+            put(work, steps.map((t, k) => h("span", h(k === miss ? "span.l-reason-miss" : "span", t, k === miss && s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: M.pen(t).ring(50, 50, 46, 44) }))), k < steps.length - 1 ? "、" : "→")), h("b", end));
+            put(sign, M.maru(x.answer === right(i)));
           };
-          const many = ui.button("30問で比べる", batch, { kind: "sub" });
-          root.append(ui.row(way, go), h("div.l-reason-box", h("div.l-reason-judge", top, one.el, all.el), votes), say, ui.note("札1枚が1票です。枠つきの札は1回目の答え、赤い線で囲んだ数は正しい答えです。「答えなし」は、途中で書き方が崩れて、答えの数を読み取れなかった票です。1節ではいつも1位の一片を選ばせましたが、ここでは温度を1.5に上げています。"), h("hr"), h("div", many), show);
-          turn();
+          // 票: 1回が、札1枚。答えごとに並べる
+          const rows = h("div.l-reason-votes", { role: "list", "aria-label": "答えごとの票" });
+          const drawVotes = (i, xs, fresh) => {
+            const c = new Map(count(xs)), order = [...new Set(xs.map((x) => x.answer))], top = count(xs)[0][0], last = xs[xs.length - 1].answer;
+            put(rows, order.map((a) => h("div.l-reason-vote", { class: a === top ? "top" : null, role: "listitem", "aria-label": `${a ?? "読めない答え"} ${c.get(a)}票${a === right(i) ? "（正しい答え）" : ""}` },
+              h("b", a ?? "読めない"), h("span", Array.from({ length: c.get(a) }, (_, k) => h("i", { class: fresh && a === last && k === c.get(a) - 1 ? "new" : null }))), h("small", c.get(a) + "票"), a === right(i) ? M.maru(true) : a === top && xs.length > 1 ? M.maru(false) : h("i"))));
+          };
+          // 30問のマス。濃さは、15回のうち1位の答えに集まった票の数 (8票でごく薄く、15票で半分の濃さ。これより濃いと、丸の色が白に変わり、2種類の丸に見える)
+          const cells = F.cells({ n: N, cols: 10, gap: 5, label: "30問の多数決の結果。濃いマスほど、票がそろった問題", onPick: (i) => open(i) });
+          const drawCells = (t = K) => cells.set((i) => { if (!VOTES.has(i)) return {}; return { v: Math.max(0.03, (best(i)[1] / K - 0.45) * 0.85), mark: best(i, t)[0] === right(i) }; });
+          // 回数を増やしたときの、正解の数
+          const trend = h("div.l-reason-trend", { role: "img" }), solved = (t) => ps.reduce((n, _, i) => n + (best(i, t)[0] === right(i)), 0);
+          const drawTrend = (t) => {
+            const curve = Array.from({ length: K }, (_, k) => solved(k + 1)), low = Math.floor((Math.min(...curve) - 1) / 10) * 10, x = (k) => (k / (K - 1)) * 100, y = (v) => 100 - ((v - low) / (N - low)) * 100;
+            put(trend, F.cap(`${N}問中の正解の数`), h("small", N), h("small", low), s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path.top", { d: "M0 0H100" }), s("path", { d: "M" + curve.slice(0, t).map((v, k) => `${x(k)} ${y(v)}`).join("L") })),
+              h("b", { class: t < 4 ? "left" : null, style: { left: x(t - 1) + "%", bottom: 100 - y(curve[t - 1]) + "%" } }, h("em", curve[t - 1] + "問")));
+            trend.setAttribute("aria-label", `${t}回の多数決で、${N}問中${curve[t - 1]}問が正解`);
+            return curve;
+          };
+          const knob = ui.slider({ label: "1問を解かせる回数", min: 1, max: K, step: 1, value: 1, show: (v) => (v > 1 ? `${v}回（書く量${v}倍）` : "1回"), onInput: (v) => turn(v) });
+          const main = F.scene("reason-vote", paper, rows, cells, trend, knob.el);
+          // まとめの図: 票の割れ方3つ。1位の答えを、べた塗りにする
+          const sum = F.scene("reason-sum"), el = h("div", main, sum);
+          const heap = ([, n], top) => h("div.l-reason-heap", { class: top === true ? "top" : null, role: "img", "aria-label": `${n}票` }, Array.from({ length: n }, () => h("i")));
+          const pile = (name, i) => { const c = count(votes(i)); return h("div", h("p", name), h("span.l-reason-sign", M.maru(c[0][0] === right(i))), heap(c[0], true), h("div.l-reason-rest", c.slice(1).map((x) => heap(x)))); };
+
+          let run = 0;
+          const ready = () => VOTES.size === N;
+          /** 残りの29問は、1枚目を読んでいるあいだに、裏で解かせておく */
+          const fill = async () => {
+            votes(FIRST);
+            if (!(await M.slowly(ps, (_, i) => solve(i), { signal: ctx.signal, onStep: () => { if (ctx.at === 2) drawCells(); else if (ctx.at === 3) drawCells(st.t ?? 1); } }))) return;
+            if (ctx.at === 2) drawCells();
+            if (ctx.at === 3) st.t ? turn(st.t) : show();
+          };
+          const tell = (i) => {
+            const all = VOTES.get(i), [a, n] = best(i), ok = a === right(i), same = !ok && all.filter((x) => x.answer === a).every((x) => slip(i, x.text) === slip(i, all.find((q) => q.answer === a).text));
+            if (n <= SPLIT) ctx.result("1位でも", h("b", n + "票"), "だけです。票が割れて、", ok ? "きわどい正解でした。" : "多数決でも間違えました。");
+            else if (ok) ctx.result(`${K}票のうち`, h("b", n + "票"), "がそろい、正解です。");
+            else ctx.result(h("b", n + "票"), "がそろったのに、間違いです。", same ? "毎回、同じ所で間違えています。" : "");
+          };
+          const show1 = (i) => { const all = votes(i), [a] = best(i); cells.at(i); drawPaper(i, all.find((x) => x.answer === a), "いちばん多い答え"); drawVotes(i, all); };
+          const open = (i) => {
+            st.pick = i; show1(i); drawCells(); tell(i);
+            const [a, n] = best(i);
+            if (n <= SPLIT) ctx.done("split"); else if (a !== right(i)) ctx.done("sure");
+          };
+          const show = () => { const t = st.t ?? 1; knob.set(t); drawCells(t); return drawTrend(t); };
+          const turn = (t) => {
+            st.t = t;
+            if (!ready()) return ctx.result("30問を解かせている途中です。少しだけ待ってください。");
+            const curve = show(), v = curve[t - 1], flat = curve.indexOf(Math.max(...curve)) + 1;
+            if (t > flat) { ctx.done("flat"); return ctx.result(h("i", t + "回"), "でも", h("b", v + "問"), `。${flat}回から先は、書く量だけが増えています。`); }
+            ctx.result(h("i", t + "回"), t > 1 ? "の多数決で、正解は" : "だけなら、正解は", h("b", v + "問"), t === 1 ? "です。" : v > curve[0] ? `。1回だけより${v - curve[0]}問増えました。` : "。1回だけと変わりません。");
+          };
+          /** 予想のあとの1文。選んだ札とくらべて言う (FIRST は、正しい答えが1位になる問題) */
+          const told = () => {
+            const [a, n] = best(FIRST), first = VOTES.get(FIRST)[0].answer, again = `${count(VOTES.get(FIRST)).find((x) => x[0] === first)[1]}票だけ`, win = ["正しい", h("b", String(a)), "が", h("b", n + "票"), "で1位でした。"];
+            ctx.result(...[["予想どおり、", win, `1回目と同じ答えは、${again}です。`], [`1回目と同じ間違いは、${again}です。`, win], ["ばらばらにはならず、", win]][ctx.guess("win")]);
+          };
+          fill();
+          return {
+            el,
+            to(i) {
+              run++;
+              main.hidden = i === 4; sum.hidden = i !== 4; main.classList.toggle("big", i < 2);
+              paper.hidden = rows.hidden = i === 3; cells.el.style.display = i < 2 ? "none" : ""; trend.hidden = knob.el.hidden = i !== 3;
+              const all = votes(FIRST), done = ctx.guess("win") != null;
+              if (i === 0 || (i === 1 && !done)) { drawPaper(FIRST, all[0], "1回目の答案"); drawVotes(FIRST, all.slice(0, 1)); }
+              if (i === 1 && done) { show1(FIRST); told(); }
+              if (i === 2) { show1(st.pick ?? FIRST); drawCells(); }
+              if (i === 3) { cells.at(-1); if (ready()) show(); else { knob.set(st.t ?? 1); drawCells(st.t ?? 1); } }
+              if (i === 4) put(sum, h("div.l-reason-pair", pile("間違いが散る", FIRST), pile("票が割れる", 18), pile("間違いがそろう", 11)));
+            },
+            async pick() {
+              const all = votes(FIRST), me = ++run, alive = () => me === run && !ctx.signal.aborted;
+              if (!(await play(1, K, 100, (t) => { drawPaper(FIRST, all[t - 1], `${t}回目の答案`); drawVotes(FIRST, all.slice(0, t), t > 1); }, alive))) return;
+              await M.sleep(M.calm() ? 0 : 260);
+              if (alive()) { show1(FIRST); told(); }
+            },
+          };
         },
-        point: `<p>1回では間違えることのある問題も、票を集めると正解が増えました。ただし、増え方には限りがあります。最初の30問では9回で87%になり、15回に増やしても変わりませんでした。それでも書く片の数は、回数の分だけ増え続けます。票が割れた問題ほど、答えはあやしいと見ておきます。</p>
-<p>多数決が効くのは、1回でもそこそこ当たり、間違いが散らばるときです。<mark>当てずっぽうや、毎回同じ間違いは、何回集めても直りません</mark>。2022年の別の研究では、PaLM 540Bに算数の文章題を解かせました。正答率は、1通りだけなら56.5%、40通りの多数決なら74.4%でした。</p>`,
+        more: { title: "何回、解かせればよいか", html: `<p>2022年の研究では、PaLM 540Bに算数の文章題を40通り解かせて多数決にすると、正答率が56.5%から74.4%に上がりました。論文は、まず5〜10通りで効果の大部分が得られることが多い、としています。</p><p>多数決が使えるのは、答えが1つに決まり、同じかどうかを比べられる問いです。文章の良し悪しを決めるのには、そのままでは使えません。</p>` },
       },
+
+      /* ---------------------------------------------------------------- 4節 */
       {
         id: "when",
         title: "どの問いに、考えさせるか",
-        labTitle: "限られた量で、正解を増やす",
-        text: `<p>答える前に長く考えるように訓練されたモデルを、[[reasoning|推論モデル]]と呼びます。この「推論」は、筋道を立てて考えることです。[[no:scale]]で見た「使うときの計算」とは、意味が違います。考える量を選べる製品もあります。では、いつも長く考えさせればよいのでしょうか。</p>
-<p>2024年末の研究では、「2足す3は」という問いを、いろいろなモデルに出しました。長く考える型のモデルは、平均でふつうのモデルの約20倍のトークンを使い、答えは同じでした。やさしい問いに長く考えさせると、時間と費用の無駄が増えます。</p>
-<p>そこで、<mark>考えさせる問いと、すぐ答えさせる問いを分けます</mark>。まず足し算のテストで分け方を試し、次に仕事の場面で選んでください。</p>`,
-        tasks: [
-          { id: "budget", text: "書く量を550片までに抑えて、40問のうち38問以上を正解させる" },
-          { id: "cases", text: "仕事の5つの場面すべてで、合うほうを選ぶ" },
+        figure: "30問の棒と、途中を書かせる範囲",
+        cards: [
+          { kind: "see", say: "30問を答えだけで解かせ、モデルが付けた確率の低い順に並べました。間違いは左に多めです。" },
+          { kind: "guess", key: "all", say: "棒の高さは、書いた量です。30問すべてに途中も書かせると、書く量は何倍でしょう。", options: ["約2倍", "約7倍", "約20倍"] },
+          { kind: "touch", say: "左から何問に途中も書かせるか、つまみで決めます。上限の中で、正解を最多にしてください。", goals: [{ id: "best", t: "上限の中で正解を最多にする" }] },
+          { kind: "guess", key: "step", say: "Claudeの測定です。[[effort|考える量の段]]を「特に高い」にすると、1件の費用は？", options: ["約0.4ドル", "約0.5ドル", "約0.7ドル"] },
+          { kind: "got", say: "考えさせて正解が増えるのは、<mark>答えだけでは間違える問い</mark>だけです。", sub: "ほかは、費用だけが増えます。考えた分は、見えなくても出力トークンです。", big: { as: "partly", t: "Claudeでは、考えるかどうかはモデルが決めます。人が選ぶのは段とモデルです（2026年12月）。" }, work: "軽い用事は低い段、手順の多い相談は高い段から試します。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("calc"), C = M.calc, LIMIT = 550, GOAL = 38;
-          let turn = 0;
-          const groups = [["1桁", 1, 20], ["3桁", 3, 10], ["5桁", 5, 10]].map(([t, d, n]) => ({ t, n, ps: C.problems(M.rng(60 + d), d, n), think: false, res: null, dot: dots(n), out: h("span.n") }));
-          const parts = () => groups.map((g) => ({ label: `${g.t}の${g.n}問`, value: g.res ? sum(g.res.map((r) => r.n)) : 0 }));
-          const used = ui.parts({ parts: parts(), show: (v) => fmt.int(v) + "片", share: false, label: "書いた片の数", refs: [{ value: LIMIT, label: `上限 ${LIMIT}片` }], max: 900 }), say = h("p", { "aria-live": "polite", style: { "min-height": "3.7em" } });
-          const report = () => {
-            const oks = groups.map((g) => g.res.filter((r) => r.ok).length), ok = sum(oks), n = sum(parts().map((p) => p.value)), weak = groups.filter((g, i) => oks[i] < g.n / 2).map((g) => g.t), waste = groups.filter((g) => g.think && g.t !== "5桁").map((g) => g.t);
-            used.update({ parts: parts() });
-            say.textContent = `40問中${ok}問が正解、書いたのは${fmt.int(n)}片です。` + (ok >= GOAL && n <= LIMIT ? "目標に届きました。やさしい問題はすぐ答えさせ、難しい問題だけに考えさせると、少ない量でほとんど正解できます。"
-              : ok < GOAL ? (weak.length ? weak.join("と") + "が、ほとんど合っていません。" : "あと少しです。") + (groups.some((g) => g.think) ? "" : "書き方を切りかえると、その組を解き直します。") : `正解は足りていますが、上限を${fmt.int(n - LIMIT)}片こえています。答えだけでも合う問題は、どれでしょう。`) + (ok < GOAL && waste.length ? "考えさせる相手を選び直してみてください。" : "");
-            if (ok >= GOAL && n <= LIMIT) ctx.done("budget");
+        async scene(ctx) {
+          const model = await ctx.model("calc"), C = M.calc, st = ctx.state, LIMIT = 700, WIDTH = 1100;
+          // 2桁から5桁の30問。種は、間違いの数 (9問) と、左に混じる丸の数 (2問) が、60組の平均に近いものを選んだ
+          const MIX = [[2, 8], [3, 9], [4, 7], [5, 6]], SEED = 310;
+          /** 答えだけを書かせる。p は、書いたトークンの確率を、すべてかけたもの */
+          const plain = ({ a, b }) => {
+            let p = 1, n = 0, text = "";
+            for (const { id, probs } of model.generate([0, ...C.encode(C.ask(a, b))], { max: 70, stop: 1, sampler: M.greedy })) { p *= probs[id]; if (id !== 1) { n++; text += C.vocab[id]; } }
+            return { p, n, ok: text === `${a + b}。` };
           };
-          /** 書き方を替えた組だけ解き直す */
-          const solve = async () => {
-            const me = ++turn;
-            for (const g of groups.filter((x) => !x.res)) {
-              g.out.textContent = ""; g.dot.set([]);
-              const { think } = g, res = await M.slowly(g.ps, ([a, b]) => { const r = C.solve(model, a, b, { think }); return { ok: r.ok, n: r.n }; }, { signal: ctx.signal, onStep: (_, o) => me === turn && g.dot.set(o.map((r) => r.ok)) });
-              if (!res || me !== turn) return;
-              g.res = res; g.out.textContent = `${res.filter((r) => r.ok).length}/${g.n}問 ${sum(res.map((r) => r.n))}片`;
+          let Q = QUIZ30.length ? QUIZ30 : MIX.flatMap(([d, n]) => C.problems(M.rng(SEED + d), d, n)).map(([a, b]) => ({ a, b, n: 0 })); // n: 0 は、まだ解かせていない問題
+          const N = Q.length;
+          /** 左から k 問に、途中も書かせたときの合計。先に答えだけを書いた分も数える */
+          const total = (k) => Q.reduce((s, q, i) => { const on = i < k; return { ok: s.ok + !!(on ? q.hi : q).ok, t: s.t + (on ? q.hi.t : 0), a: s.a + q.n + (on ? q.hi.a : 0) }; }, { ok: 0, t: 0, a: 0 }), size = (x) => x.t + x.a;
+
+          /** 30本の棒。1本が1問で、高さが書いた量 (斜線 = 途中、べた塗り = 答え)。下に丸つけ。藍の線より左が、途中も書かせた問題 */
+          const field = () => {
+            const bar = Q.map(() => { const t = h("i.t"), a = h("i.a"), sign = h("span"); return { t, a, sign, el: h("div.l-reason-pillar", t, a, sign) }; });
+            const edge = h("i.l-reason-edge"), el = h("div.l-reason-field", { role: "img" }, bar.map((x) => x.el), edge);
+            return { el, set(k, line = true) {
+              bar.forEach((x, i) => {
+                const q = Q[i], on = i < k, r = on ? q.hi : q;
+                x.t.style.setProperty("--t", on ? r.t : 0); x.t.classList.toggle("no", !on); x.a.style.setProperty("--a", q.n + (on ? r.a : 0)); x.a.classList.toggle("no", !q.n);
+                if (x.was !== r.ok) { put(x.sign, r.ok != null && M.maru(r.ok)); x.el.classList.toggle("ng", r.ok === false); x.was = r.ok; }
+              });
+              edge.hidden = !line; edge.style.setProperty("--k", k);
+              el.setAttribute("aria-label", `答えの確率が低い順に並べた${N}問。左から${k}問に、途中も書かせた。正解は${total(k).ok}問`);
+            },
+            /** 並べかえの動き。from[i] は、いま i 番目にいる棒が、もといた場所 */
+            slide(from) { const w = bar[1].el.offsetLeft - bar[0].el.offsetLeft; if (w && !M.calm()) bar.forEach((x, i) => from[i] !== i && x.el.animate([{ transform: `translateX(${(from[i] - i) * w}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.3, .1, .2, 1)" })); } };
+          };
+          const score = h("p.l-reason-score"), stack = F.stack({ label: "書いた量の合計" }), bars = field(), axis = h("p.l-reason-axis", h("span", "答えの確率が低い"), h("span", "高い"));
+          const knob = ui.slider({ label: "途中も書かせる問題", min: 0, max: N, step: 1, value: 0, show: (v) => (v ? `左から${v}問` : "なし"), onInput: (v) => change(v) });
+          const main = F.scene("reason-when", h("div.l-reason-head", { style: { "--limit": LIMIT / WIDTH } }, score, stack.el), bars, axis, knob.el);
+          const draw = (k, { limit, line } = {}) => {
+            const x = total(k);
+            axis.style.visibility = Q === QUIZ30 ? "" : "hidden"; // 並べかえるまでは、左右に意味がない
+            put(score, "正解", h("b", x.ok, h("small", "問")));
+            stack.set([{ name: "書いた量（トークン）", parts: [{ t: "途中", v: x.t }, { t: "答え", v: x.a, hot: true }].filter((p) => p.v) }], { max: WIDTH, limit: limit && { v: LIMIT, t: `上限 ${LIMIT}` } });
+            bars.set(k, line);
+            return x;
+          };
+
+          // 実際の製品の測定 (2026年12月25日に確認。Claude Opus 5.5、Anthropicの社内測定、プログラミングの課題)
+          const LEVEL = [["低", 87.4, 0.11], ["中", 92.8, 0.21], ["高", 95.3, 0.29], ["特に高い", 96.7, 0.74]], LAST = LEVEL.length - 1;
+          const levels = F.scene("reason-levels");
+          /** 段の図。上に伸びる棒が費用、下の100個の丸が、解けた割合 (朱 = 解けた、白 = 解けなかった) */
+          const drawLevels = (open) => put(levels, h("div.l-reason-levels",
+            h("p.f-cap", h("span", "1件の費用"), h("span", "Opus 5.5の社内測定")),
+            LEVEL.map(([name, , cost], i) => { const ask = i === LAST && !open, t = cost.toFixed(2) + "ドル"; return h("div.l-reason-lev", { class: ask ? "ask" : i === LAST ? "on" : null, style: { "--v": cost / LEVEL[LAST][2] }, role: "img", "aria-label": `${name}：1件の費用は${ask ? "まだ見せていない" : t}` }, ask ? F.blank({ small: true, wait: true }) : [h("span", t), h("i")]); }),
+            LEVEL.map(([name]) => h("b", name)),
+            h("p.f-cap", h("span", "解けた割合"), h("span", "丸1つ = 1%")),
+            LEVEL.map(([name, ok]) => h("div.l-reason-dots", { role: "img", "aria-label": `${name}：解けた割合は${ok}%` }, Array.from({ length: 100 }, (_, k) => h("i", { class: k < Math.round(ok) ? null : "no" })))),
+            LEVEL.map(([, ok]) => h("small", ok + "%"))));
+          // まとめの図: 左の問題だけが高い、棒の列
+          const small = field(), sum = F.scene("reason-when mini", small, h("p.l-reason-axis", h("span", "考えさせた問い"), h("span", "すぐ答えさせた問い"))), el = h("div", main, levels, sum);
+
+          /** 答えだけのときの図。2枚目までは左右の境目がなく、3枚目には上限と境目の線がある */
+          const plainly = (i) => draw(0, { limit: i === 2, line: i === 2 });
+          // 答えだけで解かせ、解けた問題から棒を立てる。全部済んだら、確率の低い順に並べかえる。そのあと、途中も書かせた答案も、裏で作っておく
+          const all = (async () => {
+            if (!QUIZ30.length) {
+              const was = Q;
+              if (!(await M.slowly(was, (q) => Object.assign(q, plain(q)), { signal: ctx.signal, onStep: () => ctx.at < 3 && plainly(ctx.at) }))) return null;
+              if (!QUIZ30.length) QUIZ30.push(...[...was].sort((x, y) => x.p - y.p));
+              Q = QUIZ30;
+              if (ctx.at < 3) { plainly(ctx.at); bars.slide(Q.map((q) => was.findIndex((x) => x.a === q.a && x.b === q.b))); }
             }
-            report();
+            return M.slowly(Q, (q) => { if (!q.hi) { const r = C.solve(model, q.a, q.b, { think: true }), t = r.text.indexOf("→") + 1; q.hi = { ok: r.ok, t, a: r.n - t }; } }, { signal: ctx.signal });
+          })();
+
+          let run = 0;
+          const best = () => { const xs = Array.from({ length: N + 1 }, (_, k) => total(k)), fit = xs.filter((x) => size(x) <= LIMIT), top = Math.max(...fit.map((x) => x.ok)); return { top, from: xs.findIndex((x) => x.ok === top), last: xs[N] }; };
+          const change = (k) => {
+            if (!Q[N - 1].hi) { knob.set(0); return ctx.result("30問を解かせている途中です。少しだけ待ってください。"); }
+            st.k = k;
+            const x = draw(k, { limit: true }), n = size(x), { top, from, last } = best(), me = h("i", `${k}問`);
+            if (!k) return ctx.result("答えだけのときに戻りました。正解は", h("b", x.ok + "問"), "です。");
+            if (n > LIMIT) return ctx.result("正解は", h("b", x.ok + "問"), `ですが、上限を${fmt.int(n - LIMIT)}トークン超えました。`);
+            if (x.ok < top) return ctx.result(me, "に書かせて、正解は", h("b", x.ok + "問"), `。上限まで、あと${fmt.int(LIMIT - n)}トークンあります。`);
+            ctx.done("best");
+            ctx.result(me, "に書かせて、", h("b", x.ok + "問"), "が正解。", k > from ? `${from}問から先は、書く量だけが増えています。` : x.ok === last.ok ? `${N}問すべてに書かせたときと同じです。` : "上限の中で、いちばん多い正解です。");
           };
-          const plan = h("ol.l-reason-plan", groups.map((g) => { const way = ui.seg({ options: [{ v: false, t: "答えだけ" }, { v: true, t: "途中も書く" }], onChange: (v) => { g.think = v; g.res = null; solve(); } }); way.el.querySelector(".seg").setAttribute("aria-label", `${g.t}の足し算の書き方`); return h("li", h("span", `${g.t}の${g.n}問`), way.el, g.dot.el, g.out); }));
-          const cases = ui.cases({
-            options: ["すぐ答えさせる", "考えてから答えさせる"],
-            cases: [
-              { t: "名簿の住所を、決まった書き方にそろえる", ok: 0, why: ["1件ごとに見れば済む書きかえです。考えさせても、得はほとんどありません。", "1件ごとに見れば済む書きかえです。時間と費用だけが増えます。"] },
-              { t: "2通の契約書を突き合わせて、食い違う条項を探す", ok: 1, why: ["条項を1つずつ対応させて比べる仕事です。一度に答えさせると、見落としが出やすくなります。", "条項を1つずつ対応させ、比べた結果を次に使います。途中が残れば、人も点検できます。"] },
-              { t: "取引先への、短い年末のあいさつ文を書く", ok: 0, why: ["段階のない仕事です。気に入らなければ、書き直させるほうが早く済みます。", "積み重ねる計算がないので、長く考えても違いは小さくなります。"] },
-              { t: "5人の予定と会議室の空きから、条件をすべて満たす日時を選ぶ", ok: 1, why: ["条件がいくつもあり、1つずつ候補を絞る必要があります。すぐ答えさせると、条件を落としがちです。", "候補を絞った結果を、次の条件の確認に使います。途中を書かせる効果が大きい仕事です。"] },
-              { t: "1日10万件届く問い合わせを、5つの種類に仕分ける", ok: 0, why: ["1件は短い判断で済みます。件数が多いので、考えた分の費用も10万件分かかります。迷った分だけを考えさせる手もあります。", "1件は短い判断で済みます。考えた分の費用と時間が、10万件分かかります。"] },
-            ],
-            onDone: () => ctx.done("cases"),
-          });
-          root.append(h("p", `足し算40問のテストです。桁数ごとに書き方を選び、${LIMIT}片までで${GOAL}問以上の正解を目指してください。`), plan, used.el, say, h("hr"), h("h4", "仕事の場面で選ぶ"), cases);
-          solve();
+          // 予想のあとの1文。選んだ札の数とくらべて言う
+          const toldAll = () => { const a = total(0), b = total(N), r = Math.round(size(b) / size(a)), my = [2, 7, 20][ctx.guess("all")]; ctx.result(my === r ? "予想どおり、" : my < r ? "予想より多く、" : "予想より少なく、", h("b", `約${r}倍`), `の${fmt.int(size(b))}トークンです。正解は${a.ok}問から${b.ok}問に増えました。`); };
+          const toldStep = () => { const [p, q] = LEVEL.slice(-2); ctx.result(["ここで急に上がり、", "予想より高く、", "予想どおり、"][ctx.guess("step")], h("b", q[2].toFixed(2) + "ドル"), "です。解けた割合は、「高」から", h("b", `${(q[1] - p[1]).toFixed(1)}ポイント`), "しか増えていません。"); };
+          return {
+            el,
+            async to(i) {
+              run++;
+              const me = run, need = i === 4 || i === 2 || (i === 1 && ctx.guess("all") != null);
+              main.hidden = i > 2; main.dataset.at = i; main.classList.toggle("big", i < 2); levels.hidden = i !== 3; sum.hidden = i !== 4; knob.el.hidden = i !== 2;
+              if (i === 3) { const open = ctx.guess("step") != null; drawLevels(open); if (open) toldStep(); return; }
+              if (i < 3) plainly(i);
+              if (!need) return;
+              if (!Q[N - 1].hi) { if (i === 4) small.set(0, false); knob.set(0); if (!(await all) || me !== run) return; }
+              if (i === 1) { draw(N, { line: false }); toldAll(); }
+              if (i === 2) { knob.set(st.k ?? 0); draw(st.k ?? 0, { limit: true }); }
+              if (i === 4) small.set(best().from);
+            },
+            async pick(key) {
+              const me = ++run;
+              if (key === "step") { drawLevels(true); toldStep(); return; }
+              if (!(await all) || me !== run) return;
+              if (await play(0, N, 34, (k) => draw(k, { line: false }), () => me === run && !ctx.signal.aborted)) toldAll();
+            },
+          };
         },
-        point: `<p>考えさせる効果が大きいのは、計算や条件の突き合わせのように、段階がいくつもある問いです。1段で済む問いや、件数の多い仕事では、待ち時間と費用のほうが重くなります。<mark>迷ったら、実際の問いを何十問か選び、両方のやり方で、正解の数と片の数を測って決めます</mark>。</p>
-<p>長く考えるほど良くなるとも限りません。考える長さを伸ばすと、正答率が下がる課題も見つかっています。</p>`,
-        more: { title: "考える型のモデルは、どう育てるのか", html: `<p>OpenAIのo1（2024年）は、答える前に長く考えるように、強化学習で訓練されたモデルです。強化学習では、書いた結果に点数を付け、点の高い書き方を出やすくします。</p><p>DeepSeek-R1-Zero（2025年）は、人が書いた解き方の手本を見せる訓練をせずに育てました。点数にしたのは、最後の答えが合ったかと、決められた書式を守ったかの2つだけです。訓練が進むにつれて、考える文章は長くなりました。数学の試験AIME 2024の平均正答率も、15.6%から77.9%に上がりました（[[no:prefer]]と同じ結果。2026年1月の改訂版の値）。ただし、土台のモデルは、事前学習で解き方の文章を大量に読んでいます。</p>` },
+        more: { title: "「推論」には、意味が2つある", html: `<p>推論モデルの「推論」は、筋道を立てて考えること（reasoning）です。[[no:scale]]に出る[[inference|推論（使うときの計算）]]は、学習の済んだモデルを動かすこと（inference）で、意味が違います。</p><p>この節で問いを選んだのは、モデルではなくアプリです。書いたトークンの確率をかけ合わせた、答えの確率を見ました。先に書かせた答えも、書いた量に入れています。</p><p>考えさせても、モデルの知らない事実は増えません。</p><p>段の図は、プログラミングの課題で測った値です。「特に高い」は、1回だけの測定です。</p>` },
       },
     ],
 
     quiz: [
-      { id: "why", q: "途中を書かせると、足し算の正解が増えました。理由として正しいのはどれですか。", options: [
-        { t: "1回分の仕事が小さくなり、途中を読み返せるから", ok: true, why: "書いた途中は文脈に残り、次の一片を決める材料になります。" },
-        { t: "途中を書いているあいだに、重みが足し算向きに直るから", why: "使っているあいだ、重みは変わりません。変わったのは、書いた文字だけです。" },
-        { t: "途中の式を、外の電卓で確かめているから", why: "計算しているのはモデルだけです。途中を書きかえると、間違った数のまま進みました。" },
-        { t: "ていねいに書くと、一片あたりの計算の量が増えるから", why: "一片あたりの計算の量は同じです。増えるのは、書く片の数、つまり計算の回数です。" },
+      { id: "carry", type: "tap", q: "3628+2547の途中です。一の位の「15」を「5」に書きかえて、続きを書かせます。ほかに数が変わる箱は、どれですか。", layout: "row", parts: [
+        { fig: () => place("千", 3, 2, 6, true), name: "千の位の6", why: "百の位は6+5=11のままです。千の位には、同じ「+1」が届くので、6は変わりません。" },
+        { fig: () => place("百", 6, 5, 11, false), name: "百の位の11", why: "十の位は、7でも6でも、10に届きません。百の位へ送る「+1」は初めからないので、11は変わりません。" },
+        { fig: () => place("十", 2, 4, 7, true), name: "十の位の7", ok: true, why: "一の位が10より小さくなり、届いていた「+1」が消えます。7は、2+4=6に変わります。" },
+        { fig: () => place("一", 8, 7, 5, false, true), name: "一の位の5", why: "ここは、書きかえた箱です。モデルは8+7を計算し直さず、書いてある5を使って先へ進みます。" },
       ] },
-      { id: "vote", type: "multi", q: "同じ問題を15回解かせて、多数決にします。1回だけのときより正解が増えると見込めるのは、どの場合ですか。", options: [
-        { t: "1回で半分ほど当たり、間違いの答えは毎回違う", ok: true, why: "間違いの票は散らばり、正しい答えに票が集まります。4割ほどしか当たらなくても、間違いがばらばらなら、正しい答えが1位になります。" },
-        { t: "1回で4割ほど当たり、残りはいつも同じ間違いの答えになる", why: "間違いのほうが票を集めます。15回の多数決で正解が選ばれるのは2割ほどで、1回だけのときより減ります。" },
-        { t: "温度を0にしてあり、15回とも同じ書き方で同じ答えになる", why: "同じ答えに15票が入るだけです。書くたびに違いが出なければ、票を集める意味がありません。" },
-        { t: "解き方が分からず、毎回でたらめな数を書く", why: "正しい答えに票が集まらないので、いちばん多い答えも当てになりません。" },
+      { id: "split", q: "見積もりの合計を、新しい会話で3回計算させました。3回とも、違う金額が返りました。どうしますか。", options: [
+        { t: "あやしい印と見て、明細と式から確かめる", ok: true, why: "割れた答えは、当てになりません。途中の式を出させ、明細の数と照らし合わせます。" },
+        { t: "3つの金額の平均をとって、見積もりに書く", why: "間違った数どうしの平均は、正しい合計になりません。多数決も、同じ答えの数を数えるもので、平均ではありません。" },
+        { t: "最後に返ってきた金額がいちばん正しいと見る", why: "3回とも、別々の会話で書いた答えです。あとの答えほど正しくなる仕組みは、ありません。" },
+        { t: "もう一度だけ聞き、どれかと同じなら決める", why: "4回のうち2回そろっただけでは、割れたままです。そろっても、正しい証拠にはなりません。" },
       ] },
-      { id: "cost", type: "number", q: "問い合わせへの返事は、1件で平均50片です。考えてから答えさせると、返事の前に平均700片の考えを書きます。1件に書く片の数は、何倍になりますか。", answer: 15, unit: "倍", why: "考えと返事を合わせて750片になるので、50片の15倍です。費用と待ち時間は、おおむね書く片の数に合わせて増えます。" },
-      { id: "work", type: "sort", q: "費用と時間も考えて、仕事を分けてください。", bins: ["すぐ答えさせる", "考えさせる"], items: [
-        { t: "議事録の日付を「2026年4月1日」の形にそろえる", bin: 0, why: "1か所ずつの書きかえで、積み重ねる計算がありません。" },
-        { t: "3社の見積もりを、数量・割引・送料の条件をそろえて比べる", bin: 1, why: "条件をそろえた結果を、次の比較に使います。段階の多い仕事です。" },
-        { t: "1日5万件の感想を「よい」「悪い」に分ける", bin: 0, why: "1件は短い判断です。件数が多いので、考えた分の費用が大きくなります。" },
-        { t: "不具合の記録をいくつも読み、原因の候補を順に絞る", bin: 1, why: "1つ調べた結果が、次に疑う所を決めます。途中が残ると、人も点検できます。" },
+      { id: "cost", type: "number", q: "答えだけなら50トークンの問いです。考えてから答えさせると、同じ答えの前に、700トークンを書きました。出力トークンは、何倍になりますか。", answer: 15, unit: "倍", why: "考えた分も出力トークンです。700と50を合わせて750トークンなので、50トークンの15倍です。" },
+      { id: "work", type: "sort", q: "費用と時間も考えて、考える量の段を選んでください。", bins: ["低い段で足りる", "高い段が向く"], items: [
+        { t: "名簿の住所を、同じ書き方にそろえる", bin: 0, why: "1件ずつ見れば済む書きかえで、積み重ねる計算がありません。" },
+        { t: "2通の契約書から、食い違う条項を探す", bin: 1, why: "条項を1つずつ対応させ、比べた結果を次に使います。段階の多い仕事です。" },
+        { t: "取引先への、短い年末のあいさつ文", bin: 0, why: "段階のない仕事です。気に入らなければ、書き直させるほうが早く済みます。" },
+        { t: "5人の予定と会議室から、条件に合う日時を選ぶ", bin: 1, why: "条件ごとに候補を絞り、残った候補を次の条件に使います。途中を書かせる効果が大きい仕事です。" },
+        { t: "1日10万件の問い合わせを、5種類に仕分ける", bin: 0, why: "1件は短い判断です。考えた分の費用と時間が、10万件分かかります。" },
       ] },
     ],
 
     explain: {
-      prompt: "「AIに途中も書かせると正解が増えるって、どうして？」と同僚に聞かれました。2〜3文で説明してください。",
-      points: ["一片を書く1回の計算の量は決まっている", "途中を書くと、仕事が小さな計算に分かれる", "書いた途中を、次の計算の材料として読み返せる"],
-      model: "LLMは一片を書くたびに1回計算しますが、1回の計算の量は決まっています。途中を書かせると、難しい問いが小さな計算に分かれ、書いた結果を読み返しながら進めるので、正解が増えます。その分だけ時間と費用がかかるので、段階の多い仕事に使います。",
+      prompt: "同僚に「AIの画面に出る『考え中』って、何をしているの？」と聞かれました。2〜3文で説明してください。",
+      points: ["答えの前に、途中の計算や考えを書いている", "書いた分だけ計算が増え、書いた途中を次の計算に使える", "その分、時間と費用がかかる"],
+      model: "答えを出す前に、途中の計算や考えを書いています。AIは1トークン書くたびにほぼ同じ量の計算をするので、途中を書いた分だけ多く計算でき、書いた途中を次の計算に使えます。手順の多い問いに強くなりますが、その分だけ時間と費用がかかります。",
     },
 
     sources: [
       { t: "Wei ほか（2022）, Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", u: "https://arxiv.org/abs/2201.11903" },
-      { t: "Kojima ほか（2022）, Large Language Models are Zero-Shot Reasoners（一歩ずつ考えよう）", u: "https://arxiv.org/abs/2205.11916" },
-      { t: "Sprague ほか（2024）, To CoT or not to CoT? Chain-of-thought helps mainly on math and symbolic reasoning（効果が大きいのは主に数学と論理）", u: "https://arxiv.org/abs/2409.12183" },
-      { t: "OpenAI, Reasoning best practices（考える型のモデルへの頼み方）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
-      { t: "Turpin ほか（2023）, Language Models Don't Always Say What They Think", u: "https://arxiv.org/abs/2305.04388" },
+      { t: "Kojima ほか（2022）, Large Language Models are Zero-Shot Reasoners（「一歩ずつ考えよう」の実験）", u: "https://arxiv.org/abs/2205.11916" },
+      { t: "Lee ほか（2023）, Teaching Arithmetic to Small Transformers（小さなモデルに、途中の式も書かせる足し算）", u: "https://arxiv.org/abs/2307.03381" },
+      { t: "Sprague ほか（2024）, To CoT or not to CoT?（効果が大きいのは、主に数学と論理）", u: "https://arxiv.org/abs/2409.12183" },
+      { t: "Wang ほか（2022）, Self-Consistency Improves Chain of Thought Reasoning in Language Models（多数決）", u: "https://arxiv.org/abs/2203.11171v4" },
+      { t: "OpenAI（2024）, Learning to reason with LLMs（o1の発表。数学の試験での多数決）", u: "https://openai.com/index/learning-to-reason-with-llms/" },
+      { t: "OpenAI, Reasoning best practices（考えるモデルへの頼み方）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
       { t: "Anthropic（2025）, Reasoning models don't always say what they think", u: "https://www.anthropic.com/research/reasoning-models-dont-say-think" },
-      { t: "Wang ほか（2022）, Self-Consistency Improves Chain of Thought Reasoning in Language Models（ICLR 2023）", u: "https://arxiv.org/abs/2203.11171v4" },
-      { t: "Chen ほか（2024）, Do NOT Think That Much for 2+3=? On the Overthinking of o1-Like LLMs", u: "https://arxiv.org/abs/2412.21187" },
-      { t: "Gema ほか（2025）, Inverse Scaling in Test-Time Compute（長く考えると下がる課題）", u: "https://arxiv.org/abs/2507.14417" },
-      { t: "OpenAI（2024）, OpenAI o1 System Card", u: "https://arxiv.org/abs/2412.16720" },
-      { t: "DeepSeek-AI（2025）, DeepSeek-R1（改訂版）", u: "https://arxiv.org/abs/2501.12948v2" },
+      { t: "Claudeの公式文書, Thinking FAQ（答えが浅いときは、まず段を上げる）", u: "https://platform.claude.com/docs/en/build-with-claude/thinking/faq" },
+      { t: "Claudeの公式文書, Optimizing for cost and intelligence（段ごとの、解けた割合と費用）", u: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence" },
+      { t: "Claudeの公式文書, Adaptive thinking（考えるかどうかは、モデルが決める）", u: "https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive" },
+      { t: "Claudeの公式文書, Thinking: pricing（考えた分は、出力トークンとして数える）", u: "https://platform.claude.com/docs/en/build-with-claude/thinking/pricing" },
     ],
   });
 })((globalThis.Mame ??= {}));
