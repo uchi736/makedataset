@@ -763,6 +763,7 @@ QAItem は知らない欄を黙って捨てる。JSONL に欄を直接書き足�
   - [probe.md](prompts/probe.md) — `[PROBE]` + `[JUDGE_MATCH]` セクション (kg_poc 専用)
 - [scripts/](scripts/) — 合成コーパスの生成器 ([gen_synth_corpus.py](scripts/gen_synth_corpus.py) → `data/chunks_synth/`) と合成の問い ([gen_synth_qa.py](scripts/gen_synth_qa.py) → `data/kg_synth_v2/`)
 - [webui/](webui/) — React 版 Web UI のフロントエンド (Vite + React + TypeScript)。マニュアルは [webui/README.md](webui/README.md)
+- [learn-llm/](learn-llm/) — LLM の仕組みを手を動かして学ぶ教材アプリ「さわってわかるLLM」(ブラウザだけで動く静的なページ。rageval 本体とは独立)。説明は [learn-llm/README.md](learn-llm/README.md)
 - [data/docs/](data/docs/) — 元文書 (gitignore)
 - [data/chunks/](data/chunks/) — チャンク済み JSONL (gitignore)
 - [data/seeds/seeds.json](data/seeds/seeds.json) — Gold Seed (人手で拡張する Few-Shot 用)

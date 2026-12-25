@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>さわってわかるLLM</title>
+<meta name="claude:search" content="大規模言語モデル(LLM)の仕組みと使い方を、手を動かして学ぶ日本語の教材。小さな本物の言語モデルがページの中で動き、トークン、注意機構、学習、指示学習、LoRA、RAG、エージェント、量子化、評価などを19章の実験と確認テストで学べる。復習、用語集、総合テスト付き。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#app" onclick="event.preventDefault();document.querySelector('main')?.setAttribute('tabindex','-1');document.querySelector('main')?.focus()">本文へ移動</a>
+<div id="app"></div>
+<noscript><p style="padding:2em">この教材は、ページの中で言語モデルを動かします。JavaScript を有効にして開いてください。</p></noscript>
+<script src="js/data/tokenizer.js"></script>
+<script src="js/data/world.js"></script>
+<script src="js/engine/tokenizer.js"></script>
+<script src="js/engine/sample.js"></script>
+<script src="js/engine/model.js"></script>
+<script src="js/engine/train.js"></script>
+<script src="js/engine/search.js"></script>
+<script src="js/engine/stats.js"></script>
+<script src="js/engine/village.js"></script>
+<script src="js/engine/calc.js"></script>
+<script src="js/app/dom.js"></script>
+<script src="js/app/ui.js"></script>
+<script src="js/app/course.js"></script>
+<script src="js/app/store.js"></script>
+<script src="js/app/quiz.js"></script>
+<script src="js/app/machine.js"></script>
+<script src="js/app/exam.js"></script>
+<script src="js/app/ask.js"></script>
+<script src="js/app/shell.js"></script>
+<script src="js/app/glossary.js"></script>
+<script src="js/app/review.js"></script>
+<script src="js/app/record.js"></script>
+<script src="js/app/playground.js"></script>
+<script>Mame.start();</script>
+</body>
+</html>

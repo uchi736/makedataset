@@ -1,0 +1,75 @@
+// 使い方: node learn-llm/tests/ui.smoke.mjs [章のid,章のid…]
+// Playwright があるときに、全章の全画面を本物のブラウザーで開き、誤りと横はみ出しがないことを確かめる。
+// 確認テストは、広い画面では全問正解、狭い画面では全問不正解になるように解き、点数が合うかも見る。
+import { launch } from "./page.mjs";
+
+const { browser, url, stop } = await launch();
+
+/** 開いている確認テストを最後まで解く (ページの中で動く)。right が偽なら、わざと間違える */
+async function solve({ id, right }) {
+  const M = globalThis.Mame, def = await M.lessonDef(id), all = (q, r) => [...r.querySelectorAll(q)];
+  const plain = (t) => { const d = document.createElement("div"); d.innerHTML = M.rich(t); return d.textContent; };
+  const press = (r, t) => all("button", r).find((b) => b.textContent === t)?.click();
+  for (const q of def.quiz) {
+    const box = document.querySelector(".question");
+    if (q.type === "order") {
+      for (const t of right ? q.items : [...q.items].reverse()) press(box, t);
+    } else if (q.type === "sort") {
+      for (const row of all(".sort-row", box)) {
+        const it = q.items.find((x) => plain(x.t) === row.querySelector("p").textContent);
+        all(".seg button", row)[right ? it.bin : (it.bin + 1) % q.bins.length].click();
+      }
+    } else if (q.type === "number") {
+      box.querySelector("input").value = right ? q.answer : q.answer * 10 + 7;
+    } else {
+      const good = new Set(q.options.filter((o) => o.ok).map((o) => plain(o.t)));
+      const hit = all(".option", box).filter((b) => good.has(b.querySelector(".option-text").textContent) === right);
+      for (const b of q.type === "multi" ? hit : hit.slice(0, 1)) b.click();
+    }
+    press(box, "答え合わせ");
+    document.querySelector(".sheet-next .btn")?.click();
+  }
+  return { got: +document.querySelector(".score span")?.textContent, want: right ? def.quiz.length : 0 };
+}
+
+const VIEWS = [{ width: 1280, height: 860, scheme: "light" }, { width: 390, height: 844, scheme: "dark" }, { width: 360, height: 740, scheme: "light" }];
+const bad = [];
+let seen = 0;
+try {
+  const probe = await browser.newPage();
+  await probe.goto(url);
+  const ids = process.argv[2] ? process.argv[2].split(",") : ["home", "play", "words", "review", "record", "test", ...(await probe.evaluate(() => Mame.flat.map((l) => l.id)))];
+  await probe.close();
+  await Promise.all(VIEWS.map(async ({ scheme, ...viewport }) => {
+    const ctx = await browser.newContext({ viewport, colorScheme: scheme }), p = await ctx.newPage();
+    let at = "";
+    const say = (t) => bad.push(`${at} ${viewport.width}px: ${t}`);
+    p.on("pageerror", (e) => say("例外 " + e.message));
+    p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) say(`${m.type()} ${m.text().slice(0, 200)}`); });
+    await p.goto(url);
+    for (const id of ids) {
+      const lesson = await p.evaluate((x) => (Mame.meta(x) ? Mame.lessonDef(x).then((d) => d?.steps.length ?? 0, () => 0) : -1), id);
+      if (lesson === 0) { at = id; say("章のファイルを読み込めない"); continue; }
+      for (const k of lesson < 0 ? [id === "home" ? "" : id] : [...Array.from({ length: lesson }, (_, i) => `l-${id}-${i + 1}`), `l-${id}-test`]) {
+        at = k || "home";
+        await p.evaluate((x) => { location.hash = x; }, k);
+        await p.waitForFunction((x) => !document.querySelector(".loading, .lab:empty") && (document.querySelector(".lesson, .page, .home")) && location.hash.slice(1) === x, k, { timeout: 30000 }).catch(() => say("読み込みが終わらない"));
+        await p.waitForTimeout(250);
+        const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, trouble: !!document.querySelector(".trouble"), title: document.querySelector("h1, h2")?.textContent, empty: document.querySelector(".lab") && !document.querySelector(".lab").textContent.trim() }));
+        if (r.over > 0) say(`横に${r.over}pxはみ出している`);
+        if (r.trouble) say("実験が始まらない");
+        if (r.empty) say("実験が空のまま");
+        if (!r.title) say("見出しがない");
+        if (k.endsWith("-test")) {
+          const { got, want } = await p.evaluate(solve, { id, right: viewport.width > 1000 });
+          if (got !== want) say(`確認テストの点が${want}点にならない(${got}点)`);
+        }
+        seen++;
+      }
+    }
+    await ctx.close();
+  }));
+} finally { await stop(); }
+console.log(`${seen}画面を確認`);
+if (bad.length) { console.error([...new Set(bad)].join("\n")); process.exit(1); }
+console.log("問題なし");

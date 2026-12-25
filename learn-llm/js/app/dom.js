@@ -1,0 +1,79 @@
+/* 要素を組み立てる小さな道具と、数の書き方。 */
+(function (M) {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const PROPS = new Set(["value", "checked", "disabled", "selected", "hidden", "textContent"]);
+
+  function build(el, cls, args) {
+    if (cls) el.setAttribute("class", cls);
+    let [props, ...kids] = args;
+    if (props == null || props instanceof Node || Array.isArray(props) || typeof props !== "object") { kids = args; props = {}; }
+    for (const [k, v] of Object.entries(props)) {
+      if (typeof v === "boolean" && /^aria-(pressed|checked|selected|expanded)$/.test(k)) { el.setAttribute(k, v); continue; } // 状態を表す印は、偽のときも書く
+      if (v == null || v === false) { if (PROPS.has(k)) el[k] = v ?? ""; continue; }
+      if (k === "html") el.innerHTML = v; // 教材に書いた固定の文だけに使う。利用者の入力やモデルの出力には使わない
+      else if (k === "class") el.setAttribute("class", [cls, v].filter(Boolean).join(" "));
+      else if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) el.style.setProperty(p.startsWith("--") ? p : p.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), x);
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (PROPS.has(k)) el[k] = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    add(el, kids);
+    return el;
+  }
+  function add(el, kids) {
+    for (const k of kids.flat(Infinity)) if (k != null && k !== false && k !== true) el.append(k instanceof Node ? k : String(k));
+    return el;
+  }
+  const split = (t) => { const [n, ...c] = t.split("."); return [n || "div", c.join(" ")]; };
+
+  /** h("p.note", {onclick}, "文", 子要素, …) */
+  M.h = (tag, ...a) => { const [n, c] = split(tag); return build(document.createElement(n), c, a); };
+  /** SVG の要素 */
+  M.s = (tag, ...a) => { const [n, c] = split(tag); return build(document.createElementNS(NS, n), c, a); };
+  /** 見出しの文を、読点や句点のあとで折れるように分ける。区切りの中は、入りきらないときだけ折れる */
+  M.phrase = (t) => t.match(/[^、。？]+[、。？]?[」）]?/g).map((x) => M.h("span.phrase", x));
+  M.put = (el, ...kids) => { el.replaceChildren(); return add(el, kids); };
+
+  const UNITS = [[1e12, "兆"], [1e8, "億"], [1e4, "万"]];
+  const nf = (d) => new Intl.NumberFormat("ja-JP", { maximumFractionDigits: d });
+  const sig = (x) => nf(x < 10 ? 1 : 0).format(x);
+  M.fmt = {
+    int: (n) => nf(0).format(n),
+    num: (n, d = 2) => nf(d).format(n),
+    fixed: (n, d = 2) => n.toFixed(d),
+    /** 確率。0や100に見えてしまう値は「0.1%未満」「99.9%以上」と書く */
+    pct: (p, d = 1) => {
+      const unit = 10 ** -d, half = unit / 200;
+      return p > 0 && p < half ? `${unit.toFixed(d)}%未満` : p < 1 - 1e-6 && p > 1 - half ? `${(100 - unit).toFixed(d)}%以上` : (p * 100).toFixed(d) + "%";
+    },
+    /** 387744 → 39万 / 4.05e11 → 4,050億 */
+    big: (n) => { for (const [u, s] of UNITS) if (n >= u) return sig(n / u) + s; return nf(0).format(n); },
+    bytes: (n) => { const u = ["バイト", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return (n >= 100 || i === 0 ? nf(0) : nf(1)).format(n) + (i ? " " : "") + u[i]; },
+    ms: (n) => (n >= 1000 ? nf(1).format(n / 1000) + "秒" : nf(n < 10 ? 1 : 0).format(n) + "ミリ秒"),
+    date: (t) => { const d = new Date(t); return `${d.getMonth() + 1}月${d.getDate()}日`; },
+  };
+
+  /** 語の説明を開く印。教材の文では [[token|トークン]] と書く */
+  M.rich = (html) => html.replace(/\[\[([\w-]+)\|([^\]]+)\]\](?=([、。」）』・])?)/g, (_, k, t, next) => `<button type="button" class="term" data-term="${k}">${t}</button>${next ? "\u2060" : ""}`); // 見えない印で、句読点だけが次の行へ送られるのを防ぐ
+  /** 章だけで使う見た目を1度だけ足す。クラス名は l-<章>- で始める */
+  M.css = (id, text) => { if (!document.getElementById("css-" + id)) document.head.append(M.h("style", { id: "css-" + id }, text)); };
+  M.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  M.frame = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r); }); });
+  /** 並びを1つずつ処理する。重い計算でも画面を止めない。onStep(済んだ割合, ここまでの結果)。中止されたら null を返す */
+  M.slowly = async (list, fn, { signal, onStep } = {}) => {
+    const out = [];
+    let at = performance.now();
+    for (let i = 0; i < list.length; i++) {
+      out.push(fn(list[i], i));
+      if (performance.now() - at < 24) continue;
+      onStep?.((i + 1) / list.length, out);
+      await M.frame();
+      if (signal?.aborted) return null;
+      at = performance.now();
+    }
+    onStep?.(1, out);
+    return out;
+  };
+  M.calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+})((globalThis.Mame ??= {}));

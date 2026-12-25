@@ -1,0 +1,86 @@
+/* 学習の記録。まずブラウザ (localStorage) に置き、公開ページでは本人だけの保存場所 (db) にも写す。
+   どちらも使えない場所では、開いている間だけ覚えておく。 */
+(function (M) {
+  "use strict";
+  const KEY = "sawatte-llm-v1", DAY = 864e5, GAP = [1, 3, 7, 14, 30, 60];
+  const blank = () => ({ v: 1, lessons: {}, cards: {}, last: null, at: 0 });
+  let st = blank(), remote = null, busy = false, dirty = false;
+  const subs = new Set();
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) st = { ...blank(), ...s }; } catch {}
+
+  /** 2つの記録を合わせる。進んでいる方、新しい方を残す */
+  function merge(a, b) {
+    const out = { ...blank(), last: (a.at || 0) >= (b.at || 0) ? a.last : b.last, at: Math.max(a.at || 0, b.at || 0), reset: Math.max(a.reset || 0, b.reset || 0) };
+    for (const src of [a, b]) {
+      for (const [k, x] of Object.entries(src.lessons || {})) {
+        if ((x.at || 0) < out.reset) continue;
+        const y = out.lessons[k];
+        // db から読んだ記録は書きかえられないので、中の tasks まで写しを取る
+        out.lessons[k] = !y ? { ...x, tasks: { ...x.tasks } } : { step: Math.max(x.step || 0, y.step || 0), tasks: { ...y.tasks, ...x.tasks }, done: x.done || y.done || 0, score: Math.max(x.score ?? -1, y.score ?? -1), total: x.total || y.total || 0, now: ((x.at || 0) >= (y.at || 0) ? x : y).now, at: Math.max(x.at || 0, y.at || 0) };
+      }
+      for (const [k, x] of Object.entries(src.cards || {})) if ((x.at || 0) >= out.reset && (!out.cards[k] || x.at > out.cards[k].at)) out.cards[k] = { ...x };
+    }
+    return out;
+  }
+  function save() {
+    st.at = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+    subs.forEach((f) => f());
+    push();
+  }
+  let timer;
+  function push() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 1500); }
+  async function flush() {
+    if (!remote || busy || !dirty) return;
+    busy = true; dirty = false;
+    try { await remote.set(JSON.parse(JSON.stringify(st))); } catch (e) { if (e?.code === "unavailable" || e?.code === "resource_exhausted") dirty = true; else remote = null; }
+    busy = false;
+    if (dirty && remote) { clearTimeout(timer); timer = setTimeout(flush, 15000); }
+  }
+  /** 公開ページだけ: 本人の保存場所とつなぐ。先に読んで合わせてから書く */
+  async function connect() {
+    if (!globalThis.claude?.use) return;
+    try {
+      const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+      const uid = db && user && (await user.id());
+      if (!uid) return;
+      const doc = db.doc(`data/users/${uid}/progress`);
+      const stop = doc.onSnapshot((snap) => {
+        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+        const theirs = snap.exists ? snap.data() : null, first = !remote;
+        remote = doc;
+        const before = JSON.stringify(st);
+        if (theirs) st = merge(st, theirs);
+        if (JSON.stringify(st) !== before) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} subs.forEach((f) => f()); }
+        if (first && Object.keys(st.lessons).length + Object.keys(st.cards).length && JSON.stringify(st.lessons) + JSON.stringify(st.cards) !== JSON.stringify(theirs?.lessons) + JSON.stringify(theirs?.cards)) push();
+      }, () => { remote = null; stop?.(); });
+    } catch {}
+  }
+
+  const L = (id) => (st.lessons[id] ??= { step: 0, tasks: {}, done: 0, score: -1, total: 0, at: 0 });
+  M.store = {
+    get state() { return st; },
+    get synced() { return !!remote; },
+    lesson: (id) => st.lessons[id] || { step: 0, tasks: {}, done: 0, score: -1, total: 0 },
+    visit(id, step) { const l = L(id); l.step = Math.max(l.step, step); l.now = step; l.at = Date.now(); st.last = id; save(); },
+    task(id, key) { const l = L(id); if (l.tasks[key]) return false; l.tasks[key] = 1; l.at = Date.now(); save(); return true; },
+    finish(id, score, total) { const l = L(id); l.done ||= Date.now(); l.score = Math.max(l.score, score); l.total = total; l.at = Date.now(); save(); },
+    /** 1問答えるたびに、次に出す日を決める。間違えたら最初の間隔に戻す */
+    answer(card, ok) {
+      const c = st.cards[card] || { box: 0, seen: 0, ok: 0 }, now = Date.now();
+      const box = ok ? Math.min(GAP.length - 1, (c.seen ? c.box : 0) + 1) : 0;
+      st.cards[card] = { box, seen: c.seen + 1, ok: c.ok + (ok ? 1 : 0), miss: ok ? (c.miss && box < 2 ? 1 : 0) : 1, due: now + GAP[box] * DAY, at: now };
+      save();
+    },
+    due(now = Date.now()) { return Object.entries(st.cards).filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([k]) => k); },
+    missed: () => Object.entries(st.cards).filter(([, c]) => c.miss).sort((a, b) => b[1].at - a[1].at).map(([k]) => k),
+    next(now = Date.now()) { const t = Object.values(st.cards).map((c) => c.due).filter((d) => d > now); return t.length ? Math.min(...t) : null; },
+    done: () => M.flat.filter((l) => st.lessons[l.id]?.done).length,
+    reset() { st = { ...blank(), reset: Date.now() }; save(); },
+    export: () => btoa(unescape(encodeURIComponent(JSON.stringify(st)))),
+    import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); st = merge(st, { ...s, reset: 0 }); save(); },
+    on(f) { subs.add(f); return () => subs.delete(f); },
+    merge, connect,
+  };
+  addEventListener("pagehide", flush);
+})((globalThis.Mame ??= {}));
