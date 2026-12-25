@@ -126,13 +126,13 @@ a.road-line:hover > b { color: var(--ai); }
   .hm-stage .stage-sheet { padding: 22px 20px 18px; }
   .hm-stage .f-pipe { display: grid; }
 }
-@container road (min-width: 1000px) {
+@container road (min-width: 1075px) {
   /* 幅があるときは、止まるところに言葉を添える */
-  .road-stops { gap: 26px; }
+  .road-stops { gap: 17px; }
   .road-stops i { flex: none; }
   .road-stops i b { width: 34px; flex: none; }
   .road-stops i span { display: inline; }
-  .road-stops i + i::before { width: 18px; right: calc(100% + 4px); }
+  .road-stops i + i::before { width: 9px; right: calc(100% + 4px); }
 }
 /* 章の絵 (js/app/thumbs.js) */
 .th { color: var(--ink); }
