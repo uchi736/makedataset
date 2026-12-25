@@ -200,7 +200,7 @@
     const set = (f) => rect.forEach((r, i) => {
       const o = f(i) || {}, x = X(i) + C / 2, y = Y(i) + C / 2;
       r.setAttribute("class", `c ${o.tone || "shu"}${o.dim ? " dim" : ""}${o.mark === false ? " ng" : ""}`); r.style.setProperty("--v", Math.max(0, Math.min(1, o.v ?? 0)));
-      sign[i].setAttribute("class", "m " + (o.mark == null ? "" : o.mark ? "ok" : "ng") + (o.dim ? " dim" : ""));
+      sign[i].setAttribute("class", "m " + (o.mark == null ? "" : o.mark ? "ok" : "ng") + ((o.v ?? 0) > 0.5 && !o.tone ? " on" : "") + (o.dim ? " dim" : ""));
       sign[i].setAttribute("d", o.mark == null ? "" : o.mark ? `M${x + 1.5} ${y - 5}A5.200 5.200 0 1 0 ${x + 3.8} ${y - 3.3}` : `M${x - 3.8} ${y - 3.8}L${x + 3.8} ${y + 3.8}M${x + 3.8} ${y - 3.8}L${x - 3.8} ${y + 3.8}`);
     });
     if (onPick) {

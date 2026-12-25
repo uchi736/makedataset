@@ -72,7 +72,7 @@
   iotoken: { t: "入力トークンと出力トークン", en: "input / output tokens", as: ["料金", "課金"], d: "モデルに渡した分が入力、モデルが書いた分が出力。料金は別々に決まっていて、ふつうは出力のほうが高い。答える前に考えた分も、出力として数える。", l: "window", see: ["token", "api"] },
   middle: { t: "真ん中の読み落とし", en: "lost in the middle", as: ["位置による見落とし"], d: "長いコンテキストでは、最初や最後に置いた情報より、真ん中の情報を見落としやすいという報告。", l: "window", see: ["window"] },
   promptcache: { t: "プロンプトキャッシュ", en: "prompt caching", as: ["キャッシュ"], d: "同じ書き出しのプロンプトについて、前に計算した結果を使い回す仕組み。先頭が少しでも変わると、そこから後ろは計算し直しになる。", l: "window", see: ["kvcache"] },
-  compaction: { t: "履歴の圧縮（コンパクション）", en: "compaction", as: ["要約"], d: "長くなった会話を要約に置きかえて、コンテキストウィンドウに空きを作ること。要約から落ちた細部は、もう読めない。", l: "window", see: ["window"] },
+  compaction: { t: "履歴の圧縮（コンパクション）", en: "compaction", as: ["要約"], d: "長くなった会話を要約に置きかえて、コンテキストウィンドウに空きを作ること。要約から落ちた細部は、そのあとは渡らなくなる。", l: "window", see: ["window"] },
   hallucination: { t: "ハルシネーション", en: "hallucination", as: ["もっともらしい間違い", "幻覚"], d: "もっともらしいのに、事実や資料と合わない答えを出すこと。", l: "halluc", see: ["grounding", "calibration"] },
   cutoff: { t: "知識の締め切り（カットオフ）", en: "knowledge cutoff", as: ["カットオフ", "知識の期限"], d: "学習データに入っている、いちばん新しい時点。それより後の出来事は、資料や検索で渡さないかぎり、モデルは知らない。", l: "halluc", see: ["pretraining", "rag"] },
   calibration: { t: "自信の正確さ（較正）", en: "calibration", as: ["キャリブレーション"], d: "「80%の自信」と言った答えが、実際に80%当たるかどうか。ずれが大きいと、自信の数字は当てにできない。", l: "halluc", see: ["abstain"] },

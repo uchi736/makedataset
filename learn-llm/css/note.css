@@ -259,12 +259,12 @@ button.f-bar:disabled .f-tk { border-color: var(--pencil2); color: var(--ink); }
 .f-win-out { position: relative; height: 46px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 9px 3px; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 16px); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px); }
 .f-win-out.none { mask-image: none; -webkit-mask-image: none; }
 .f-win-none { position: absolute; inset: 2px 0 6px; display: grid; place-items: center; padding: 0 10px; border: 1.4px dashed var(--pencil2); border-radius: var(--wob); font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); text-align: center; }
-.f-win-frame { position: relative; height: calc(var(--win) * var(--k) + 10px); display: flex; flex-direction: column; justify-content: flex-end; margin-top: 12px; padding: 0 10px 4px 7px; border: 3px solid var(--ai); border-radius: 4px; background: color-mix(in srgb, var(--ai-wash) 30%, var(--sheet)); transition: height .35s var(--ease); }
+.f-win-frame { position: relative; height: calc(var(--win) * var(--k) + 18px); display: flex; flex-direction: column; justify-content: flex-end; margin-top: 12px; padding: 0 10px 4px 7px; border: 3px solid var(--ai); border-radius: 4px; background: color-mix(in srgb, var(--ai-wash) 30%, var(--sheet)); transition: height .35s var(--ease); }
 .f-win-name { position: absolute; left: 10px; top: -13px; z-index: 8; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--wob-s); background: var(--ai); color: var(--on-ai); font: 600 var(--fs-tick)/1.7 var(--head); white-space: nowrap; }
 button.f-win-name { cursor: pointer; }
 button.f-win-name::after { content: ""; position: absolute; inset: -10px -8px; } /* 押せる範囲を44pxに広げる */
 button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--ink)); }
-.f-win-free { flex: 1 1 0; display: grid; place-items: center; min-height: 0; padding-top: 8px; font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); overflow: hidden; }
+.f-win-free { flex: 1 1 0; display: grid; place-items: center end; min-height: 0; padding-top: 8px; font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); overflow: hidden; }
 .f-win-rows { display: grid; }
 .f-win-row { display: grid; grid-template-columns: minmax(0, 1fr) 1.8em; align-items: center; gap: 6px; height: calc(var(--n) * var(--k)); min-height: 0; padding: 1px 0; }
 .f-win-row p { display: flex; align-items: center; height: 100%; padding: 0 8px; border: 1.2px solid var(--pencil2); border-radius: 4px; background: var(--sheet); font-size: var(--fs-tick); line-height: 1; white-space: nowrap; overflow: hidden; }
@@ -328,6 +328,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 
 /* カード: 文は1つずつ */
 .deck-card { grid-area: card; min-width: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 11px 16px 6px; border-top: 1.6px solid var(--pencil); border-radius: 14px 11px 0 0 / 11px 14px 0 0; background: var(--sheet); box-shadow: 0 -10px 22px rgb(40 36 20 / .07); }
+.deck-card { overflow-x: clip; } /* 文が右からすべり込むあいだ、画面が横へ広がらないようにする */
 .deck-card:focus { outline: none; }
 .card-kind { display: flex; align-items: center; gap: 7px; font: 700 var(--fs-tick)/1.2 var(--text); color: var(--ink2); }
 .card-kind .f-icon { width: 20px; height: 20px; stroke: var(--ink); stroke-width: 1.8; }

@@ -9,12 +9,12 @@
    節の書き方 (js/lessons/<章>.js の steps の1つ)
      { id, title, figure, deep, cards: [カード…], scene(ctx), more }
        title   節の題 (18字まで。舞台の枠に、いつも出る) / figure 図の名前 (読み上げに使う) / deep: true 発展の節 (飛ばしても章は終わる)
-       more    { title, html }  たたんだ「もう一歩」(250字まで)。「分かる」カードから開く
+       more    { title, html }  たたんだ「もう一歩」(250字まで。試験は260字で止める)。「分かる」カードから開く
    カード (1節に4〜7枚。「さわる」を1枚以上。最後は「分かる」)
      { kind: "see",   say }                                見る。図が見せていることを1文で (44字まで)
      { kind: "guess", say, key, options: ["…", "…"] }      予想する。問い1つ (44字まで) と、札3つまで (1つ18字)。選ぶと scene の pick が呼ばれ、図が本物の答えを見せる
      { kind: "touch", say, goals: [{ id, t }] }            さわる。やること (44字まで) と、めあて2つまで (1つ16字。目標のあるものに)。できたら ctx.done(id) で朱の丸
-     { kind: "got",   say, sub, big: { as, t }, work }     分かる。say は要点 (50字。大事な所を <mark> で囲む)。sub は補足 (50字。省ける)
+     { kind: "got",   say, sub, big: { as, t }, work }     分かる。say は要点 (50字。大事な所を <mark> で囲む)。sub は補足 (50字まで。試験は60字で止める。省ける)
                                                            big は「大きなモデルでは」。as: "same" 同じ / "partly" 向きは同じ、程度が違う / "mame" 豆LLMだけ。t は理由 (50字)
                                                            work は「仕事では」に続く1文 (50字。省ける)
      文の中では [[token|トークン]] (用語集の印) と、[[ch:chat]] (その章の番号と題)・[[no:chat]] (番号だけ) が使える

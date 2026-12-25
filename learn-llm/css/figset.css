@@ -110,7 +110,7 @@ button.f-block:disabled { cursor: default; }
 .f-stack-row > p span { font: 400 var(--fs-note)/1.4 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f-stack-row.over > p span, .f-stack-row.hot > p span { font-weight: 700; }
 .f-stack-track { position: relative; height: 26px; border-left: 1.8px solid var(--pencil); }
-.f-stack-bar { display: flex; height: 100%; }
+.f-stack-bar { display: flex; height: 100%; overflow: hidden; } /* 区切りが0から現れるあいだ、右へはみ出さないようにする */
 .f-stack-bar i { flex: none; min-width: 2px; border: 1.5px solid var(--shu); border-left-width: 0; background: var(--hatch-shu), color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); transition: width .4s var(--ease); }
 .f-stack-bar i:last-child { border-radius: 0 5px 3px 0 / 0 3px 5px 0; }
 .f-stack i.ai { border-color: var(--ai); background: var(--hatch-ai), color-mix(in srgb, var(--ai-wash) 70%, var(--sheet)); }
@@ -135,6 +135,7 @@ button.f-block:disabled { cursor: default; }
 .f-cells .c.dim, .f-cells .m.dim { opacity: .3; }
 .f-cells .m { fill: none; stroke: var(--shu); stroke-width: 2.1; stroke-linecap: round; }
 .f-cells .m.ng { stroke: var(--pencil); }
+.f-cells .m.ok.on { stroke: var(--on-ai); } /* 濃い朱のマスでは、丸を白くする */
 .f-cells .at { fill: none; stroke: var(--ai); stroke-width: 3; }
 
 /* 丸つけの表 */

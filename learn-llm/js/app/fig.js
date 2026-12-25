@@ -273,6 +273,9 @@
     const el = h("div.f-lot", { role: "img" }, h("div.f-lot-box", pin, band), h("p.f-lot-ends", { "aria-hidden": "true" }, h("span", "0%"), h("span", "幅が確率"), h("span", "100%")));
     let order = [], p = null, parts = [], rest = null;
     const all = () => [...parts, rest].filter(Boolean);
+    // せまい区切りの名前は、途中で切れるより、出さないほうがよい
+    const trim = () => parts.forEach((e) => { const t = e.firstChild; if (t) t.style.visibility = t.scrollWidth > e.clientWidth ? "hidden" : ""; });
+    if (globalThis.ResizeObserver) new ResizeObserver(trim).observe(band);
     return {
       el,
       update(probs) {
@@ -280,7 +283,7 @@
         const big = order.filter((id) => p[id] >= min).slice(0, most), sum = big.reduce((t, id) => t + p[id], 0);
         parts = big.map((id) => { const e = h("span", { style: { width: p[id] * 100 + "%" } }, p[id] >= 0.06 && h("em", face(tok.vocab[id]))); e.dataset.id = id; return e; });
         rest = 1 - sum > 0.004 ? h("span.rest", 1 - sum >= 0.12 ? "ほか" : "") : null;
-        put(band, parts, rest);
+        put(band, parts, rest); trim();
         el.setAttribute("aria-label", "くじの帯。幅が確率。" + big.map((id) => `${face(tok.vocab[id])} ${fmt.pct(p[id], 0)}`).join("、") + (rest ? `、ほか ${fmt.pct(1 - sum, 0)}` : ""));
         pin.hidden = true;
       },

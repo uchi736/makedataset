@@ -16,7 +16,7 @@ const hash = (t) => [...t].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0))
 const hand = ([r1, r2, r3]) => {
   const seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !e.disabled && getComputedStyle(e).visibility !== "hidden"; };
   const pick = (a) => a[Math.floor(r2 * a.length)], name = (e) => (e.getAttribute("aria-label") || e.textContent || e.tagName).trim().replace(/\s+/g, " ").slice(0, 18);
-  const nav = [...document.querySelectorAll(".deck-nav button, .deck-nav a")].filter(seen), parts = [...document.querySelectorAll(".stage-body button, .stage-body [role=button], .stage-body input, .stage-body select, .deck-card button, .deck-card input[type=range]")].filter((e) => seen(e) && !e.closest(".deck-nav") && !e.matches(".term, .ch"));
+  const nav = [...document.querySelectorAll(".deck-nav button, .deck-nav a")].filter(seen), parts = [...document.querySelectorAll(".stage-body button, .stage-body [role=button], .stage-body [role=option], .stage-body input, .stage-body select, .deck-card button, .deck-card input[type=range]")].filter((e) => seen(e) && !e.closest(".deck-nav") && !e.matches(".term, .ch"));
   if (r1 < 0.6 && parts.length) {
     const e = pick(parts);
     if (e.type === "range") { const lo = Number(e.min || 0), hi = Number(e.max || 100), st = Number(e.step) || 1; e.value = lo + Math.round((r3 * (hi - lo)) / st) * st; e.dispatchEvent(new Event("input", { bubbles: true })); if (r3 > 0.5) e.dispatchEvent(new Event("change", { bubbles: true })); return `つまみ ${name(e)}=${e.value}`; }
