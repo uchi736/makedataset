@@ -727,7 +727,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             return x;
           };
 
-          // 実際の製品の測定 (2026年12月25日に確認。Claude Opus 5.5、Anthropicの社内測定、プログラミングの課題)
+          // 実際の製品の測定 (2026年12月25日に確認。Anthropicの社内測定、プログラミングの課題)
           const LEVEL = [["低", 87.4, 0.11], ["中", 92.8, 0.21], ["高", 95.3, 0.29], ["特に高い", 96.7, 0.74]], LAST = LEVEL.length - 1;
           const levels = F.scene("reason-levels");
           /** 段の図。上に伸びる棒が費用、下の100個の丸が、解けた割合 (朱 = 解けた、白 = 解けなかった) */
