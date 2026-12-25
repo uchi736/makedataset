@@ -14,8 +14,8 @@
     }).filter(Boolean);
   }
 
-  M.pages.review = () => {
-    const due = store.due(), miss = store.missed(), done = M.flat.filter((l) => store.lesson(l.id).done), next = store.next(), stage = h("div.stack");
+  M.pages.review = (_, { signal }) => {
+    const stage = h("div.stack");
     const begin = async (title, cards, marks) => {
       put(stage, h("p.loading", "問題を集めています"));
       const items = await collect(cards);
@@ -25,16 +25,18 @@
       stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
     const row = (title, text, n, go) => h("div.menu-row", h("div", h("h2", title), h("p.note", text)), ui.button(n ? `${n}問を解く` : "いまはありません", go, { disabled: !n }));
-    const pool = async () => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id)).quiz) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
-    const body = !Object.keys(store.state.cards).length
-      ? h("div.stack", h("p", "章の終わりの確認テストを解くと、問題がここにたまります。間違えた問題は翌日に、正解した問題は3日後、7日後、14日後と間をあけて、もう一度出します。"), h("div", h("a.btn.main", { href: "#l-next" }, "1章から始める")))
-      : h("div.menu",
+    const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id)).quiz) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
+    const menu = () => {
+      if (!Object.keys(store.state.cards).length) return h("div.stack", h("p", "章の終わりの確認テストを解くと、問題がここにたまります。間違えた問題は翌日に、正解した問題は3日後、7日後、14日後と間をあけて、もう一度出します。"), h("div", h("a.btn.main", { href: "#l-next" }, "1章から始める")));
+      const due = store.due(), miss = store.missed(), done = M.flat.filter((l) => store.lesson(l.id).done), next = store.next();
+      return h("div.menu",
         row("きょうの復習", due.length ? "忘れかけたころの問題です。" : next ? `次は${M.fmt.date(next)}に出ます。` : "", Math.min(due.length, 20), () => begin("きょうの復習", due.slice(0, 20))),
         row("間違えた問題", "続けて正解すると、ここから消えます。", miss.length, () => begin("間違えた問題", miss.slice(0, 20))),
-        row("ふりかえり10問", "終えた章から、ばらばらに出します。", done.length ? 10 : 0, async () => begin("ふりかえり10問", await pool())));
+        row("ふりかえり10問", "終えた章から、ばらばらに出します。", done.length ? 10 : 0, async () => begin("ふりかえり10問", await pool(done))));
+    };
     const kept = M.keptSheet("きょうの復習", "間違えた問題", "ふりかえり10問");
     if (kept) begin(kept.title, kept.cards, kept.marks);
-    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、覚えたことが長く残ります。解いた問題を、間隔をあけて出し直します。", body, stage);
+    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、覚えたことが長く残ります。解いた問題を、間隔をあけて出し直します。", store.live(menu, signal), stage);
   };
 
   /** 間違えた問題が属する章への案内 */

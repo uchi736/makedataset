@@ -22,10 +22,11 @@
     }
     return out;
   }
+  /** 並び順だけの違いを無視して比べるための文字列 */
+  const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
   function save() {
     st.at = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
-    subs.forEach((f) => f());
     push();
   }
   let timer;
@@ -49,10 +50,12 @@
         if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
         const theirs = snap.exists ? snap.data() : null, first = !remote;
         remote = doc;
-        const before = JSON.stringify(st);
+        const before = canon(st);
         if (theirs) st = merge(st, theirs);
-        if (JSON.stringify(st) !== before) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} subs.forEach((f) => f()); }
-        if (first && Object.keys(st.lessons).length + Object.keys(st.cards).length && JSON.stringify(st.lessons) + JSON.stringify(st.cards) !== JSON.stringify(theirs?.lessons) + JSON.stringify(theirs?.cards)) push();
+        const news = canon(st) !== before;
+        if (news) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+        if (news || first) subs.forEach((f) => f());
+        if (first && Object.keys(st.lessons).length + Object.keys(st.cards).length && canon([st.lessons, st.cards]) !== canon([theirs?.lessons, theirs?.cards])) push();
       }, () => { remote = null; stop?.(); });
     } catch {}
   }
@@ -79,7 +82,10 @@
     reset() { st = { ...blank(), reset: Date.now() }; save(); },
     export: () => btoa(unescape(encodeURIComponent(JSON.stringify(st)))),
     import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); st = merge(st, { ...s, reset: 0 }); save(); },
-    on(f) { subs.add(f); return () => subs.delete(f); },
+    /** 保存場所とつながったときと、ほかの端末の記録が届いたときに f を呼ぶ。signal で止める */
+    on(f, signal) { subs.add(f); signal?.addEventListener("abort", () => subs.delete(f), { once: true }); },
+    /** 記録を映す部品。ほかの端末の記録が届くたびに、その部品だけを作り直す */
+    live(make, signal) { let el = make(); this.on(() => { const next = make(); el.replaceWith(next); el = next; }, signal); return el; },
     merge, connect,
   };
   addEventListener("pagehide", flush);

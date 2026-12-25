@@ -54,6 +54,28 @@ const TESTS = {
       assert.equal(await p.evaluate(() => Mame.store.done()), 2);
     });
   },
+  async "ほかの端末の記録が届くと、開いている画面の進み具合も変わる"() {
+    const done = (at) => ({ step: 5, tasks: { "output.pick": 1 }, done: at, score: 4, total: 4, now: 1, at }), saved = { v: 1, at: 5, last: "token", lessons: { next: done(5), token: { step: 2, tasks: {}, done: 0, score: -1, total: 0, now: 2, at: 6 } }, cards: { "next/output": { box: 0, seen: 1, ok: 0, miss: 1, due: 1, at: 5 } } };
+    const more = { ...saved, at: 9e15, lessons: { ...saved.lessons, token: done(9e15) } };
+    await on("home", { saved }, async (p) => {
+      assert.match(await p.locator(".hero-copy .btn.light").textContent(), /続きから：文章を切り分ける/);
+      assert.match(await p.locator(".progress").textContent(), /1章を終えました/);
+      await p.evaluate((d) => T.push(d), more);
+      assert.match(await p.locator(".progress").textContent(), /2章を終えました/);
+      assert.equal(await p.locator("#toc .entry-state .sr").count(), 2);
+    });
+    await on("record", { saved }, async (p) => {
+      assert.match(await p.locator("main").textContent(), /保存場所にも写しています/);
+      assert.match(await p.locator(".stats").textContent(), /1\/19/);
+    });
+    await on("review", { saved }, async (p) => assert.ok(await p.getByRole("button", { name: "1問を解く" }).first().isEnabled()));
+    const task = await on("l-next-1", {}, (p) => p.evaluate(async () => { const s = (await Mame.lessonDef("next")).steps[0]; return `${s.id}.${s.tasks[0].id}`; }));
+    await on("l-next-1", {}, async (p) => {
+      assert.equal(await p.locator(".tasks li.done").count(), 0);
+      await p.evaluate(([d, t]) => T.push({ ...d, lessons: { next: { ...d.lessons.next, tasks: { [t]: 1 } } } }), [saved, task]);
+      assert.equal(await p.locator(".tasks li.done").count(), 1);
+    });
+  },
   async "質問の答えは文字として出し、待っている間も日本語で示す"() {
     await on("l-next-1", {}, async (p) => {
       await press(p, "質問する");

@@ -42,8 +42,15 @@
     return `${l.min}分`;
   };
   M.pages.home = (_, { signal }) => {
-    const n = store.done(), all = M.flat.length, last = store.state.last && M.meta(store.state.last), open = last && !store.lesson(last.id).done ? last : M.flat.find((l) => !store.lesson(l.id).done);
-    const go = open ? h("a.btn.light", { href: linkTo(open.id) }, n || store.lesson(open.id).at ? `続きから：${open.title}` : "1章から始める") : h("a.btn.light", { href: "#test" }, "総合テストを受ける");
+    const go = () => {
+      const last = store.state.last && M.meta(store.state.last), open = last && !store.lesson(last.id).done ? last : M.flat.find((l) => !store.lesson(l.id).done);
+      return open ? h("a.btn.light", { href: linkTo(open.id) }, store.done() || store.lesson(open.id).at ? `続きから：${open.title}` : "1章から始める") : h("a.btn.light", { href: "#test" }, "総合テストを受ける");
+    };
+    const progress = () => {
+      const n = store.done(), all = M.flat.length;
+      return h("section.progress", { "aria-label": "進み具合" }, M.pencil(n / all, `${all}章のうち${n}章が終わりました`), h("p", h("span", n ? `${n}章を終えました` : "読み終えると、赤が青に変わっていきます"), h("span", n < all ? `残り${all - n}章・約${span(M.flat.filter((l) => !store.lesson(l.id).done).reduce((a, l) => a + l.min, 0))}` : "全章が終わりました")));
+    };
+    const toc = () => h("div.wrap", { id: "toc" }, M.course.map((p) => h("section.part", h("div.part-head", h("h2", p.title), h("p", p.lead)), h("ol", p.lessons.map((l) => h("li", h("a.entry", { href: linkTo(l.id) }, M.icon(l.id), h("h3", h("span", `${M.flat.findIndex((x) => x.id === l.id) + 1} ${l.title}`)), h("p.entry-q", M.phrase(l.q)), h("div.entry-state", state(l)))))))));
     const slot = h("div.paper", h("p.loading", { role: "status" }, "豆LLMを読み込んでいます"));
     (async () => {
       await M.frame();
@@ -58,11 +65,10 @@
       h("div.hero.on-field", M.topBar(""), h("div.hero-grid",
         h("div.hero-copy", h("h1", { tabindex: "-1" }, h("span", "さわって"), h("span", "わかる"), h("span", "LLM")),
           h("p", "ChatGPTやClaudeの土台である大規模言語モデル（LLM）を、手を動かして理解する教材です。白い紙の上では、小さいけれど本物の言語モデル「豆LLM」が動いています。棒を押すと、選んだ一片が続きになります。"),
-          h("div.row", go, h("a.btn.line", { href: "#toc" }, "目次を見る"))),
+          h("div.row", store.live(go, signal), h("a.btn.line", { href: "#toc" }, "目次を見る"))),
         slot)),
       h("main",
-        h("section.progress", { "aria-label": "進み具合" }, M.pencil(n / all, `${all}章のうち${n}章が終わりました`), h("p", h("span", n ? `${n}章を終えました` : "読み終えると、赤が青に変わっていきます"), h("span", n < all ? `残り${all - n}章・約${span(M.flat.filter((l) => !store.lesson(l.id).done).reduce((a, l) => a + l.min, 0))}` : "全章が終わりました"))),
-        h("div.wrap", { id: "toc" }, M.course.map((p) => h("section.part", h("div.part-head", h("h2", p.title), h("p", p.lead)), h("ol", p.lessons.map((l) => h("li", h("a.entry", { href: linkTo(l.id) }, M.icon(l.id), h("h3", h("span", `${M.flat.findIndex((x) => x.id === l.id) + 1} ${l.title}`)), h("p.entry-q", M.phrase(l.q)), h("div.entry-state", state(l))))))))),
+        store.live(progress, signal), store.live(toc, signal),
         h("div.wrap", h("div.links",
           h("a", { href: "#play" }, h("h3", "実験台"), h("p", "豆LLMに好きな文を書かせ、設定を変え、中の計算をのぞけます。")),
           h("a", { href: "#review" }, h("h3", "復習"), h("p", "解いた問題を、忘れかけたころにもう一度出します。")),
@@ -133,6 +139,12 @@
         li[t].querySelector(".sr").textContent = "（できた）";
         if (step.tasks.every((x) => has(x.id))) onAll();
       },
+      /** ほかの端末で済ませた課題に、丸を付ける */
+      sync() {
+        const news = step.tasks.filter((t) => has(t.id) && !li[t.id].classList.contains("done"));
+        news.forEach((t) => { li[t.id].classList.add("done"); li[t.id].querySelector(".sr").textContent = "（できた）"; });
+        if (news.length && this.all) onAll();
+      },
       get all() { return step.tasks.every((x) => has(x.id)); },
     };
   }
@@ -155,8 +167,8 @@
     const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: () => M.ask.open({ meta, def, step, no }) }, "質問する");
     M.ask?.ready.then((ok) => (ask.hidden = !ok));
     const bar = h("header.lesson-bar", h("a.back", { href: "#toc", "aria-label": "目次へ戻る" }, arrow(true), h("span", "目次")), h("p.name", `${no} ${meta.title}`), h("div.bar-tools", platform(), ask), M.pencil((n - 1) / total, `この章の${Math.round(((n - 1) / total) * 100)}%`));
-    const dots = h("nav.dots", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: [passed(k) && "done", k > total && "test"].filter(Boolean).join(" ") || null, "aria-current": k === n ? "step" : null, "aria-label": k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}`, title: k > total ? "確認テスト" : def.steps[k - 1].title }, k > total ? "テスト" : k)));
-    const nav = h("footer.step-nav", { class: n === total ? "last" : null }, n > 1 ? h("a.btn.sub.prev", { href: to(n - 1), "aria-label": "前の節へ戻る" }, arrow(true), h("span", "戻る")) : h("a.btn.sub.prev", { href: "#toc" }, "目次"), dots, n <= total ? h("a.btn.main", { href: to(n + 1) }, n === total ? "テストへ" : "次へ", arrow()) : h("a.btn.sub", { href: "#toc" }, "目次へ"));
+    const dots = () => h("nav.dots", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: [passed(k) && "done", k > total && "test"].filter(Boolean).join(" ") || null, "aria-current": k === n ? "step" : null, "aria-label": k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}`, title: k > total ? "確認テスト" : def.steps[k - 1].title }, k > total ? "テスト" : k)));
+    const nav = h("footer.step-nav", { class: n === total ? "last" : null }, n > 1 ? h("a.btn.sub.prev", { href: to(n - 1), "aria-label": "前の節へ戻る" }, arrow(true), h("span", "戻る")) : h("a.btn.sub.prev", { href: "#toc" }, "目次"), store.live(dots, signal), n <= total ? h("a.btn.main", { href: to(n + 1) }, n === total ? "テストへ" : "次へ", arrow()) : h("a.btn.sub", { href: "#toc" }, "目次へ"));
 
     let body;
     if (test) body = M.exam(meta, def, no);
@@ -164,6 +176,7 @@
       let point;
       const tasks = taskList(meta, step, () => point?.show());
       point = pointBox(step, !tasks || tasks.all);
+      store.on(() => tasks?.sync(), signal);
       const head = n === 1 && h("div.chapter", M.icon(id), h("h1", { tabindex: "-1", "aria-label": meta.q }, M.phrase(meta.q)), h("div.goals", h("h2", "この章のめあて"), h("ul", def.goals.map((g) => h("li", g)))));
       body = h("main.step", { class: step.lab ? null : "plain" },
         h("div.step-main", head, h("h2", { tabindex: "-1", "aria-label": step.title }, M.phrase(step.title)), h("div.prose", { html: M.rich(step.text) }), tasks?.el),
