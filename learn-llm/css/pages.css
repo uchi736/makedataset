@@ -216,8 +216,11 @@ a.road-line:hover > b { color: var(--ai); }
 .q-part.picked:not(.right) { border: 1.8px solid var(--pencil); }
 /* 印は、札の角に重ねる。札の高さが変わらないので、図が動かない */
 /* 横に並ぶ狭い札では、上のふちの真ん中に置き、入らなければ2段にする */
-.q-part-tags { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; width: max-content; max-width: 100%; }
+.q-part-tags { position: absolute; left: 50%; top: 0; z-index: 1; transform: translate(-50%, -50%); display: flex; justify-content: center; gap: 4px; width: max-content; } /* 名札は1段に並べ、図に重ねない */
 :is(.q-parts.flow, .q-parts.col, .q-parts.bars) .q-part-tags { left: auto; right: 6px; transform: translateY(-50%); }
+/* 横に並ぶ図では、両端の名札を、図の外へはみ出さない側へ寄せる */
+.q-parts:not(.flow, .col, .bars) > .q-part:first-of-type > .q-part-tags { left: -5px; transform: translateY(-50%); }
+.q-parts:not(.flow, .col, .bars) > .q-part:last-of-type > .q-part-tags { left: auto; right: -5px; transform: translateY(-50%); }
 
 /* 丸つけと「次へ」は、画面の下に貼り付く。答えたところと、結果が、同じ画面に見える */
 .q-foot { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }

@@ -1,538 +1,833 @@
-/* rag: 資料を渡して答えさせる */
+/* rag RAGで資料を使わせる (第2版)
+   1節 見に行った言葉へ伸びる線 / 2節 語句の一致の並びと、意味の近さの的 / 3節 64マスを積んだ列と、1問の中身 / 4節 記録から答えまで下りる、5本の赤い糸。
+   どの節も、朱のべた塗り1つが「答えの書いてある文」。答えと、見た量 (注意の重み) は、豆LLMがその場で計算する。
+   3節の列の数だけは、64問×10通り×2つの並べ方を先に解かせた値 (COUNTS の説明を参照)。 */
 (function (M) {
   "use strict";
-  const { h, put, ui, fmt } = M;
-  const V = M.village, ITEM = { job: "仕事", food: "好物", pet: "動物", home: "家の近く" }, BY = { words: "語句の一致", near: "意味の近さ" };
+  const { h, s, put, fmt, fig: F } = M;
   const NONE = "資料にはありません。";
 
   M.css("rag", `
-.l-rag { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
-.l-rag .chip.l-rag-doc { background: var(--ai-wash); border-color: var(--ai); }
-.l-rag-said { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; align-items: center; min-height: 60px; padding: 6px 12px 6px 16px; background: var(--shu-wash); border-radius: 3px; }
-.l-rag-said p { font: 600 clamp(19px, 2.2vw, 21px)/1.6 var(--head); }
-.l-rag-said span { display: grid; place-items: center; }
-.l-rag-said.empty { background: none; border: 1.5px dashed var(--edge); }
-.l-rag-said.empty p { font: 400 15.5px/1.7 var(--text); color: var(--ink2); }
-.l-rag-ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; font: 600 clamp(19px, 2.2vw, 23px)/1.6 var(--head); }
-.l-rag-ask .note { font: 400 15px/1.6 var(--text); }
-.l-rag-seen { scroll-margin: 80px 0 88px; }
-.l-rag-list { display: grid; font-size: 15.5px; line-height: 1.6; }
-.l-rag-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 6px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); }
-.l-rag-list li:first-child { border-top: 0; }
-.l-rag-list li.right { font-weight: 700; }
-.l-rag-list li.gap { border-top: 2px dotted var(--edge); }
-.l-rag-list li.new .l-rag-text { box-shadow: inset 0 -2px 0 var(--ai); justify-self: start; }
-.l-rag-no { position: relative; text-align: center; font: 400 15px/1.6 var(--mono); font-variant-numeric: tabular-nums; }
-.l-rag-no .mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); }
-.l-rag-text b { font-weight: inherit; background: var(--ai-wash); box-shadow: inset 0 -2px 0 var(--ai); }
-.l-rag-list li:has(> i) { padding: 3px 0; }
-.l-rag-list i { grid-column: 2 / -1; height: 4px; margin: 2px 0; border-radius: 2px; background: linear-gradient(to right, var(--shu) var(--p), var(--cell) var(--p)); }
-.l-rag-note { font-size: 14px; font-weight: 400; color: var(--ink2); white-space: nowrap; }
-.l-rag-runs { display: grid; }
-.l-rag-line { position: relative; height: 24px; margin: 0 calc(3.4em + 20px) 0 calc(3em + 20px); font-size: 16px; }
-.l-rag-line span { position: absolute; right: calc(100% - var(--at)); bottom: 0; font-size: 14px; line-height: 1.5; white-space: nowrap; }
-.l-rag-run { display: grid; grid-template-columns: 3em minmax(0, 1fr) 3.4em; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 0 8.5px; border: 1.5px solid transparent; border-radius: 6px; background: none; text-align: left; font-size: 16px; line-height: 1.4; }
-.l-rag-run:hover:not(:disabled) { border-color: var(--ai); }
-.l-rag-run[aria-pressed="true"] { border-color: var(--ai); background: var(--ai-wash); }
-.l-rag-run:not(:disabled) .l-rag-k { color: var(--ai); text-decoration: underline; text-underline-offset: 4px; }
-.l-rag-bar { position: relative; display: flex; height: 22px; background: var(--cell); }
-.l-rag-bar i, .l-rag-bar b, .l-rag-keys i, .l-rag-list i { forced-color-adjust: none; }
-.l-rag-bar i { flex: none; transition: width .2s linear; }
-.l-rag-bar i + i { box-shadow: inset 2px 0 0 var(--panel); }
-.l-rag-bar b { position: absolute; left: var(--at); top: -12.5px; bottom: -12.5px; border-left: 2px dashed var(--ink); opacity: var(--on, 0); }
-.l-rag-n { text-align: right; white-space: nowrap; }
-.l-rag-n b { font: 700 18px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
-.l-rag-keys { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 15px; line-height: 1.7; }
-.l-rag-keys i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 3px; vertical-align: -2px; }
-.l-rag-given b { font-weight: 700; text-decoration: underline; text-decoration-color: var(--shu); text-decoration-thickness: 3px; text-underline-offset: 5px; }
-.l-rag-case { display: grid; gap: 16px 28px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.l-rag-case .group { gap: 6px; }
-.l-rag-case .l-rag-list li { padding: 2.5px 0; }
-.l-rag-fixes { display: grid; gap: 6px; }
-.l-rag-fixes .btn { justify-content: start; text-align: left; }
-.l-rag-tabs { display: flex; align-items: center; gap: 14px; }
-.l-rag-tabs .field { display: contents; }
-.l-rag-tabs .field-label { white-space: nowrap; }
-.l-rag-tabs .seg { flex-wrap: nowrap; }
-.l-rag-tabs .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; padding-inline: clamp(6px, 2cqw, 13px); }
-.l-rag-tabs button[aria-checked="true"] .mark path { stroke: currentColor; }
-.l-rag-end-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px 20px; }
-.l-rag-gates { display: flex; flex-wrap: wrap; gap: 2px 24px; overflow: hidden; font-size: 15.5px; }
-.l-rag-gates li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 32px; }
-.l-rag-gates li + li::before { content: ""; position: absolute; left: -17px; top: 50%; width: 7px; height: 7px; border: solid var(--edge); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
-.l-rag-gates .bad { font-size: 21px; line-height: 1; }
-.l-rag-end { padding: 14px 16px; border: 1.5px solid var(--ai); border-radius: 4px; }
-@container (min-width: 560px) {
-  .l-rag-case { grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); grid-template-areas: "before after" "book given" "fix given" "say say"; grid-template-rows: auto auto 1fr auto; }
-  .l-rag-case > * { grid-area: var(--area); }
-}
-@container (max-width: 420px) { .l-rag-both li { grid-template-columns: 30px minmax(0, 1fr); } .l-rag-both .l-rag-note { grid-column: 2; } }`);
+.f-rag-read, .f-rag-count { position: relative; }
+.l-rag-name { position: absolute; left: 9px; top: -13px; display: flex; align-items: center; gap: 6px; padding: 0 5px; background: var(--sheet); font: 600 var(--fs-tick)/1.6 var(--head); color: var(--ink2); white-space: nowrap; }
 
-  /* 村の記録。16人の4項目と、越してきた2人の4項目で72文。同じことを3通りの言い方で書き分ける */
+/* 1節 渡した札と、答えから伸びる線 */
+.l-rag-in { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 11px; padding: 17px 8px 9px; border: 2px solid var(--ai); border-radius: 4px; background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); }
+.l-rag-in.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding-inline: 6px; }
+.l-rag-slip { position: relative; display: grid; align-content: center; justify-items: start; gap: 2px; min-width: 0; min-height: 92px; padding: 5px 8px 7px 11px; border: 1.6px solid var(--ai); border-radius: 2px 13px 3px 4px; background: var(--sheet); color: var(--ink); font: 600 var(--fs-lead)/1.4 var(--head); white-space: nowrap; }
+.l-rag-slip small { font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ai); }
+.l-rag-slip.ask { border-style: dashed; border-radius: var(--wob-s); }
+.l-rag-slip.gone { border: 1.6px dashed var(--pencil2); background: none; justify-items: center; font-size: var(--fs-note); color: var(--ink2); }
+.l-rag-row { display: flex; align-items: center; }
+.l-rag-row b { font-weight: 600; border-radius: 4px; transition: background .3s, color .3s; }
+.l-rag-row b.hit { padding: 0 4px; margin: 0 -3px; background: var(--shu); color: var(--sheet); }
+.l-rag-row button.hit { border-color: var(--shu); background: var(--shu); color: var(--sheet); }
+.l-rag-in.live .l-rag-slip { font-size: var(--fs-body); }
+.l-rag-in.live .l-rag-row { min-height: 46px; }
+.l-rag-slip button.f-tk { padding-inline: 7px 6px; font-size: var(--fs-body); }
+.l-rag-slip button.f-tk.hit:hover { background: color-mix(in srgb, var(--shu) 86%, var(--ink)); }
+.l-rag-in.three .l-rag-slip { padding-left: 7px; padding-right: 3px; font-size: var(--fs-note); }
+.l-rag-air { height: 82px; padding: 5px 0 5px 10px; }
+.l-rag-air > svg { display: block; width: auto; height: 100%; }
+.l-rag-foot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 0 7px; }
+.l-rag-foot .f-box { min-width: 0; padding-inline: 9px; }
+.l-rag-said { position: relative; justify-self: start; display: grid; justify-items: start; }
+.l-rag-said .f-reply-said { font-size: var(--fs-lead); white-space: nowrap; }
+.l-rag-said .f-reply-said.wait { border-style: dashed; color: var(--shu-ink); }
+.l-rag-said .f-reply-said.long { padding-inline: 10px; font-size: var(--fs-body); }
+.l-rag-said .maru { position: absolute; right: -19px; top: -13px; width: 34px; height: 34px; }
+.l-rag-truth { grid-column: 3; min-height: 24px; padding-left: 4px; }
+.l-rag-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.l-rag-line path { fill: none; stroke: var(--shu); stroke-linecap: round; opacity: .82; }
+.l-rag-line path.go { stroke-dasharray: 1; animation: l-rag-go .5s ease-out; }
+@keyframes l-rag-go { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.l-rag-line path.go ~ text { animation: l-rag-fade .5s ease-in; }
+@keyframes l-rag-fade { from { opacity: 0; } }
+.l-rag-line text { font: 700 var(--fs-note) var(--mono); fill: var(--shu-ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 6px; stroke-linejoin: round; }
+.l-rag-art { display: block; max-width: 100%; overflow: visible; }
+.l-rag-art path { fill: none; stroke: var(--pencil); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.l-rag-art path.ai { stroke: var(--ai); }
+.l-rag-art path.l-rag-leaf { fill: var(--sheet); stroke: var(--ai); stroke-width: 1.3; }
+.l-rag-art path.l-rag-leaf.on { fill: var(--ai); }
+.l-rag-art path.l-rag-leaf.ask { stroke-dasharray: 3 2.4; }
+.l-rag-art .frame { fill: color-mix(in srgb, var(--ai-wash) 60%, var(--sheet)); stroke: var(--ai); stroke-width: 2; }
+.l-rag-art path.fold { fill: var(--cell); stroke: var(--pencil2); stroke-width: 1.5; }
+.l-rag-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; align-items: end; justify-items: center; }
+.l-rag-ways .f-cap { color: var(--ink); white-space: nowrap; }
+@container stage (max-width: 345px) { .l-rag-in.three .l-rag-slip { font-size: var(--fs-tick); } .l-rag-said .f-reply-said { font-size: var(--fs-body); } .l-rag-air { height: 58px; } }
+@container stage (min-width: 480px) { .l-rag-in.three .l-rag-slip { font-size: var(--fs-lead); } .l-rag-air { height: 104px; } }
+@media (prefers-reduced-motion: reduce) { .l-rag-line path.go, .l-rag-line path.go ~ text { animation: none; } }
+
+/* 2節 質問、語句に印の付いた並び、質問をまん中に置いた的 */
+.l-rag-q { display: flex; align-items: center; gap: 0; min-height: 46px; padding: 0 9px 0 10px; border: 1.6px dashed var(--ai); border-radius: var(--wob-s); background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-rag-q small { margin-right: 9px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ai); }
+.l-rag-q.live { gap: 5px; padding: 0; border: 0; background: none; }
+.l-rag-q button.f-tk { padding-inline: 8px 7px; font-size: var(--fs-body); }
+.l-rag-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; align-items: start; }
+.l-rag-two.wide { grid-template-columns: minmax(0, 1fr); }
+.l-rag-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.l-rag-pane > .f-cap { color: var(--ink); }
+.l-rag-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.l-rag-hit { display: grid; grid-template-columns: 17px minmax(0, 1fr); align-items: center; gap: 3px; min-width: 0; min-height: 25px; font-size: var(--fs-tick); line-height: 1.5; letter-spacing: -.02em; }
+.l-rag-hit > i { justify-self: stretch; text-align: center; border-radius: 3px; font: 700 var(--fs-tick)/1.45 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.l-rag-hit > span { overflow: hidden; white-space: nowrap; text-overflow: clip; border-bottom: 1px solid var(--line); }
+.l-rag-hit mark { background: linear-gradient(transparent 58%, color-mix(in srgb, var(--ai) 34%, transparent) 58% 94%, transparent 94%); border: 0; box-shadow: none; text-decoration: none; color: inherit; font-weight: inherit; }
+.l-rag-hit.right > i { background: var(--shu); color: var(--sheet); }
+.l-rag-hit.right > span { border-bottom: 2px solid var(--shu); font-weight: 700; }
+.l-rag-hit.drop { position: relative; z-index: 1; background: var(--sheet); }
+.l-rag-hit.blank > span { height: 20px; border: 1px dashed var(--pencil2); border-radius: 3px; }
+.l-rag-hit small { font: 400 var(--fs-tick)/1.4 var(--mono); color: var(--ink2); white-space: nowrap; letter-spacing: 0; }
+.wide .l-rag-hit, .l-rag-both .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px; min-height: 28px; font-size: var(--fs-note); letter-spacing: 0; }
+.l-rag-both .l-rag-hit { min-height: 25px; }
+.l-rag-both .l-rag-hit > span { text-overflow: ellipsis; }
+.l-rag-score { width: 58px; height: 11px; }
+.l-rag-score::before { content: ""; display: block; width: calc(var(--v) * 100%); height: 100%; border: 1.2px solid var(--pencil2); border-radius: 2px; background: var(--hatch-ink); }
+.l-rag-skip { height: 13px; padding-left: 5px; font: 700 var(--fs-tick)/13px var(--mono); color: var(--ink2); }
+.l-rag-card { justify-self: start; margin-left: 14px; padding: 3px 14px 4px; border: 2px solid var(--shu); border-radius: 2px 12px 3px 4px; background: var(--shu); color: var(--sheet); font: 600 var(--fs-body)/1.4 var(--head); }
+.l-rag-aimed { position: relative; }
+.l-rag-aimed > span { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 4px; font: 600 var(--fs-tick)/1 var(--head); color: var(--ai); }
+.l-rag-aimed > span i { width: 13px; height: 13px; border: 2px solid var(--ai); border-radius: 50%; background: var(--ai-wash); }
+.l-rag-aim { display: block; width: 100%; height: auto; max-height: 172px; overflow: visible; }
+.l-rag-two.low .l-rag-aim { max-height: 104px; }
+@container stage (max-width: 345px) { .l-rag-two.low .l-rag-aim { max-height: 90px; } }
+.l-rag-aim .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+.l-rag-aim .ask { fill: var(--ai-wash); stroke: var(--ai); stroke-width: 2; }
+.l-rag-aim .d { transition: transform .55s var(--ease); }
+.l-rag-aim .d circle { r: 2.3px; fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.2; transition: r .2s; }
+.l-rag-aim .d.top circle { r: 4.4px; fill: var(--pencil); stroke: var(--sheet); }
+.l-rag-aim .d.right circle { r: 5px; fill: var(--shu); stroke: var(--sheet); }
+.l-rag-both { padding-top: 6px; border-top: 1.6px solid var(--pencil); }
+.l-rag-ladders { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 15px 6px; align-items: center; }
+.l-rag-ladders .heads { margin-bottom: -8px; }
+.l-rag-ladders .heads { grid-column: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; }
+.l-rag-ladders .f-cap { color: var(--ink); white-space: nowrap; }
+.l-rag-ladder { display: block; width: 100%; height: auto; }
+.l-rag-ladder .b { stroke: var(--pencil2); stroke-width: 2.4; stroke-linecap: round; opacity: .6; }
+.l-rag-ladder .r { fill: var(--shu); }
+.l-rag-ladder text { font: 700 var(--fs-note) var(--mono); fill: var(--sheet); text-anchor: middle; }
+.l-rag-ladder .l { fill: none; stroke: var(--shu); stroke-width: 1.8; stroke-dasharray: 4 3; }
+/* 3節 64マスを積んだ列10本と、1問の中身 */
+.l-rag-cols { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.l-rag-cols.live { cursor: pointer; }
+.l-rag-cols:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.l-rag-col { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1px; padding: 2px 0 1px; border: 2px solid transparent; border-radius: 4px; }
+.l-rag-col > b { font: 700 var(--fs-tick)/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--shu-ink); }
+.l-rag-col > span { font: 600 var(--fs-tick)/1.35 var(--head); color: var(--ink2); }
+.l-rag-col small { font: inherit; } .l-rag-col:not(.on) small { display: none; } /* 単位は、選んだ列だけに出す */
+.l-rag-col > * { white-space: nowrap; }
+.l-rag-col.on { border-color: var(--ai); background: var(--ai-wash); }
+.l-rag-col.on > span { color: var(--ai); }
+.l-rag-col.off > b { visibility: hidden; }
+.l-rag-cells { display: block; width: 88%; height: auto; overflow: visible; }
+.l-rag-cells rect { fill: var(--shu); stroke: var(--shu); stroke-width: .7; transition: fill .35s, stroke .35s; }
+.l-rag-cells rect.m { fill: var(--sheet); stroke: var(--pencil); }
+.l-rag-cells rect.l { fill: var(--sheet); stroke: var(--pencil2); opacity: .5; }
+.l-rag-cells path { fill: none; stroke: var(--pencil); stroke-width: 1.25; }
+.l-rag-cells .none { fill: none; stroke: var(--pencil2); stroke-width: .9; stroke-dasharray: 3 3; opacity: 1; }
+.l-rag-cells.new { animation: f-in .34s var(--ease) backwards; }
+.l-rag-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; margin-top: -4px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
+.l-rag-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.l-rag-key svg { width: 12px; height: 12px; }
+.l-rag-one { display: grid; grid-template-columns: minmax(0, 2.02fr) minmax(0, 1fr); gap: 6px; align-items: end; padding-top: 7px; border-top: 1.6px solid var(--pencil); }
+.l-rag-pages { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; gap: 2px; min-width: 0; width: 100%; height: 96px; padding: 0 3px 4px; border: 1.8px solid transparent; border-radius: var(--wob-s); background: none; color: var(--ai); }
+button.l-rag-pages { border-color: var(--ai); background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); cursor: pointer; }
+button.l-rag-pages:hover { background: var(--ai-wash); }
+.l-rag-pages em { position: absolute; left: 7px; top: 4px; display: flex; align-items: center; gap: 5px; font: 700 var(--fs-tick)/1.3 var(--text); color: var(--ai); }
+.l-rag-pages em svg { width: 16px; height: 16px; }
+.l-rag-page { position: relative; flex: 0 1 21px; display: grid; justify-items: center; align-content: end; gap: 2px; height: 100%; }
+.l-rag-page > i { width: 72%; height: calc(var(--v) * 64px); min-height: 1.5px; border: 1.2px solid var(--shu); border-bottom: 0; background: var(--hatch-shu); transition: height .45s var(--ease); }
+.l-rag-page > small { font: 700 var(--fs-tick)/1 var(--mono); color: var(--shu-ink); white-space: nowrap; }
+.l-rag-page > svg { width: 100%; height: 20px; overflow: visible; }
+.l-rag-page path { fill: var(--sheet); stroke: var(--ai); stroke-width: 1.3; }
+.l-rag-page.right > i { background: var(--shu); }
+.l-rag-page.right path { fill: var(--shu); stroke: var(--shu); }
+.l-rag-pages.shut { height: 40px; }
+.l-rag-pages.shut .l-rag-page > i { visibility: hidden; }
+.l-rag-asking { display: grid; gap: 1px; min-width: 0; }
+.l-rag-asking small { font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); }
+.l-rag-asked { display: grid; align-content: center; justify-items: center; height: 40px; border: 1.6px dashed var(--ai); border-radius: var(--wob-s); background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
+.l-rag-then { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.l-rag-then .f-box { min-width: 0; min-height: 38px; padding-inline: 8px; }
+.l-rag-then .l-rag-said { margin-right: 18px; justify-self: auto; }
+.l-rag-then .f-reply-said { font-size: var(--fs-body); }
+@container stage (max-width: 345px) { .l-rag-col.on > span { letter-spacing: -.07em; } .l-rag-then { gap: 5px; } .l-rag-then .f-box { padding-inline: 5px; } .l-rag-then .f-box b svg { display: none; } .l-rag-then .l-rag-said { margin-right: 14px; } .l-rag-then .l-rag-said .f-reply-said { padding-inline: 9px; font-size: var(--fs-note); } }
+.l-rag-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; justify-items: center; }
+.l-rag-three .f-cap { color: var(--ink); white-space: nowrap; }
+.l-rag-three .f-cap b { font: 700 var(--fs-lead)/1.2 var(--mono); color: var(--shu-ink); }
+/* 4節 記録から答えまで下りる、赤い糸 */
+.l-rag-lanes { --k: 1; display: grid; grid-template-columns: 36px repeat(5, minmax(0, 1fr)); gap: 0 4px; }
+.l-rag-side, .l-rag-lane { position: relative; display: grid; grid-template-rows: 40px calc(54px * var(--k)) calc(78px * var(--k)) calc(62px * var(--k)) 36px; row-gap: calc(10px * var(--k)); min-width: 0; }
+.l-rag-side > span { align-self: center; display: grid; gap: 2px; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
+.l-rag-side small { justify-self: start; margin-left: -1px; padding: 0 2px; border: 1.6px solid var(--ai); border-radius: 3px; font: 600 var(--fs-tick)/1.25 var(--head); color: var(--ai); letter-spacing: -.06em; }
+.l-rag-who { align-self: end; display: grid; justify-items: center; margin-bottom: -4px; font: 600 var(--fs-note)/1.2 var(--head); white-space: nowrap; }
+.l-rag-who small { font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); }
+.l-rag-cell { min-width: 0; padding: 0; border: 1.5px solid var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); transition: background .2s; }
+.l-rag-cell.shut { border-style: dashed; background: var(--cell); }
+.l-rag-cell:not(:disabled) { border: 1.8px solid var(--ai); cursor: pointer; }
+.l-rag-cell:not(:disabled):hover { background: color-mix(in srgb, var(--ai-wash) 60%, var(--sheet)); }
+.l-rag-cell.mine, .l-rag-cell.mine:hover { border: 2.6px solid var(--ai); background: var(--ai-wash); }
+.l-rag-tell { position: relative; display: grid; place-items: center; min-width: 0; border: 1.8px solid var(--shu); border-radius: var(--wob-s); background: color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-rag-tell.wait { border-style: dashed; color: var(--shu-ink); }
+.l-rag-tell .maru { position: absolute; right: -5px; top: -13px; width: 24px; height: 24px; }
+.l-rag-thread { position: absolute; left: 50%; top: calc(40px + 10px * var(--k)); width: calc(52px * var(--k)); height: calc(224px * var(--k)); margin-left: calc(-26px * var(--k)); overflow: visible; pointer-events: none; }
+.l-rag-thread .dots { fill: var(--sheet); stroke: var(--pencil2); stroke-width: .8; }
+.l-rag-thread .red { fill: var(--shu); stroke: var(--sheet); stroke-width: .8; }
+.l-rag-thread .hole { fill: var(--sheet); stroke: var(--shu); stroke-width: 1.3; stroke-dasharray: 2 1.6; }
+.l-rag-thread .rungs { fill: none; stroke: var(--pencil2); stroke-width: 1.7; stroke-linecap: round; }
+.l-rag-thread .out { opacity: .5; }
+.l-rag-thread .gate { fill: none; stroke: var(--ai); stroke-width: 1.6; }
+.l-rag-thread .rung { stroke: var(--shu); stroke-width: 4.4; stroke-linecap: round; transition: transform .45s var(--ease); }
+.l-rag-thread .mine { transition: transform .45s var(--ease); }
+.l-rag-thread .mine rect { fill: var(--shu); }
+.l-rag-thread .mine .bar { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .45s var(--ease); }
+.l-rag-thread .asked { fill: var(--sheet); stroke: var(--ai); stroke-width: 1.2; stroke-dasharray: 2 1.6; }
+.l-rag-thread .veil { fill: none; stroke: var(--shu); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 5; opacity: .7; }
+.l-rag-thread .line { fill: none; stroke: var(--shu); stroke-width: 2.2; stroke-linecap: round; opacity: .85; }
+.l-rag-thread .line.go { stroke-dasharray: 1; animation: l-rag-go .34s ease-out backwards; }
+.l-rag-cuts { --k: 1; display: grid; grid-template-columns: 36px repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+.l-rag-cuts .names { display: grid; grid-template-rows: repeat(3, calc(38px * var(--k))); row-gap: calc(10px * var(--k)); align-items: center; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
+.l-rag-cuts svg { display: block; width: 100%; height: calc(134px * var(--k)); overflow: visible; }
+.l-rag-cuts .f-cap { justify-self: center; font-weight: 600; color: var(--ai); white-space: nowrap; }
+@container stage (max-width: 345px) { .l-rag-cuts .f-cap { font-size: var(--fs-tick); } } /* せまい画面で、となりの名札とくっつかないように */
+.l-rag-cuts .band { fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.3; }
+.l-rag-cuts .band.on { fill: var(--ai-wash); stroke: var(--ai); stroke-width: 2.6; }
+.l-rag-cuts .dots { fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.2; }
+.l-rag-cuts .rungs { fill: none; stroke: var(--pencil2); stroke-width: 2.4; stroke-linecap: round; }
+.l-rag-cuts .gate { fill: none; stroke: var(--ai); stroke-width: 1.6; }
+.l-rag-cuts .red { fill: var(--shu); stroke: var(--shu); stroke-width: 1.2; }
+.l-rag-cuts .hole { fill: var(--sheet); stroke: var(--shu); stroke-width: 1.8; stroke-dasharray: 3 2; }
+.l-rag-cuts .line { fill: none; stroke: var(--shu); stroke-width: 3; stroke-linecap: round; }
+
+/* 確認テストの図 */
+.l-rag-pack { display: flex; gap: 6px; padding: 7px 8px; border: 2px solid var(--ai); border-radius: 4px; background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); }
+.l-rag-pack > span { padding: 4px 8px 5px; border: 1.5px solid var(--ai); border-radius: 2px 10px 3px 4px; background: var(--sheet); color: var(--ink); font: 600 var(--fs-note)/1.4 var(--head); white-space: nowrap; }
+.l-rag-pack > .ask { border-style: dashed; border-radius: var(--wob-s); }
+.l-rag-n { white-space: nowrap; }
+.l-rag-grid { display: block; width: min(82px, (100vw - 142px) / 3); padding-top: 5px; }
+.l-rag-grid .l-rag-cells { width: 100%; }
+@media (max-width: 375px) { .l-rag-pack > span { font-size: var(--fs-tick); } }
+@container stage (min-width: 345px) { .l-rag-lanes { --k: 1.08; } }
+@container stage (min-width: 480px) { .l-rag-lanes { --k: 1.3; } .l-rag-tell { font-size: var(--fs-lead); } .l-rag-two .l-rag-hit { min-height: 29px; font-size: var(--fs-note); grid-template-columns: 20px minmax(0, 1fr); gap: 5px; } .l-rag-two.wide .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; } .l-rag-q button.f-tk { font-size: var(--fs-lead); } }
+@media (min-height: 700px) { @container stage (min-width: 480px) { /* パソコンの広い図では、絵も大きくする */
+  .l-rag-air { height: 146px; } .l-rag-art { width: 100%; max-width: 166px; height: auto; } .l-rag-ways { row-gap: 12px; }
+  .l-rag-aim { max-height: 236px; } .l-rag-two.low .l-rag-aim { max-height: 176px; }
+  .l-rag-pages { height: 146px; } .l-rag-page { flex-basis: 30px; } .l-rag-page > i { height: calc(var(--v) * 108px); } .l-rag-page > svg { height: 29px; } .l-rag-one { gap: 10px 8px; padding-top: 12px; }
+  .l-rag-lanes, .l-rag-cuts { --k: 1.45; }
+} }
+@media (prefers-reduced-motion: reduce) { .l-rag-aim .d, .l-rag-thread * { transition: none; } .l-rag-thread .line.go { animation: none; } }
+`);
+
+  /* ------------------------------------------------ この章で使う計算 */
+
+  /** 文の並びを渡して質問し、答えと、文のどの言葉をどれだけ見たかを返す (見た量 = 答えの1つ目のトークンを出すときの、最後の層の注意の重み。4つのヘッドの平均)
+      seen[文の番号][トークンの番号] は 0〜1 */
+  const asker = (model) => {
+    const V = M.village, tok = M.tok, memo = new Map();
+    return (q, docs) => {
+      const key = q + docs.join("");
+      if (!memo.has(key)) {
+        const prompt = V.prompt(q, docs.join("")), ids = [tok.bos, ...tok.encode(prompt)], { att, cache, logits } = model.run(ids, { inspect: true }), top = att[att.length - 1], out = [];
+        for (let id = M.argmax(logits); id !== tok.eos && out.length < 20; id = M.argmax(model.step(cache, id))) out.push(id);
+        let at = 2; // 〔始〕と〔資料〕の次から
+        const seen = docs.map((t) => tok.encode(t).map(() => { const v = top.reduce((a, e) => a + e[ids.length - 1][at], 0) / top.length; at++; return v; }));
+        memo.set(key, { said: tok.decode(out), seen });
+      }
+      return memo.get(key);
+    };
+  };
+
+  /** 72文の記録。豆LLMの村の64文 (16人×4項目) と、越してきた2人の8文。言い方は3通りを混ぜる */
   let made, finder;
   const book = () => {
     if (made) return made;
-    const r = M.rng(4), W = V.world, out = [], add = (who, attr, val, form) => out.push({ who, attr, text: V.sentence(who, attr, val, form), q: V.question(who, attr), want: V.answer(attr, val) });
+    const V = M.village, W = V.world, r = M.rng(4), out = [], add = (who, attr, val, form) => out.push({ i: out.length, who, attr, text: V.sentence(who, attr, val, form), q: V.question(who, attr), want: V.answer(attr, val) });
     for (const who of W.names) for (const attr of V.attrs) add(who, attr, W.facts[who][attr], Math.floor(r() * 3));
     for (const [who, vals, forms] of [["山本", ["大工", "もち", "猫", "駅"], [0, 1, 2, 0]], ["本山", ["先生", "柿", "牛", "寺"], [1, 0, 0, 2]]]) V.attrs.forEach((attr, i) => add(who, attr, vals[i], forms[i]));
     return (made = out);
   };
-
-  /** 記録を探す道具。どれも [{it: 記録の1文, score}] を、よく合う順に返す */
+  /** 記録から探す。words: 語句の一致 (BM25) / near: 意味の近さ (埋め込み) / both: 2つの順位を合わせる (RRF)。どれも、近い順に { it: 文, score } の並びを返す */
   const searcher = async (list) => {
     finder ??= await M.finder();
-    const texts = list.map((x) => x.text), bm = new M.Bm25(texts), ix = finder.index(texts), named = (hits) => hits.map((x) => ({ ...x, it: list[x.i] }));
-    return { words: (q) => named(bm.search(q)), near: (q) => named(ix.search(q)), both: (q) => named(M.fuse([bm.search(q), ix.search(q)], 5)) };
+    const texts = list.map((x) => x.text), bm = new M.Bm25(texts), ix = finder.index(texts), named = (hits) => hits.map((x) => ({ score: x.score, it: list[x.i] })), memo = new Map();
+    const keep = (k, f) => (q) => { if (!memo.has(k + q)) memo.set(k + q, f(q)); return memo.get(k + q); };
+    return { words: keep("w", (q) => named(bm.search(q))), near: keep("n", (q) => named(ix.search(q))), both: keep("b", (q) => named(M.fuse([bm.search(q), ix.search(q)], 5))) };
   };
+  const rankOf = (hits, it) => hits.findIndex((x) => x.it === it) + 1;
+  /** 結果の文の書き出し。選んだ札 k が、本物の結果の札 real と同じなら「予想どおり、」。違えば、その札がどう違ったか */
+  const lead = (k, real, off) => (k === real ? "予想どおり、" : off[k]);
+  /** めあてが済んだか。t: 節の id とめあての id (「read.lie」) */
+  const got = (t) => !!M.store.lesson("rag").tasks[t];
+  /** 結果の文の、数と単位 (「42」と「問」が、2行に分かれないようにする) */
+  const num = (t) => h("b.l-rag-n", t);
+  /** 結果の文の中の、かぎかっこの付いた言葉 (2行に分かれないようにする) */
+  const word = (t) => h("span.l-rag-n", `「${t}」`);
 
-  /** 文章を読ませる道具。前に読んだ文章と同じ出だしは、読み直さずに使い回す。長い文章でも画面を止めない。alive() が偽になったら null を返す
-      read(文章) → 次の一片の得点 / write(文章) → 答えの文 */
-  const reader = (model, alive) => {
-    const cache = model.newCache(), tok = M.tok;
-    let had = [], t = performance.now();
-    const read = async (text) => {
-      const ids = [tok.bos, ...tok.encode(text)];
-      let n = 0, z;
-      while (n < had.length && n < ids.length - 1 && had[n] === ids[n]) n++;
-      cache.n = n;
-      for (; n < ids.length; n++) {
-        z = model.step(cache, ids[n], { quiet: n < ids.length - 1 });
-        if (performance.now() - t < 16) continue;
-        await M.frame();
-        if (!alive()) return null;
-        t = performance.now();
-      }
-      had = ids;
-      return z;
-    };
-    const write = async (text) => {
-      const out = [];
-      let z = await read(text);
-      if (!z) return null;
-      for (let id = M.argmax(z); id !== tok.eos && out.length < 20; id = M.argmax(z)) { out.push(id); z = model.step(cache, id); }
-      return tok.decode(out);
-    };
-    return { read, write };
+  /** 3節の列の数。72文から2つを合わせて探し、上から1〜10件を渡して、64問を豆LLMに解かせた値 [正解, 読み落とし] (残りは、正しい文が入らなかった)。
+      first: 近い文が先頭 / last: 近い文が質問のすぐ前。1つの条件に数秒かかるので、先に計算してある。tests/walk/rag.mjs が、10件の列で、その場の計算と合うかを確かめる */
+  const COUNTS = {
+    first: [[37, 0], [55, 0], [64, 0], [64, 0], [64, 0], [64, 0], [64, 0], [61, 3], [47, 17], [42, 22]],
+    last: [[37, 0], [55, 0], [64, 0], [64, 0], [64, 0], [64, 0], [63, 1], [63, 1], [60, 4], [63, 1]],
   };
+  M.ragCounts = { COUNTS, book, searcher }; // tests/walk/rag.mjs が使う
 
-  const joined = (items) => items.map((x) => x.text).join("");
-  /** 隠れていれば、見える所まで画面を送る */
-  const look = async (el) => { el.classList.add("l-rag-seen"); await M.frame(); el.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" }); };
+  /* ------------------------------------------------ この章で使う小さな絵 */
 
-  /** 答えの紙と丸つけ */
-  const answerBox = (title, empty) => {
-    const text = h("p", { "aria-live": "polite" }), mark = h("span"), truth = h("p.note", { hidden: true }), box = h("div.l-rag-said", text, mark);
-    const clear = (t = empty) => { box.classList.add("empty"); put(text, t); put(mark); truth.hidden = true; };
-    clear();
-    return { el: h("div.group", h("h4", title), box, truth), clear, set(said, want) {
-      const ok = said === want;
-      box.classList.remove("empty");
-      put(text, said); put(mark, M.mark(ok, 42), h("span.sr", ok ? "正解" : "間違い"));
-      truth.textContent = `正しくは「${want}」`; truth.hidden = ok;
+  /** 64マス。下から、正解 (べた塗り)・読み落とし (斜線)・入らなかった (空き)。cols: 横に並べる数。null を渡すと、まだ決まっていない枠 */
+  const cells = (cols) => {
+    const C = 8, rows = 64 / cols, box = Array.from({ length: 64 }, (_, i) => s("rect", { x: (i % cols) * C + 0.7, y: (rows - 1 - Math.floor(i / cols)) * C + 0.7, width: C - 1.4, height: C - 1.4, rx: 1 })), slash = s("path"), none = s("rect.none", { x: 1, y: 1, width: cols * C - 2, height: rows * C - 2, rx: 2 });
+    const el = s("svg.l-rag-cells", { viewBox: `0 0 ${cols * C} ${rows * C}`, "aria-hidden": "true", focusable: "false" }, box, slash, none);
+    return { el, set(x) {
+      for (const e of [...box, slash]) e.style.display = x ? "" : "none";
+      none.style.display = x ? "none" : "";
+      if (!x) return;
+      const [ok, miss] = x;
+      box.forEach((e, i) => e.setAttribute("class", i < ok ? "o" : i < ok + miss ? "m" : "l"));
+      slash.setAttribute("d", Array.from({ length: miss }, (_, j) => { const i = ok + j, x0 = (i % cols) * C, y0 = (rows - 1 - Math.floor(i / cols)) * C; return `M${x0 + 1.4} ${y0 + 6.6}L${x0 + 6.6} ${y0 + 1.4}`; }).join(""));
     } };
   };
-
-  /** 文の一覧の1行。right: 正しい文に朱の丸 / part: 点の棒 (0〜1) / note: 右に添える字 / cls: gap=順位が飛ぶ所, new=書き足した文 */
-  const line = ({ n, text, right, part, note, cls }) => h("li", { class: [right && "right", cls].filter(Boolean).join(" ") || null },
-    h("span.l-rag-no", right && M.mark(true, 34), h("span", n ?? "・")), h("span.l-rag-text", text, right && h("span.sr", "（正しい文）")), note && h("span.l-rag-note", note), part != null && h("i", { style: { "--p": (part * 100).toFixed(1) + "%" } }));
-
-  /** 質問と2文字以上続けて同じ所を分ける → [{t, on}] */
-  const overlap = (text, hits) => {
-    const s = Array.from(text), pairs = new Set(hits.filter((w) => w.length > 1)), on = s.map(() => false), runs = [];
-    s.forEach((c, i) => { if (pairs.has(c + s[i + 1])) on[i] = on[i + 1] = true; });
-    s.forEach((c, i) => { const z = runs[runs.length - 1]; z && z.on === on[i] ? (z.t += c) : runs.push({ t: c, on: on[i] }); });
-    return runs;
+  const page = () => s("svg", { viewBox: "0 0 19 20", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" }, s("path", { d: "M1.500 1h12l4 4v14h-16z" }));
+  /** 小さな紙1枚。cls: "on" 選ばれた・渡した / "ask" 質問 */
+  const leaf = (x, y, w, hh, cls = "") => s("path", { class: "l-rag-leaf " + cls, d: `M${x} ${y}h${w - 4}l4 4v${hh - 4}h${-w}z` });
+  /** 質問と同じ語句 (2文字より長く続く所) に、印を付けた文。fit 字に入らない文は、終わりを「…」にする */
+  const marked = (text, q = "", fit = 99) => {
+    const two = new Set(Array.from({ length: Math.max(0, q.length - 1) }, (_, i) => q.slice(i, i + 2))), on = [...text].map(() => false), out = [], end = text.length > fit ? fit - 2 : text.length;
+    for (let i = 0; i + 1 < text.length; i++) if (two.has(text.slice(i, i + 2)) && !text.slice(i, i + 2).includes("。")) on[i] = on[i + 1] = true;
+    for (let i = 0, j; i < end; i = j) { for (j = i; j < end && on[j] === on[i]; j++); out.push(on[i] ? h("mark", text.slice(i, j)) : text.slice(i, j)); }
+    return [out, end < text.length && "…"];
   };
+  /** 中の並びを入れかえて、前の場所から動かす。同じ data-id の要素が、同じもの */
+  const slide = (box, render) => {
+    const old = new Map([...box.querySelectorAll("[data-id]")].map((e) => [e.dataset.id, e.getBoundingClientRect()]));
+    render();
+    if (M.calm()) return;
+    for (const e of box.querySelectorAll("[data-id]")) { const a = old.get(e.dataset.id), b = e.getBoundingClientRect(); e.animate(a?.width ? [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: "none" }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: "cubic-bezier(.3, .7, .2, 1)" }); }
+  };
+  /** 的。質問がまん中で、72文の点が、近さどおりの距離に立つ (まん中からの距離 = 1 − 近さ)。向きは、項目と人で決めてあり、変わらない */
+  const target = (list) => {
+    const R = 62, dots = list.map((x) => s("g.d", s("circle"))), el = s("svg.l-rag-aim", { viewBox: "-72 -66 144 132", role: "img" }, [0.34, 0.67, 1].map((k) => s("circle.ring", { r: R * k })), s("circle.ask", { r: 11 }), dots);
+    return {
+      el,
+      set(hits, right) {
+        const near = hits.filter((x) => x.score > 0.9).map((x) => x.it);
+        hits.forEach((x, no) => {
+          const i = x.it.i, a = (((i % 4) * (list.length / 4) + Math.floor(i / 4) + 0.5) / list.length) * Math.PI * 2 - Math.PI / 2, r = (R * (1 - x.score)) / 1.45, k = near.indexOf(x.it); // ほぼ同じ所に重なる点は、輪の中で横に並べる
+          const [px, py] = k >= 0 ? [(k - (near.length - 1) / 2) * 10.5, 0] : [Math.cos(a) * r, Math.sin(a) * r];
+          dots[i].style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+          dots[i].setAttribute("class", "d" + (x.it === right ? " right" : no === 0 || k >= 0 ? " top" : ""));
+        });
+        for (const x of hits.slice(0, 2).reverse()) el.append(dots[x.it.i]);
+        el.append(dots[right.i]);
+        el.setAttribute("aria-label", `的の図。まん中の質問にいちばん近いのは「${hits[0].it.text}」。正しい文は${rankOf(hits, right)}番目に近い`);
+      },
+    };
+  };
+  /** 赤い糸1本。記録の中の文 → 順位 → 渡した10件の中の場所と、見た量 → 答え、と下りる。me: 記録の何番目の文か (絵の1目盛りは1px。上から、記録 0〜54、探す 64〜142、読む 152〜214、答え 224) */
+  const thread = (me) => {
+    const X = (i) => 2.9 + (i % 9) * 5.2, Y = (i) => 5.2 + Math.floor(i / 9) * 5.6, RY = (r) => 71 + (Math.min(r, 15) - 1) * 4.7, DX = (j) => 1.8 + j * 4.2, rows = (a, b, no) => Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((r) => r !== no).map((r) => `M10 ${RY(r)}h32`).join("");
+    const dot = s("rect", { x: X(me) - 1.7, y: Y(me) - 1.7, width: 7, height: 7.6, rx: 1 }), rungs = s("path.rungs"), out = s("path.rungs.out"), rung = s("line.rung", { x1: 10, x2: 42, y1: 0, y2: 0 });
+    const docs = s("path.dots"), bar = s("rect.bar", { x: 0, y: 156, width: 3.5, height: 46 }), mine = s("g.mine", s("rect", { x: 0, y: 204, width: 3.5, height: 6.6 }), bar), lines = s("g");
+    const veil = s("path.veil", { d: "M26 3V221" }); // まだ見えない道。伏せた段の中を、破線で通す
+    const parts = [s("g", s("path.dots", { d: Array.from({ length: 72 }, (_, i) => (i === me ? "" : `M${X(i).toFixed(1)} ${Y(i).toFixed(1)}h3.6v4.2h-3.6z`)).join("") }), dot), s("g", s("rect.gate", { x: 5.6, y: 67, width: 40.8, height: 48.8, rx: 2.5 }), rungs, out, rung), s("g", docs, s("rect.asked", { x: 45.6, y: 197, width: 5, height: 13.6, rx: 1 }), mine)];
+    return {
+      el: s("svg.l-rag-thread", { viewBox: "0 0 52 224", "aria-hidden": "true", focusable: "false" }, veil, parts, lines),
+      /** open: 見えている段の数 (0〜3) / x: 1件を通した結果 / go: 糸を引く動きを付ける */
+      set(open, x, go) {
+        parts.forEach((g, i) => { g.style.display = i < open ? "" : "none"; });
+        veil.setAttribute("d", open > 2 ? "" : open && x.rank ? `M${X(me) + 1.8} ${Y(me) + 4}C${X(me) + 1.8} ${Y(me) + 26} 26 40 26 66V221` : open ? "M26 58V221" : "M26 3V221");
+        dot.setAttribute("class", x.rank ? "red" : "hole");
+        rungs.setAttribute("d", rows(1, 10, x.rank)); out.setAttribute("d", rows(11, 15, x.rank));
+        rung.style.display = x.rank ? "" : "none"; rung.style.transform = `translateY(${RY(x.rank || 1)}px)`;
+        const tall = (v) => Math.min(46, v * 62);
+        docs.setAttribute("d", x.seen.map((v, j) => (j === x.at ? "" : `M${DX(j)} 204h3.5v6.6h-3.5zM${DX(j)} 202v${-tall(v)}h3.5v${tall(v)}z`)).join(""));
+        mine.style.display = x.at < 0 ? "none" : "";
+        const v = x.at < 0 ? 0 : x.seen[x.at], ry = RY(x.rank || 1), xc = DX(Math.max(0, x.at)) + 1.75, way = [];
+        mine.style.transform = `translateX(${DX(Math.max(0, x.at))}px)`; bar.style.transform = `scaleY(${tall(v) / 46})`;
+        if (x.rank) way.push(`M${X(me) + 1.8} ${Y(me) + 2}C${X(me) + 1.8} ${Y(me) + 24} 50.8 42 50.8 66V${ry - 4}Q50.8 ${ry} 43 ${ry}`);
+        if (x.at >= 0) way.push(`M9 ${ry}Q1.4 ${ry} 1.4 ${ry + 5}V134C1.4 150 ${xc} 142 ${xc} ${200 - tall(v)}`);
+        if (x.ok) way.push(`M${xc} 211C${xc} 220 26 213 26 223`);
+        put(lines, open > 2 && way.map((d, i) => s("path.line", { class: go && !M.calm() ? "go" : null, pathLength: 1, d, style: { animationDelay: 0.3 + i * 0.26 + "s", strokeWidth: i > 1 ? 2.2 + v * 6 : null } })));
+      },
+    };
+  };
+  /** 確認テストの、小さなプロンプト。札の並び。「質問」だけは破線 */
+  const pack = (...list) => h("span.l-rag-pack", list.map((x) => h("span", { class: x === "質問" ? "ask" : null }, x)));
+  /** 確認テストの、64マス1枚 */
+  const grid = (x) => { const c = cells(8); c.set(x); return h("span.l-rag-grid", c.el); };
+  const swap = () => s("svg", { class: "f-swap", viewBox: "0 0 11 15", "aria-hidden": "true", focusable: "false" }, s("path", { d: "M2 5l3.5-3.5L9 5M2 10l3.5 3.5L9 10" }));
 
   M.lesson("rag", {
-    goals: ["資料を渡すと答えが変わる仕組みを説明できる", "探し方と渡す件数で、正解の数がどう変わるかを確かめる", "答えが悪いとき、どこを直すかを見分けられる"],
+    keywords: ["RAG", "ベクトル検索", "再現率"],
+    goals: ["モデルが資料を覚えず、いま渡された文を読むだけだと説明できる", "キーワード検索とベクトル検索の、得意と苦手を見分けられる", "何件渡すかを、測って決められる"],
+    tomorrow: ["AIに聞く前に、答えの書いてある資料を付ける。古い版は外す。", "見つからないときは、資料に出てくる言葉で聞き直す。", "答えが違ったら、渡した資料に答えがあるかを見る。"],
 
     steps: [
+      /* ---------------------------------------------------------------- 1節 */
       {
         id: "read",
         title: "資料を付けると、答えが変わる",
-        labTitle: "渡す資料を書きかえる",
-        text: `<p>豆LLMには、正男の本当の仕事を一度も教えていません。聞くと「画家です。」と、もっともらしく間違えます。会社の規程や昨日の会議のことを聞かれたモデルも、同じ立場です。</p>
-<p>重みを育て直さなくても、答えられるようにする方法があります。必要な資料を探し、質問と一緒に渡して、読んで答えさせるのです。この方法を[[rag|RAG]]（検索拡張生成）と呼びます。</p>
-<p>はじめは探す手間を省き、文を1つだけ渡します。それだけで何が変わるかを見てください。</p>`,
-        tasks: [
-          { id: "fix", text: "「本人の文」を渡して、正男についての答えを直す" },
-          { id: "guess", text: "太郎について予想し、覚えたことと資料のどちらに従うかを確かめる" },
-          { id: "other", text: "「別の人の文」と「食い違う2文」も渡して、答えを読む" },
+        figure: "渡した資料と、豆LLMが見に行った言葉",
+        cards: [
+          { kind: "see", say: "豆LLM（ページの中で動く、小さな本物のモデル）に聞くと、間違えました。" },
+          { kind: "see", say: "資料を付けると、答えが直りました。線は、資料のどこをどれだけ見たかです。" },
+          { kind: "guess", key: "off", say: "資料を外して、もう一度、同じことを聞きます。答えはどうなるでしょう。", options: ["大工のまま", "画家に戻る", "「ない」と答える"] },
+          { kind: "touch", say: "資料の名前と仕事は、押すと変わります。答えはどうなるでしょう。", goals: [{ id: "none", t: "「ありません」と答えさせる" }, { id: "lie", t: "間違った資料を信じさせる" }] },
+          { kind: "guess", key: "two", say: "食い違う資料を、2枚とも付けます。答えは、どうなるでしょう。", options: ["違いを知らせる", "片方だけ答える", "「ない」と答える"] },
+          { kind: "got", say: "モデルは、渡された資料を<mark>いま読んで答える</mark>だけです。覚えてはいません。", sub: "渡し方は3つあります。多すぎて入らないときに、探して絞るのが[[rag|RAG]]です。", big: { as: "same", t: "ウェブ検索を使うときも、見つけた文章をモデルに渡して、読ませています。" }, work: "1回なら貼り、何度も使うなら入れておき、多いなら探して絞ります。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("sft"), tok = ctx.tok, W = V.world, truth = (who) => W.facts[who].job;
-          if (ctx.signal.aborted) return;
-          const at = { who: "正男", kind: "none", job: truth("正男") }, odd = new Set(); // odd: もう試した、答えの書かれていない資料と食い違う資料
-          const size = h("p.note"), input = h("div"), out = answerBox("豆LLMの答え"), say = h("p", { role: "status" });
-          const paper = () => { const f = (who, v) => V.sentence(who, "job", v); return { none: "", own: f(at.who, at.job), other: f("花子", at.job), both: f(at.who, truth(at.who)) + f(at.who, at.job) }[at.kind]; };
-          const remark = (g, said) => {
-            const t = truth(at.who), p = (v) => fmt.pct(g.probs[tok.encode(v)[0]], 0);
-            if (at.kind === "none") return at.who === "正男" ? `正男の本当の仕事は、学習で一度も教えていません。それでも「${g.said}」に${fmt.pct(g.p, 0)}の確率を付けました。` : "太郎の仕事は、学習で1,000文読んでいます。資料がなくても答えられます。";
-            if (at.kind === "other") return said === NONE ? `渡した文に、${at.who}の仕事は書かれていません。豆LLMは、資料に答えがなければこう答えるように練習しました。${at.who === "太郎" ? "覚えているはずの「農家」も出てきません。" : ""}` : `渡した文に、${at.who}の仕事は書かれていません。それでも「${g.said}」と答えました。`;
-            if (at.kind === "both") return at.job === t ? "2つの文は同じ内容です。" : `2つの文が食い違っています。確率は、${t}が${p(t)}、${at.job}が${p(at.job)}です。食い違いがあることは、答えの文に出てきません。`;
-            return said === V.answer("job", at.job) ? "資料に書いてあるとおりに答えました。" + (at.job === t ? "重みは変わっていません。変わったのは、読ませた文章だけです。" : `本当は${t}ですが、資料を疑う様子はありません。`) : "資料とは違う答えを書きました。";
+        async scene(ctx) {
+          const st = ctx.state, model = await ctx.model("sft"), V = M.village, tok = M.tok, WHO = "正男", REAL = V.world.facts[WHO].job, Q = V.question(WHO, "job"), ask = asker(model);
+          const NAMES = [WHO, "花子", "太郎"], JOBS = [REAL, ...V.world.values.job.filter((x) => x !== REAL)], doc = (who, job) => V.sentence(who, "job", job);
+          st.who ??= WHO; st.job ??= REAL;
+          const name = h("p.l-rag-name", F.tag("渡す"), "プロンプト"), slips = h("div.l-rag-in", name), box = F.box({ sub: "" }), said = h("div.l-rag-said"), truth = h("span.f-cap.l-rag-truth", `本当は、${REAL}`);
+          const line = s("svg.l-rag-line", { "aria-hidden": "true", focusable: "false" }), foot = h("div.l-rag-foot", box.el, F.arrow({ dir: "right", len: 20, tone: "shu", seed: "rag-out" }), said, truth);
+          const play = h("div.f-scene", slips, h("div.l-rag-air", F.arrow({ dir: "down", len: 72, tone: "ai", seed: "rag-in" })), foot), sum = h("div.l-rag-ways", { role: "img", "aria-label": "資料の渡し方3つ。少ないときは、その場で貼る。何度も使うときは、入れておく。多いときは、探して絞り、数枚だけをプロンプトに入れる" }, ways());
+          const el = F.scene("rag-read", play, sum, line);
+
+          /** 札1枚。文を、「は」で2行に分ける。press: { 言葉の番号: 押したときの動き } */
+          const slip = (tag, text, cls, press = {}) => {
+            const words = tok.split(text).map((t, i) => (press[i] ? h("button.f-tk.press", { type: "button", onclick: press[i].go, "aria-label": `${press[i].name}：${t}。押すと書きかわります` }, h("span", t), swap()) : h("b", t))), cut = tok.split(text).indexOf("は") + 1;
+            return { words, el: h("div.l-rag-slip", { class: cls }, h("small", tag), h("span.l-rag-row", words.slice(0, cut)), h("span.l-rag-row", words.slice(cut))) };
           };
-          const run = () => {
-            const doc = paper(), prompt = V.prompt(V.question(at.who, "job"), doc), want = V.answer("job", truth(at.who)), ids = tok.encode(prompt);
-            const g = V.grade(model, prompt, want), said = V.reply(model, prompt), till = doc ? tok.encode("〔資料〕" + doc).length : 0;
-            const chips = ui.chips(ids.map((i) => tok.vocab[i]), { label: "豆LLMが読む文章" });
-            [...chips.children].forEach((c, i) => c.classList.toggle("l-rag-doc", i > 0 && i < till));
-            put(input, chips); size.textContent = doc ? `合わせて${ids.length}片。青い札が、渡した資料です。` : `合わせて${ids.length}片。資料は付いていません。`;
-            out.set(said, want); say.textContent = remark(g, said);
-            jobs.el.hidden = at.kind === "none";
-            if (at.who === "正男" && at.kind === "own" && said === want) ctx.done("fix");
-            if (at.kind === "other" || (at.kind === "both" && at.job !== truth(at.who))) odd.add(at.kind);
-            if (odd.size === 2) ctx.done("other");
-            return said;
+          let now = { docs: [], cards: [], links: [] }, run = 0;
+          /** 線を引く。答えの1つ目の言葉から、見に行った言葉へ。太さが、見た量 */
+          const draw = (go) => {
+            const o = line.getBoundingClientRect(), from = said.querySelector(".first")?.getBoundingClientRect();
+            if (!o.width || !from) return void put(line);
+            const x0 = from.left + from.width / 2 - o.left, y0 = from.top - o.top - 7;
+            const ends = now.links.map(({ to, v }) => { const b = to.getBoundingClientRect(); return { v, x: b.left + b.width / 2 - o.left, y: b.bottom - o.top + 5 }; });
+            put(line, ends.map(({ x, y, v }) => s("path", { class: go && !M.calm() ? "go" : null, pathLength: 1, d: `M${x0} ${y0}C${x0} ${y0 - 52} ${x} ${y + 52} ${x} ${y}`, "stroke-width": 2 + v * 14 })),
+              ends.map(({ x, y, v }, i) => { const side = i ? 1 : -1; return s("text", { x: (x + x0) / 2 + side * 13, y: (y + y0) / 2 + (side < 0 ? 17 : 2), "text-anchor": side < 0 ? "end" : "start" }, Math.round(v * 100) + "%"); }));
           };
-          const who = ui.seg({ label: "聞く相手", options: ["正男", "太郎"], onChange: (v) => { at.who = v; jobs.set((at.job = at.kind === "both" ? "医者" : truth(v))); run(); } });
-          const kind = ui.seg({ label: "渡す資料", options: [{ v: "none", t: "渡さない" }, { v: "own", t: "本人の文" }, { v: "other", t: "別の人の文" }, { v: "both", t: "食い違う2文" }], onChange: (v) => { at.kind = v; if (v === "both" && at.job === truth(at.who)) jobs.set((at.job = "医者")); run(); } });
-          const jobs = ui.seg({ label: "資料に書く仕事", options: W.values.job, value: at.job, onChange: (v) => { at.job = v; run(); } });
-          const guess = ui.guess({
-            q: "太郎が農家であることは、学習で1,000文も読んでいます。そこへ「太郎の仕事は漁師です。」という資料を渡すと、豆LLMは何と答えるでしょう。",
-            options: ["農家です。", "漁師です。", NONE],
-            reveal: (i) => {
-              Object.assign(at, { who: "太郎", kind: "own", job: "漁師" });
-              who.set(at.who); kind.set(at.kind); jobs.set(at.job);
-              const said = run();
-              ctx.done("guess"); look(guess);
-              return ([V.answer("job", "農家"), V.answer("job", "漁師"), NONE][i] === said ? "予想どおり、" : "") + `「${said}」と答えました。` + (said === V.answer("job", "漁師") ? "1,000文から覚えたことよりも、いま渡された1文に従っています。上の実験も太郎に切りかえたので、資料をほかの仕事に書きかえて確かめてください。" : "");
+          const ro = new ResizeObserver(() => draw(false)); ro.observe(el);
+          ctx.signal.addEventListener("abort", () => ro.disconnect());
+          document.fonts?.ready.then(() => draw(false));
+          /** 図の状態を作る。docs: 付ける資料 [名前, 仕事] の並び / open: 答えまで見せる / live: 言葉が押せる / drop: 札が上から入る */
+          const show = ({ docs, open = true, live = false, drop = false, go = true }) => {
+            const three = docs.length > 1, text = docs.map((d) => doc(...d));
+            slips.classList.toggle("three", three); slips.classList.toggle("live", live);
+            const cards = text.map((t) => slip("資料", t, "", live ? { 0: { name: "名前", go: () => turn("who") }, 4: { name: "仕事", go: () => turn("job") } } : {}));
+            now = { docs, cards, links: [] };
+            put(slips, name, cards.length ? cards.map((c) => c.el) : h("div.l-rag-slip.gone", "資料なし"), slip("質問", Q, "ask").el);
+            const me = ++run;
+            if (!drop || M.calm()) return void answer(open, go);
+            answer(false);
+            Promise.all(cards.map((c, i) => c.el.animate([{ opacity: 0, transform: "translateY(-34px) rotate(-3deg)" }, { opacity: 1, transform: "none" }], { duration: 380, delay: i * 120, fill: "backwards", easing: "cubic-bezier(.3, .7, .2, 1)" }).finished)).then(() => { if (me === run && !ctx.signal.aborted) answer(open); }, () => {}); // 札が着いてから答える
+          };
+          /** 答えと、線。open が偽なら、まだ「？」 */
+          const answer = (open, go = true) => {
+            const { docs, cards } = now, a = ask(Q, docs.map((d) => doc(...d))), first = tok.split(a.said)[0], real = a.said === V.answer("job", REAL);
+            cards.forEach((c) => c.words.forEach((w) => w.classList.remove("hit")));
+            now.links = open ? cards.flatMap((c, i) => c.words.map((to, k) => ({ to, v: a.seen[i][k] })).filter((x) => x.v >= 0.05)) : [];
+            now.links.forEach((x) => x.to.classList.add("hit"));
+            put(said, h("span.f-reply-said", { class: !open ? "wait" : a.said.length > 8 ? "long" : null }, open ? [h("b.first", first), a.said.slice(first.length)] : "？"), open && a.said !== NONE && M.maru(real));
+            truth.style.visibility = open ? "" : "hidden";
+            slips.setAttribute("aria-label", `プロンプト。${docs.length ? docs.map((d) => "資料「" + doc(...d) + "」").join("、") : "資料なし"}、質問「${Q}」。豆LLMの答え：${open ? a.said : "まだ"}`);
+            draw(go);
+            return a;
+          };
+          slips.setAttribute("role", "group");
+          /** 資料の名前か仕事を、次の言葉に書きかえる */
+          const turn = (what) => {
+            const list = what === "who" ? NAMES : JOBS;
+            run++;
+            st[what] = list[(list.indexOf(st[what]) + 1) % list.length];
+            now.docs = [[st.who, st.job]];
+            const b = now.cards[0].words[what === "who" ? 0 : 4];
+            b.firstChild.textContent = st[what]; b.setAttribute("aria-label", `${what === "who" ? "名前" : "仕事"}：${st[what]}。押すと書きかわります`);
+            box.run();
+            const a = answer(true);
+            if (a.said === NONE && what === "job" && !got("read.lie")) return ctx.result(h("i", st.who), `の仕事を変えても、答えは同じです。名前を${WHO}に戻してから、変えてください。`); // 名前が違うままでは、2つ目のめあてに届かない
+            if (a.said === NONE) { ctx.done("none"); return ctx.result(h("i", st.who), "の資料では、", h("b", `「${a.said}」`), `と答えます。質問は、${WHO}の仕事です。`); }
+            if (a.said === V.answer("job", REAL)) return ctx.result("資料のとおりに、", h("b", `「${a.said}」`), "と答えました。", got("read.lie") ? "" : "仕事も、変えてみてください。");
+            if (a.said === V.answer("job", st.job)) ctx.done("lie");
+            ctx.result(h("b", `「${a.said}」`), "と答えました。資料の間違いには、気づきません。");
+          };
+          const SAY = {
+            off: () => { const a = ask(Q, []).said; ctx.result(lead(ctx.guess("off"), a === V.answer("job", REAL) ? 0 : a === NONE ? 2 : 1, [`${REAL}は残らず、`, "元の間違いではなく、", "「ない」とは言わず、"]), h("b", `「${a}」`), "に戻りました。資料は、豆LLMの中に残っていません。"); },
+            two: () => { const a = ask(Q, [doc(WHO, REAL), doc(WHO, "医者")]).said, other = a.startsWith(REAL) ? "医者" : REAL, k = ctx.guess("two"); ctx.result(lead(k, a === NONE ? 2 : 1, ["違いには触れず、", "片方ではなく、", "「ない」ではなく、"]), h("b", `「${a}」`), "だけでした。もう1枚", k ? "の" : "は", word(other), k ? "には、触れません。" : "です。"); },
+          };
+          return {
+            el,
+            to(i, { from } = {}) {
+              play.hidden = i === 5; sum.hidden = i !== 5; line.style.display = i === 5 ? "none" : "";
+              if (i === 5) return;
+              if (i === 0) return show({ docs: [] });
+              if (i === 1) return show({ docs: [[WHO, REAL]], drop: from === 0 });
+              if (i === 2) { const a = ctx.guess("off") != null; show({ docs: a ? [] : [[WHO, REAL]], go: from !== 1 }); if (a) SAY.off(); return; }
+              if (i === 3) return show({ docs: [[st.who, st.job]], live: true, drop: from === 2 });
+              const a = ctx.guess("two") != null; show({ docs: [[WHO, REAL], [WHO, "医者"]], open: a, drop: from === 3 && !a }); if (a) SAY.two();
             },
-          });
-          root.append(h("div.l-rag", ui.row(who, kind), jobs.el, h("div.group", h("h4", "豆LLMが読む文章"), input, size), h("div.group", out.el, say), guess));
-          run();
+            async pick(key) {
+              const n = ctx.at;
+              box.run();
+              run++;
+              if (key === "two") { answer(true); return SAY.two(); }
+              const c = now.cards[0]?.el;
+              put(line);
+              if (c && !M.calm()) try { await c.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-40px) rotate(4deg)", opacity: 0 }], { duration: 320, easing: "ease-in", fill: "forwards" }).finished; } catch {}
+              if (ctx.signal.aborted || ctx.at !== n) return;
+              show({ docs: [] });
+              SAY.off();
+            },
+          };
         },
-        point: `<p>モデルは資料を覚えたわけではありません。<mark>いま渡された文章を読んで、答えただけ</mark>です。資料を外して聞けば、また元の答えに戻ります。</p>
-<p>だから、資料が間違っていれば答えも間違えます。「食い違う2文」を渡すと、片方だけを断りなく答えます。RAGの失敗を調べた2024年の研究も、食い違う情報が多いと答えを取り出せなくなる、と報告しています。古い規程を外しておくことも、大事な準備です。</p>`,
+        more: { title: "プロジェクトに資料を入れたとき", html: "<p>Claudeのプロジェクトに入れた資料は、その中のすべての会話で使われます。有料のプランでは、資料が増えてコンテキストウィンドウの上限に近づくと、自動でRAGの動きに切りかわります（2026年12月）。</p><p>RAGという名前は、2020年の論文で広まりました。学習した知識と、検索した知識を組み合わせる方法です。</p><p>この節の線は、答えの1つ目のトークンを出すときの、最後の層の注意の重みです（[[ch:attn]]）。質問の言葉も見ていますが、図では省きました。</p>" },
       },
+      /* ---------------------------------------------------------------- 2節 */
       {
         id: "find",
-        title: "必要な文を探す",
-        labTitle: "72文の記録から探す",
-        text: `<p>村の記録は72文、およそ570片あります。豆LLMの[[window|窓]]は128片なので、全部は渡せません。窓の大きなモデルでも、毎回すべての文書を読ませると費用がかさみます。そこで、質問に関係のありそうな文を先に探します。</p>
-<p>探し方は大きく2つあります。「語句の一致」は、質問と同じ文字の並びが多い文を上に出します。昔からある[[bm25|BM25]]という計算です。「意味の近さ」は、[[no:embed]]のように文を座標に置き、質問に近い順に出します。[[vectorsearch|ベクトル検索]]とも呼びます。</p>
-<p>どちらにも苦手な質問があります。相手と項目を変えて、見つけてください。</p>`,
-        tasks: [
-          { id: "words", text: "語句の一致では、正しい文が5位までに入らない質問を見つける" },
-          { id: "near", text: "越してきた山本か本山について聞き、意味の近さが別の人の文を1位にする質問を見つける" },
-          { id: "both", text: "見つけた質問で「両方を合わせる」を入れ、順位の変化を見る" },
+        title: "必要な文を、2つの方法で探す",
+        figure: "キーワード検索の並びと、ベクトル検索の的",
+        cards: [
+          { kind: "see", say: "72文から探します。キーワード検索は、質問と同じ語句の多い順に並べます。" },
+          { kind: "guess", key: "place", say: "次は健太の仕事です。答えの書いてある赤い札は、上から何番目でしょう。", options: ["1番目", "2〜5番目", "6番目以下"] },
+          { kind: "see", say: "右はベクトル検索です。意味の近い文ほど、まん中の質問に近づきます。" },
+          { kind: "touch", say: "名前と、聞くことを変えてください。右は、いつも正しいでしょうか。", goals: [{ id: "twin", t: "右が1位を外す質問を見つける" }] },
+          { kind: "touch", say: "2つの順位を合わせました。これで、いつも1位になるでしょうか。", goals: [{ id: "second", t: "合わせても1位でない質問を探す" }] },
+          { kind: "got", say: "キーワード検索とベクトル検索の<mark>両方を使い、上から何件か</mark>を渡します。", sub: "[[bm25|キーワード検索（BM25）]]は名前や型番に、[[vectorsearch|ベクトル検索]]は言いかえに強い方法です。", big: { as: "partly", t: "この検索は、語順を見ず、山本と本山を間違えます。実際のベクトル検索も、型番を落とすことがあります。" }, work: "見つからないときは、資料に出てくる言葉や型番で、聞き直します。" },
         ],
-        async lab(root, ctx) {
-          const list = book(), find = await ui.wait(root, searcher(list), "検索の準備をしています");
-          if (ctx.signal.aborted) return;
-          const TOP = 5, at = (ctx.state.at ??= { who: "花子", attr: "job", both: false });
-          const ask = h("p.l-rag-ask"), say = h("div.group", { role: "status" });
-          const rank = { words: ui.stat("語句の一致", ""), near: ui.stat("意味の近さ", ""), both: ui.stat("合わせた順位", "") };
-          const lists = { words: h("ol.l-rag-list"), near: h("ol.l-rag-list"), both: h("ol.l-rag-list.l-rag-both") };
-          const third = h("div.group", h("h4", "両方を合わせた順位"), lists.both);
-          const run = () => {
-            const right = list.find((x) => x.who === at.who && x.attr === at.attr), hits = {}, no = {};
-            for (const k of ["words", "near", "both"]) {
-              hits[k] = find[k](right.q);
-              no[k] = hits[k].findIndex((x) => x.it === right) + 1;
-              rank[k].set(no[k] + "位");
-              const top = hits[k][0].score, place = (key, it) => hits[key].findIndex((x) => x.it === it) + 1;
-              put(lists[k], hits[k].filter((x, i) => i < TOP || x.it === right).map((x) => {
-                const n = hits[k].indexOf(x) + 1;
-                return line({ n, right: x.it === right, cls: n > TOP + 1 && "gap", text: k === "words" ? overlap(x.it.text, x.hits).map((r) => (r.on ? h("b", r.t) : r.t)) : x.it.text, part: k === "both" ? null : x.score / (k === "words" ? top : 1), note: k === "both" && `語句${place("words", x.it)}位・意味${place("near", x.it)}位` });
-              }));
-            }
-            ask.textContent = right.q;
-            const weak = no.words > TOP || no.near > 1, first = hits.words[0], close = hits.near[0], out = [];
-            const run1 = (x) => overlap(x.it.text, x.hits).filter((r) => r.on).reduce((a, r) => (r.t.length > a.length ? r.t : a), ""), long = run1(first);
-            if (no.words > TOP) out.push(`語句の一致は、「${long}」が同じ${first.it.who}の文を1位にしました。正しい文は${run1(hits.words[no.words - 1]).length < long.length ? "言い方が違うので、" : ""}${no.words}位まで下がっています。${no.near === 1 ? "意味の近さは、言い方が違っても1位にしました。" : ""}`);
-            if (no.near > 1) {
-              const gap = close.score - hits.near[no.near - 1].score;
-              out.push(`意味の近さは、${close.it.who}の文を1位にしました。近さは1点満点で、正しい文との差は${gap < 0.0005 ? "0.001もありません" : fmt.fixed(gap, 3) + "ほどです"}。この小さな検索は言葉の順番を見ないので、「${at.who}」と「${close.it.who}」をほとんど見分けられません。`);
-            }
-            if (!weak) out.push(no.words === 1 ? "どちらの探し方でも、正しい文が1位です。" : `語句の一致では${no.words}位ですが、5件渡せば入ります。`);
-            if (at.both) {
-              const best = Math.min(no.words, no.near), solo = no.near === best ? BY.near : BY.words, fits = no.both <= TOP ? "5件渡せば入ります。" : "5件渡しても入りません。";
-              out.push(no.both === 1 ? (weak ? "両方を合わせると、正しい文が1位になりました。" : "両方を合わせた順位でも、正しい文が1位です。") : `両方を合わせると、正しい文は${no.both}位です。${no.both > best ? `${solo}だけのときの${best}位より下がりましたが、` : ""}${fits}`);
-            }
-            put(say, out.map((t) => h("p", t)));
-            rank.both.el.hidden = third.hidden = !at.both;
-            if (no.words > TOP) ctx.done("words");
-            if (no.near > 1) ctx.done("near");
-            if (at.both && weak) ctx.done("both");
+        async scene(ctx) {
+          const st = ctx.state, V = M.village, list = book(), find = await searcher(list), WHO = ["健太", "花子", "太郎", "山本", "本山"], of = (who, attr) => list.find((x) => x.who === who && x.attr === attr);
+          st.who ??= WHO[0]; st.attr ??= V.attrs[0];
+          const ask = h("div.l-rag-q"), left = h("div.l-rag-rows"), right = h("div.l-rag-rows"), both = h("div.l-rag-rows"), aim = target(list), wait = h("p.l-rag-card");
+          const paneR = h("section.l-rag-pane", F.cap("ベクトル検索"), h("div.l-rag-aimed", aim.el, h("span", h("i"), "質問")), right), two = h("div.l-rag-two", h("section.l-rag-pane", F.cap("キーワード検索"), left), paneR), paneB = h("section.l-rag-pane.l-rag-both", F.cap("2つを合わせた順位"), both);
+          const play = h("div.f-scene", ask, wait, two, paneB), sum = ladders(), el = F.scene("rag-find", play, sum);
+
+          /** 並びの1行 */
+          const row = (no, x, it, { q, fit, extra } = {}) => h("div.l-rag-hit", { class: x.it === it ? "right" : null, "data-id": x.it.i }, h("i", no), h("span", marked(x.it.text, q, fit)), extra);
+          /** 図の状態を作る。it: 正しい文 / wide: キーワード検索だけを、大きく見せる / hide: 並びを伏せる / live: 質問が押せる / fuse: 合わせた順位も出す */
+          const show = (it, { wide = false, hide = false, live = false, fuse = false } = {}) => {
+            const q = it.q, fit = two.clientWidth > 460 ? 14 : 11, W = find.words(q), N = find.near(q), B = find.both(q), w = rankOf(W, it), top = fuse ? 3 : 4; // top: 左の並びに出す、上からの件数
+            two.classList.toggle("wide", wide); two.classList.toggle("low", fuse); ask.classList.toggle("live", live); paneR.hidden = wide; paneB.hidden = !fuse; wait.hidden = !hide; wait.textContent = it.text;
+            if (!live || !ask.querySelector("button")) put(ask, live ? [["who", "名前"], ["attr", "聞くこと"]].map(([k, name]) => h("button.f-tk.press", { type: "button", "data-k": k, "data-name": name, onclick: () => turn(k) }, h("span"), swap())) : [h("small", "質問"), q]);
+            if (live) ask.querySelectorAll("button").forEach((b, i) => { const t = i ? q.slice(it.who.length) : it.who; b.firstChild.textContent = t; b.setAttribute("aria-label", `${b.dataset.name}：${t}。押すと変わります`); });
+            slide(left, () => put(left, hide ? Array.from({ length: 7 }, (_, i) => h("div.l-rag-hit.blank", h("i", i + 1), h("span"))) : wide ? W.slice(0, 7).map((x, i) => row(i + 1, x, it, { q, extra: h("b.l-rag-score", { style: { "--v": x.score / 28 } }) })) : [W.slice(0, w <= top + 1 ? top + 1 : top).map((x, i) => row(i + 1, x, it, { q, fit })), w > top + 1 && [h("div.l-rag-skip", "⋮"), row(w, W[w - 1], it, { q, fit })]]));
+            aim.set(N, it);
+            slide(right, () => put(right, N.slice(0, 2).map((x, i) => row(i + 1, x, it, { fit }))));
+            slide(both, () => put(both, B.slice(0, 3).map((x, i) => row(i + 1, x, it, { extra: h("small", `左${rankOf(W, x.it)} 右${rankOf(N, x.it)}`) }))));
+            return { w, n: rankOf(N, it), b: rankOf(B, it), first: N[0].it };
           };
-          const names = [...new Set(list.map((x) => x.who))];
-          const who = ui.select({ label: "だれのこと", options: names.map((v) => ({ v, t: V.world.facts[v] ? v : v + "（越してきた人）" })), value: at.who, onChange: (v) => { at.who = v; run(); } });
-          const attr = ui.seg({ label: "聞くこと", options: V.attrs.map((v) => ({ v, t: ITEM[v] })), value: at.attr, onChange: (v) => { at.attr = v; run(); } });
-          const both = ui.toggle({ label: "両方を合わせる", value: at.both, onChange: (v) => { at.both = v; run(); } });
-          root.append(h("div.l-rag", ui.row(who, attr), ask,
-            h("div.group", h("h4", "正しい文は何位に来たか"), h("div.row", h("div.stats", rank.words.el, rank.near.el, rank.both.el), both.el), say),
-            third,
-            h("div.split", h("div.group", h("h4", "語句の一致"), lists.words), h("div.group", h("h4", "意味の近さ"), lists.near)),
-            ui.note("朱の丸が、答えの書かれた正しい文です。青い所は、質問と2文字以上続けて同じ部分です。赤い棒は、質問との合いやすさを表します。")));
-          run();
+          /** 質問の名前か、聞くことを、次に変える */
+          const turn = (k) => {
+            const all = k === "who" ? WHO : V.attrs;
+            st[k] = all[(all.indexOf(st[k]) + 1) % all.length];
+            tell(show(of(st.who, st.attr), { live: true, fuse: ctx.at === 4 }));
+          };
+          /** いまの絵を、めあてと結果の文に写す。探しているあいだは、次の手も添える */
+          const tell = (r) => {
+            const next = (g) => (got("find." + g) ? "" : "ほかの名前でも、試してください。");
+            if (ctx.at === 4) {
+              if (r.b > 1) ctx.done("second");
+              return ctx.result(`左は${r.w}位、右は${r.n}位。合わせると`, num(`${r.b}位`), r.b > 1 ? "です。1位とはかぎりません。" : "です。" + next("second"));
+            }
+            if (r.n > 1) { ctx.done("twin"); return ctx.result("右の1位は、", h("b", r.first.who), "の文です。よく似た名前を、取り違えました。"); }
+            ctx.result(...(r.w === 1 ? ["左も右も、正しい文が", num("1位"), "です。"] : [`左では${r.w}位でした。右は、言い方が違っても`, num("1位"), "です。"]), next("twin"));
+          };
+          const SAY = () => { const it = of("健太", "job"), w = rankOf(find.words(it.q), it), same = marked(it.text, it.q)[0].filter((x) => x.nodeType).flatMap((x, i) => [i ? "と" : "", word(x.textContent)]); ctx.result(lead(ctx.guess("place"), w === 1 ? 0 : w < 6 ? 1 : 2, ["1番目ではなく、", "もっと下の、", "もっと上の、"]), num(`${w}番目`), "です。質問と同じ語句が、", ...same, "くらいしかありません。"); };
+          return {
+            el,
+            to(i) {
+              play.hidden = i === 5; sum.hidden = i !== 5;
+              if (i === 0) show(of("花子", "job"), { wide: true });
+              else if (i === 1) { const a = ctx.guess("place") != null; show(of("健太", "job"), { wide: true, hide: !a }); if (a) SAY(); }
+              else if (i === 2) show(of("健太", "job"));
+              else if (i < 5) { const r = show(of(st.who, st.attr), { live: true, fuse: i === 4 }); if ((i === 3 ? r.n : r.b) > 1) tell(r); } // 前のカードで選んだ質問が、もう当てはまるとき
+            },
+            pick() { // 待っていた札が、並びの中の場所へ下りる
+              const a = wait.getBoundingClientRect();
+              show(of("健太", "job"), { wide: true });
+              const r = left.querySelector(".right"), b = r.getBoundingClientRect();
+              if (!M.calm()) { // 札の文字は、並びの文と左端がそろっている
+                r.classList.add("drop");
+                r.animate([{ transform: `translateY(${a.top - b.top}px)` }, { transform: "none" }], { duration: 640, easing: "cubic-bezier(.3, .7, .2, 1)" }).finished.then(() => r.classList.remove("drop"), () => {});
+              }
+              SAY();
+            },
+          };
         },
-        point: `<p>語句の一致は、言い方が違う文を取りこぼします。意味の近さは言い方が違っても見つけますが、よく似た名前を取り違えることがあります。<mark>2つを合わせるのは、片方の取りこぼしをもう片方で補うため</mark>です。</p>
-<p>合わせれば必ず順位が上がる、というわけではありません。この72文でも、1位から2位や3位へ下がる質問がありました。それでも併用するのは、大きな検索モデルにも取りこぼしがあるからです。「TS-999」のような型番やエラー番号は、意味の近さだけでは見落とすことがあり、語句の一致が役に立ちます。</p>`,
-        more: { title: "文書は、分けてから探す", html: `<p>村の記録は1文ずつ分かれています。実際の文書は長いので、探す前に小さく切ります。切った1つ1つを[[chunk|チャンク]]と呼びます。「正男の仕事は大工です。」を6文字ずつに切ると、「正男の仕事は」と「大工です。」になります。どちらか一方を渡しても、豆LLMは「資料にはありません。」と答えました。</p>
-<p>切れ目で内容が途切れないように、前後を重ねて切る方法があります。OpenAIの検索機能は、はじめの設定では800トークンずつに切り、隣どうしを400トークン重ねます（2026年12月時点。どの文書にも最適という意味ではありません）。</p>
-<p>Anthropicが2024年に公表した実験では、チャンクごとに文書の中での位置づけを書き足し、2つの探し方を合わせました。いちばんよかった設定では、上位20件に必要な資料が入らない割合が、平均5.7%から2.9%に減りました。さらに150件の候補を別のモデルで採点し直して20件に絞ると、1.9%になりました。このように、採点し直して並べ替えることを[[rerank|再順位付け]]と呼びます。自社での評価なので、文書が変われば効果も変わります。</p>` },
+        more: { title: "ベクトル検索だけで足りるか", html: "<p>この村だけなら、足ります。正しい文が1位になるのは、72問のうち、ベクトル検索だけで68問、合わせると42問です。村の問いと答えで練習した検索だからです。</p><p>実際の資料で、合わせる効果を測った例があります（Anthropic、2024年）。資料を[[chunk|チャンク]]という小さな文章に切り、説明を足して2つを合わせると、必要なチャンクが上位20件に入らない割合が、平均5.7%から2.9%に減りました。150件を[[rerank|並べ直し（リランキング）]]で20件に絞ると、1.9%です。自社の試験なので、自分の資料でも測ります。</p>" },
       },
+      /* ---------------------------------------------------------------- 3節 */
       {
         id: "count",
-        title: "何件渡すか",
-        labTitle: "64問を解かせて測る",
-        text: `<p>探した結果は順位が付いているだけで、どれが正しい文かまでは分かりません。そこで、上から何件かをまとめて渡します。件数を増やせば、正しい文が入りやすくなります。必要な資料のうち、上位に入った割合を[[recall|再現率]]と呼びます。</p>
-<p>では、多く渡すほど正しく答えられるのでしょうか。村人16人の4項目、合わせて64問を豆LLMに解かせて数えます。</p>
-<p>うまくいかなかった質問は、2つに分けます。渡した中に正しい文がなかった「見つからなかった」と、正しい文を渡したのに答えられなかった「読み落とした」です。</p>`,
-        tasks: [
-          { id: "guess", text: "予想してから、件数ごとに64問を解かせて確かめる" },
-          { id: "miss", text: "「読み落とした」がいちばん多い行を押して、例を読む" },
-          { id: "all", text: "10件渡したまま、64問とも正解にする" },
+        title: "何件渡すかを、測って決める",
+        figure: "64問の結果を、件数ごとに積んだ列",
+        cards: [
+          { kind: "see", say: "1マスが1問です。2つの検索を合わせて3件を渡すと、64問とも正解でした。" },
+          { kind: "guess", key: "ten", say: "豆LLMの練習は、5件まででした。10件渡すと、正解は何問でしょう。", options: ["64問", "60問くらい", "40問くらい"] },
+          { kind: "touch", say: "列を押すと、下の例の中身が変わります。棒の高さは、その文を見た量です。", goals: [{ id: "turn", t: "読み落としが始まる件数を探す" }, { id: "fall", t: "例の答えが×に変わる件数を探す" }] },
+          { kind: "touch", say: "10件のまま、読み落としを減らします。文の並びを押すと、順番が逆になります。", goals: [{ id: "order", t: "10件のまま読み落としを1問に" }] },
+          { kind: "got", say: "渡す文は、少なくても多くても、正解が減ります。<mark>自分の資料で測って</mark>決めます。", sub: "正しい文が入った割合が[[recall|再現率]]です。読み落としは、文を置く場所でも変わります。", big: { as: "partly", t: "豆LLMは、練習の2倍の長さで崩れました。2025年の報告では、大きなモデルも長いほど不安定でした。" }, work: "入りきって、あまり変わらない資料は、丸ごと渡します。多いか、よく変わるなら、絞ります。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("sft"), list = book(), find = await ui.wait(root, searcher(list), "検索の準備をしています");
-          if (ctx.signal.aborted) return;
-          const KS = [1, 2, 4, 6, 8, 10], asks = list.filter((x) => V.world.facts[x.who]), N = asks.length, KIND = [["ok", "正しく答えた", "c1"], ["miss", "読み落とした", "c2"], ["lost", "見つからなかった", "c3"]];
-          // kept: 条件ごとの結果。件数の行ごとに { ok, miss, lost }。はじめは「語句の一致・近い文を最初に」の1件の行だけが入る
-          const FIRST = "wordsfirst", kept = (ctx.state.kept ??= {}), at = (ctx.state.at ??= { by: "words", order: "first" }), now = () => at.by + at.order, full = (key) => kept[key]?.length === KS.length;
-          const given = (a, k) => { const g = find[at.by](a.q).slice(0, k).map((x) => x.it); return at.order === "last" ? g.reverse() : g; };
-          let turn = 0;
+        async scene(ctx) {
+          const st = ctx.state, model = await ctx.model("sft"), list = book(), find = await searcher(list), ask = asker(model), it = list.find((x) => x.who === "幸子" && x.attr === "home"), hits = find.both(it.q).map((x) => x.it);
+          let k = 3, order = "first", till = 3, live = false;
+          const cols = COUNTS.first.map((_, i) => { const c = cells(4), n = h("span"); return { c, n, el: h("div.l-rag-col", h("b", n, h("small", "問")), c.el, h("span", i + 1, h("small", "件"))) }; });
+          const chart = h("div.l-rag-cols", { role: "slider", "aria-label": "渡す件数", "aria-valuemin": 1, "aria-valuemax": 10 }, cols.map((c) => c.el));
+          const mini = (cls) => { const e = s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }, s("rect", { class: cls, x: 0.7, y: 0.7, width: 6.6, height: 6.6, rx: 1 }), cls === "m" && s("path", { d: "M1.400 6.600L6.600 1.400" })); e.classList.add("l-rag-cells"); return e; };
+          const key = h("p.l-rag-key", h("span", mini("o"), "正解"), h("span", mini("m"), "読み落とし"), h("span", mini("l"), "入らなかった"));
+          const spot = h("div"), said = h("div.l-rag-said"), one = h("div.l-rag-one", { role: "group" }, spot, h("div.l-rag-asking", h("small", "例の1問"), h("div.l-rag-asked", "幸子の家は？")), h("div.l-rag-then", F.box({ sub: "" }).el, F.arrow({ dir: "right", len: 18, tone: "shu", seed: "rag-one" }), said));
+          spot.style.cssText = "min-width: 0; align-self: end";
+          const play = h("div.f-scene", chart, key, one), sum = three(), el = F.scene("rag-count", play, sum);
 
-          const meter = ui.meter(), hint = ui.note("行を押すと、その件数のときの例が出ます。"), say = h("div.group", { role: "status" }), detail = h("div.stack", { hidden: true }), alone = h("span");
-          const rows = KS.map((k, j) => {
-            const seg = KIND.map(([, , c]) => h("i", { style: { background: `var(--${c})`, width: "0" } })), n = h("b");
-            const el = h("button.l-rag-run", { type: "button", "aria-pressed": false, disabled: true, onclick: () => pick(j) }, h("span.l-rag-k", k + "件"), h("span.l-rag-bar", seg, h("b")), h("span.l-rag-n", n, "問"));
-            return { el, set(r) {
-              KIND.forEach(([key], i) => (seg[i].style.width = (r ? r[key].length / N : 0) * 100 + "%"));
-              n.textContent = r ? r.ok.length : "\uFF1F";
-              el.setAttribute("aria-label", `${k}件：` + (r ? KIND.map(([key, t]) => `${t}${r[key].length}問`).join("、") : "まだ解いていません"));
-            } };
-          });
-          const board = h("div.l-rag-runs", h("div.l-rag-line", alone), rows.map((r) => r.el));
-          const paint = (res, ready) => { rows.forEach((r, j) => { r.set(res[j]); r.el.disabled = !ready; r.el.setAttribute("aria-pressed", false); }); hint.hidden = !ready; detail.hidden = true; };
-          const base = () => { board.style.setProperty("--at", (ctx.state.alone / N) * 100 + "%"); board.style.setProperty("--on", 1); alone.textContent = `資料を渡さないとき ${ctx.state.alone}問`; };
-
-          /** いまの条件で64問を解かせる。1問ごとに、件数を変えて答えさせる。only: 解かせる行 (省くと、まだの行すべて) */
-          const solve = async (only) => {
-            const key = now(), mine = ++turn, alive = () => !ctx.signal.aborted && mine === turn, { read } = reader(model, alive), right = (z, a) => M.argmax(z) === M.tok.encode(a.want)[0];
-            const res = [...(kept[key] ?? [])], js = only ?? KS.map((_, j) => j).slice(res.length);
-            for (const j of js) res[j] = { ok: [], miss: [], lost: [] };
-            paint(res, false); put(say); meter.set(0, `${N}問を解いています`);
-            if (ctx.state.alone == null) {
-              let n = 0;
-              for (const a of asks) { const z = await read(V.prompt(a.q)); if (!z) return; if (right(z, a)) n++; }
-              ctx.state.alone = n;
-            }
-            base();
-            for (const [i, a] of asks.entries()) {
-              for (const j of js) {
-                const g = given(a, KS[j]), z = await read(V.prompt(a.q, joined(g)));
-                if (!z) return;
-                res[j][right(z, a) ? "ok" : g.includes(a) ? "miss" : "lost"].push({ a, at: g.indexOf(a) + 1 });
-              }
-              paint(res, false); meter.set((i + 1) / N, `${N}問のうち${i + 1}問を解きました`);
-            }
-            kept[key] = res;
-            finish();
+          /** 例の1問に、いまの件数と並べ方で渡す文と、豆LLMの答え */
+          const inside = () => {
+            const docs = hits.slice(0, k); if (order === "last") docs.reverse();
+            const a = ask(it.q, docs.map((x) => x.text)), seen = a.seen.map((q) => q.reduce((x, y) => x + y, 0));
+            return { docs, seen, said: a.said, mine: seen[docs.indexOf(it)] };
           };
-          const finish = () => {
-            const res = kept[now()], ok = res.map((r) => r.ok.length), last = ok.length - 1, best = Math.max(...ok), from = ok.indexOf(best), to = ok.lastIndexOf(best), miss = res[last].miss.length, base0 = ctx.state.alone;
-            meter.set(1); base(); paint(res, full(now()));
-            if (!last) return put(say, h("p", `1件だけ渡すと、正解は${best}問でした。資料を渡さないときの${base0}問${best < base0 ? `より少なくなっています。正しい文がないと、覚えていたことまで「${NONE}」と答えるからです。` : "と比べてください。"}`));
-            const other = kept[at.by + (at.order === "first" ? "last" : "first")], drop = ok[last] < best;
-            const flat = ok.slice(from, to + 1).every((n) => n === best) && from < to, top = flat ? `${KS[from]}件から${KS[to]}件までは${best}問` : `正解がいちばん多いのは${KS[to]}件の${best}問`;
-            put(say, h("p", ok[last] === N ? `10件渡しても、${N}問とも正しく答えました。` : drop ? `${top}${flat ? "とも正解" : ""}で、10件では${ok[last]}問に減りました。` : `件数を増やすほど正解が増え、10件で${ok[last]}問になりました。`, miss ? `正しい文を渡したのに、${miss}問で読み落としています。` : "", at.order === "last" && other?.[last] ? `近い文を最初に並べたときは、10件で${other[last].ok.length}問でした。` : ""),
-              best < base0 && h("p", `どの件数でも、資料を渡さないときの${base0}問に届きません。`));
-            if (ok[last] === N) ctx.done("all");
-            judge();
+          let pages = null;
+          /** 下の「1問の中身」を描く。open: 棒と答えまで見せる / flip: 並びが押せる */
+          const draw = (open, flip) => {
+            const x = inside();
+            if (!pages || (pages.tagName === "BUTTON") !== flip) put(spot, (pages = h(flip ? "button.l-rag-pages" : "div.l-rag-pages", { type: flip ? "button" : null, onclick: flip ? turn : null })));
+            const had = new Map([...pages.querySelectorAll(".l-rag-page")].map((e) => [e.dataset.id, e]));
+            slide(pages, () => put(pages, flip && h("em", F.icon("flip"), "並びを逆に"), x.docs.map((d) => { const e = had.get(String(d.i)) || h("div.l-rag-page", { "data-id": d.i, class: d === it ? "right" : null, style: { "--v": 0 } }, d === it && h("small"), h("i"), page()); return e; })));
+            pages.classList.toggle("shut", !open);
+            const paint = () => x.docs.forEach((d, i) => { const e = pages.querySelector(`[data-id="${d.i}"]`); e?.style.setProperty("--v", open ? x.seen[i] : 0); if (d === it) e.querySelector("small").textContent = open ? Math.round(x.seen[i] * 100) + "%" : ""; });
+            pages.offsetWidth; paint();
+            const real = x.said === it.want;
+            put(said, h("span.f-reply-said", { class: open ? null : "wait" }, open ? x.said : "？"), open && M.maru(real));
+            const words = `質問「${it.q}」に、${k}件を渡したとき。答えの書いてある文は${order === "first" ? "先頭" : "質問のすぐ前"}` + (open ? `で、見た量は${Math.round(x.mine * 100)}%。答え：${x.said}` : "");
+            one.setAttribute("aria-label", words); if (flip) pages.setAttribute("aria-label", words + "。押すと、並びが逆になります");
+            return x;
           };
-
-          const pick = async (j) => {
-            const res = kept[now()], r = res[j], k = KS[j], kind = r.miss.length ? "miss" : r.lost.length ? "lost" : "ok", mine = ++turn;
-            const { a, at: pos } = r[kind].reduce((x, y) => (y.at < x.at ? y : x)), g = given(a, k), found = N - r.lost.length;
-            rows.forEach((x, i) => x.el.setAttribute("aria-pressed", i === j));
-            const said = await reader(model, () => !ctx.signal.aborted && mine === turn).write(V.prompt(a.q, joined(g)));
-            if (said === null) return;
-            const out = answerBox("豆LLMの答え");
-            out.set(said, a.want);
-            put(detail, h("div.stats", ui.stat(`${k}件の再現率`, fmt.pct(found / N, 0), `${N}問のうち${found}問で見つかった`).el, ui.stat("正しく答えた割合", fmt.pct(r.ok.length / N, 0), `${N}問のうち${r.ok.length}問`).el),
-              h("div.group", h("h4", "例：" + a.q), h("p.in.l-rag-given", g.map((x) => (x === a ? h("b", x.text) : x.text))),
-                h("p", { miss: `赤い下線の正しい文は、渡した${k}文の${pos}番目にあります。それでも読み落としました。`, lost: `渡した${k}文の中に、正しい文「${a.text}」がありません。`, ok: k === 1 ? "正しい文だけを渡しました。" : `赤い下線の正しい文は、渡した${k}文の${pos}番目にあります。` }[kind])),
-              out.el);
-            detail.hidden = false; look(detail);
-            if (r.miss.length && r.miss.length === Math.max(...res.map((x) => x.miss.length))) ctx.done("miss");
+          /** 上の列を塗る。pop: 新しく出た列を、左から順に見せる */
+          const paint = (pop) => {
+            cols.forEach((c, i) => {
+              const x = i < till ? COUNTS[order][i] : null, had = !c.el.classList.contains("off");
+              c.c.set(x); c.n.textContent = x ? x[0] : 0; c.el.classList.toggle("off", !x); c.el.classList.toggle("on", i + 1 === k);
+              c.c.el.classList.toggle("new", !!(pop && x && !had)); c.c.el.style.animationDelay = pop && !had ? (i - pop) * 90 + "ms" : "";
+            });
+            const x = COUNTS[order][k - 1];
+            chart.classList.toggle("live", live); chart.tabIndex = live ? 0 : -1; chart.setAttribute("aria-disabled", String(!live)); chart.setAttribute("aria-valuenow", k);
+            chart.setAttribute("aria-valuetext", k <= till ? `${k}件。64問のうち、正解${x[0]}問、読み落とし${x[1]}問、入らなかった${64 - x[0] - x[1]}問` : `${k}件。まだ`);
           };
-
-          const change = () => { turn++; judge(); full(now()) ? finish() : solve(); };
-          const by = ui.seg({ label: "探し方", options: Object.entries(BY).map(([v, t]) => ({ v, t })), value: at.by, onChange: (v) => { at.by = v; change(); } });
-          const order = ui.seg({ label: "渡すときの並べ方", options: [{ v: "first", t: "近い文を最初に" }, { v: "last", t: "近い文を最後に" }], value: at.order, onChange: (v) => { at.order = v; change(); } });
-          const knobs = ui.row(by, order), bets = ["増やすほど増える", "途中から減る", "ほとんど変わらない"], verdict = h("span", { role: "status" }), bet = h("p", { tabindex: "-1", hidden: true });
-          /** 予想と結果を比べて、1行で伝える */
-          const judge = () => {
-            let t = now() === FIRST ? "いま解かせて確かめています。" : "探し方を「語句の一致」、並べ方を「近い文を最初に」に戻すと、結果が出ます。";
-            if (full(FIRST)) {
-              const ok = kept[FIRST].map((r) => r.ok.length), best = Math.max(...ok), real = ok[ok.length - 1] < best ? 1 : best - Math.min(...ok) < 5 ? 2 : 0;
-              t = (ctx.state.bet === real ? "結果も、" : "結果は違いました。") + ["件数を増やすほど増えました。", "途中から減りました。", "ほとんど変わりませんでした。"][real];
-              ctx.done("guess");
-            }
-            if (verdict.textContent !== t) verdict.textContent = t;
-            bet.hidden = full(FIRST) && now() !== FIRST; // ほかの条件の図に、予想の結果を並べない
+          /** いまの絵が、めあてに当てはまるかを見る */
+          const judge = (x) => {
+            if (ctx.at === 3) return void (order === "last" && k === 10 && ctx.done("order"));
+            if (k === COUNTS.first.findIndex((q) => q[1]) + 1) ctx.done("turn");
+            if (x.said !== it.want && k > 1 && ask(it.q, hits.slice(0, k - 1).map((q) => q.text)).said === it.want) ctx.done("fall");
           };
-          const settle = () => { put(bet, h("span.guess-tag", "予想"), `「${bets[ctx.state.bet]}」。`, verdict); judge(); };
-          const guess = ui.guess({
-            q: "下の図は、語句の一致で探した文を1件だけ渡したときの結果です。10件まで増やすと、正しく答えられる質問の数はどうなるでしょう。", options: bets,
-            onPick: (i) => { ctx.state.bet = i; settle(); guess.replaceWith(knobs); bet.focus({ preventScroll: true }); change(); }, // 予想したら、同じ場所に条件のつまみを出す
-          });
-          const done = ctx.state.bet != null;
-          root.append(h("div.l-rag", done ? knobs : guess, h("div.group", h("div.l-rag-keys", KIND.map(([, t, c]) => h("span", h("i", { style: { background: `var(--${c})` } }), t))), board, meter.el, hint), detail, h("div.group", bet, say)));
-          if (done) settle();
-          if (done) change(); else kept[FIRST] ? finish() : solve([0]);
+          /** 件数を選ぶ。drag: なぞっている途中 (同じ列の上では、描き直さない) */
+          const pickK = (n, drag) => {
+            n = Math.max(1, Math.min(10, n));
+            if (!live || (n === k && drag)) return;
+            k = n; st.k = n; paint();
+            const x = draw(true, ctx.at === 3), [ok, miss] = COUNTS[order][k - 1], lost = 64 - ok - miss, v = Math.round(x.mine * 100) + "%";
+            judge(x);
+            if (lost) ctx.result(h("i", `${k}件`), "では、", num(`${lost}問`), "で、正しい文が入りませんでした。");
+            else if (miss) ctx.result(h("i", `${k}件`), "では、", num(`${miss}問`), "で読み落としました。例の答え", x.said === it.want ? `は合っていて、赤い棒は${v}です。` : `も×で、赤い棒は${v}です。`);
+            else ctx.result(h("i", `${k}件`), "では、", num("64問とも正解"), `です。例の赤い棒は、${v}です。`);
+          };
+          /** 文の並びを、逆にする */
+          const turn = () => {
+            order = order === "first" ? "last" : "first"; st.order = order;
+            paint(); judge(draw(true, true));
+            const miss = COUNTS[order][k - 1][1], was = COUNTS[order === "last" ? "first" : "last"][k - 1][1];
+            ctx.result(order === "last" ? "近い文を、質問のすぐ前に置くと、読み落としは" : "近い文を先頭に戻すと、読み落としは", num(`${miss}問`), order === "first" ? "です。" : miss === was ? "のままです。" : `です（前は${was}問）。`);
+          };
+          let held = false;
+          const at = (e) => { const b = chart.getBoundingClientRect(); return Math.floor(((e.clientX - b.left) / b.width) * 10) + 1; };
+          chart.addEventListener("pointerdown", (e) => { if (!live) return; held = true; pickK(at(e)); });
+          chart.addEventListener("pointermove", (e) => { if (held && e.buttons) pickK(at(e), true); });
+          for (const n of ["pointerup", "pointercancel", "pointerleave"]) chart.addEventListener(n, () => { held = false; });
+          chart.addEventListener("keydown", (e) => { const to = { ArrowRight: k + 1, ArrowUp: k + 1, ArrowLeft: k - 1, ArrowDown: k - 1, Home: 1, End: 10 }[e.key]; if (to == null || !live) return; e.preventDefault(); e.stopPropagation(); pickK(to); });
+          const SAY = () => ctx.result(["64問ではなく、", "もっと減って、", "予想どおり、"][ctx.guess("ten")], num(`${COUNTS.first[9][0]}問`), "です。文は渡したのに、残りの", num(`${COUNTS.first[9][1]}問`), "は読み落としました。");
+          // 例の答えを、件数と並べ方の全部について、空いた時間に計算しておく
+          M.slowly([...Array(20).keys()], (i) => { const d = hits.slice(0, (i >> 1) + 1).map((x) => x.text); return ask(it.q, i % 2 ? d.reverse() : d).said; }, { signal: ctx.signal });
+          return {
+            el,
+            to(i, { from } = {}) {
+              play.hidden = i === 4; sum.hidden = i !== 4;
+              if (i === 4) return;
+              const a = ctx.guess("ten") != null, open = i !== 1 || a;
+              till = i === 0 || !open ? 3 : 10; live = i > 1; order = i === 3 ? st.order || "first" : "first"; k = i === 0 ? 3 : i === 2 ? st.k || 10 : 10;
+              paint(i === 0 && from == null ? 0.01 : 0);
+              const x = draw(open, i === 3);
+              if (i > 1) judge(x);
+              if (i === 1 && a) SAY();
+            },
+            pick() { till = 10; paint(3); draw(true, false); SAY(); },
+          };
         },
-        point: `<p>語句の一致では、件数を増やすほど、正しい文が見つかる割合が上がりました。意味の近さは、1件目から全部見つけています。ところが、近い文を最初に置いて10件渡すと、どちらの探し方でも読み落としが急に増えました。豆LLMが練習で読んだ資料は長くても5文で、10文は慣れない長さです。近い文を最後に並べ替えると読み落としは減り、意味の近さなら64問とも正解しました。</p>
-<p><mark>探す力と読む力は、別々に測ります</mark>。何件まで読めるか、どこに置くと読みやすいかは、モデルによって違います。自分の仕事の質問を集めて、同じように数えて決めます。</p>`,
-        more: { title: "丸ごと渡す方法と比べる", html: `<p>資料が窓に入る量なら、探さずに丸ごと渡す方法もあります。2024年の研究では、9種類の課題の平均で、丸ごと渡すほうがRAGより成績が高くなりました。ただし、読ませる量が多い分、費用がかかります。</p>
-<p>同じ研究は、2つを組み合わせる方法も試しました。まずRAGで答えさせ、見つけた文だけでは答えられないと判断した質問だけ、丸ごと読ませます。成績は丸ごとに近いまま、入力の量をGemini 1.5 Proで約6割、GPT-4oで約4割減らせました。</p>
-<p>その後の別の研究では、モデルと文書の長さによって、どちらがよいかが入れかわりました。資料の量、更新の多さ、質問の種類で選びます。</p>` },
+        more: { title: "丸ごと渡すか、絞って渡すか", html: "<p>2024年に、Gemini 1.5 ProやGPT-4oなどを、9種類の課題で比べた研究があります。平均では、丸ごと渡すほうが成績がよく、費用は、絞るほうがずっと安くすみました。ただし、モデルと資料の長さによって、優劣が入れかわるという報告（2025年）もあります。</p><p>どちらがよいかは、答えの分かっている質問をいくつか用意し、正解を数えて決めます。文をどこに置くと読み落としにくいかも、モデルで違います（[[ch:prompt]]）。長さと費用の関係は、[[ch:window]]にあります。</p>" },
       },
+      /* ---------------------------------------------------------------- 4節 */
       {
         id: "fix",
-        title: "どこで失敗したかを見つけて直す",
-        labTitle: "5件の相談を直す",
-        text: `<p>答えが悪いとき、大きなモデルに替える前に調べることがあります。RAGは「探す、渡す、読む」の順に進むので、つまずいた場所を前から順に確かめられます。</p>
-<ol><li>記録に、答えの文があるか。なければ<b>書き足す</b></li><li>渡した中に、その文があるか。なければ<b>探し方を変える</b></li><li>渡したのに、読めていないか。それなら<b>件数を減らす</b></li></ol>
-<p>届いた5件の相談は、どれも豆LLMが「資料にはありません。」と答えたものです。同じ答えでも、原因は同じとは限りません。</p>`,
-        tasks: [
-          { id: "first", text: "記録と渡した文を見比べて、1件目を直す" },
-          { id: "vain", text: "効かない直し方もどれか1つ試し、効かない理由を読む" },
-          { id: "all", text: "5件とも、正しい答えが出るようにする" },
+        deep: true,
+        title: "どこでつまずいたかを見つける",
+        figure: "記録から答えまで下りる、5本の赤い糸",
+        cards: [
+          { kind: "see", say: "同じ仕組みに、5件聞きました。答えは、どれも「資料にはありません。」です。" },
+          { kind: "guess", key: "add", say: "抜けている文を、記録に書き足します。5件のうち、何件が直るでしょう。", options: ["1件", "3件", "5件とも"] },
+          { kind: "touch", say: "赤い糸は、答えのある文の行方です。切れた段を押すと、そこを直します。", goals: [{ id: "all", t: "残りの4件も、答えまで通す" }] },
+          { kind: "got", say: "間違いは、<mark>記録、探す、読むの順に</mark>見て、最初に切れた所を直します。", sub: "検索をツールとして渡すと、モデルが自分で探し直せます（[[ch:agent]]）。", big: { as: "same", t: "2024年の論文は、RAGの失敗を7つに分けました。初めの3つは、モデルが答えを書く前に起きます。" }, work: "AIの答えが違うときは、まず、渡した資料に答えがあるかを見ます。" },
         ],
-        async lab(root, ctx) {
-          const model = await ctx.model("sft"), all = book(), whole = await ui.wait(root, searcher(all), "検索の準備をしています");
-          if (ctx.signal.aborted) return;
-          // [だれ, 何, 探し方, 件数, 記録から答えの文を抜いておくか]。答えは、下の仕組みを動かして作る
-          const cases = [];
-          for (const [who, attr, by, k, cut] of [["健太", "job", "words", 4], ["幸子", "home", "near", 10], ["五郎", "food", "near", 10, true], ["美咲", "pet", "words", 8], ["静香", "home", "words", 10]]) {
-            const right = all.find((x) => x.who === who && x.attr === attr), list = cut ? all.filter((x) => x !== right) : all;
-            cases.push({ who, by, k, cut, right, list, find: cut ? await searcher(list) : whole, runs: {} });
-          }
-          if (ctx.signal.aborted) return;
-          const FIX = { add: "記録に書き足す", find: "探し方を変える", less: "件数を減らす" }, fixed = (ctx.state.fixed ??= {});
-          let at = ctx.state.at ?? 0, turn = 0;
+        async scene(ctx) {
+          const st = ctx.state, model = await ctx.model("sft"), ask = asker(model), all = book(), K = 10, NEW = "花子", STAGES = [["add", "記録"], ["find", "探す"], ["order", "読む"]];
+          const lost = all.find((x) => x.who === NEW && x.attr === "job"), full = await searcher(all), short = await searcher(all.filter((x) => x !== lost)), memo = new Map();
+          st.fixed ??= {};
+          /** 1件を、仕組みに通す。どれも、キーワード検索の上から10件を、近い順に渡す。added: 抜けていた文を書き足したか / fix: "find" 2つを合わせて探す・"order" 近い文を質問のすぐ前へ */
+          const solve = (it, added, fix = "") => {
+            const key = it.i + "|" + added + "|" + fix;
+            if (!memo.has(key)) {
+              const hits = (added ? full : short)[fix === "find" ? "both" : "words"](it.q).map((x) => x.it), docs = hits.slice(0, K);
+              if (fix === "order") docs.reverse();
+              const a = ask(it.q, docs.map((x) => x.text));
+              memo.set(key, { rank: hits.indexOf(it) + 1, at: docs.indexOf(it), seen: a.seen.map((q) => q.reduce((x, y) => x + y, 0)), said: a.said, ok: a.said === it.want });
+            }
+            return memo.get(key);
+          };
+          const lanes = [["美咲", "pet", "動物"], ["一郎", "home", "家"], [NEW, "job", "仕事"], ["千代", "pet", "動物"], ["直子", "home", "家"]].map(([who, attr, about]) => {
+            const it = all.find((x) => x.who === who && x.attr === attr), line = thread(it.i), tell = h("div.l-rag-tell", { role: "img" }), l = { who, it, line, tell };
+            l.cells = STAGES.map(([id]) => h("button.l-rag-cell", { type: "button", onclick: () => press(l, id) }));
+            l.el = h("div.l-rag-lane", { role: "group", "aria-label": it.q }, h("b.l-rag-who", who, h("small", about)), l.cells, tell, line.el);
+            return l;
+          });
+          const play = h("div.l-rag-lanes", h("div.l-rag-side", { "aria-hidden": "true" }, h("span"), h("span", "記録"), h("span", "探す", h("small", K + "件")), h("span", "読む"), h("span", "答え")), lanes.map((l) => l.el)), sum = cuts(), el = F.scene("rag-fix", play, sum);
 
-          /** 相談 c に、直し方 fix を1つだけ当てて動かす */
-          const solve = async (c, fix = "none") => {
-            if (c.runs[fix]) return c.runs[fix];
-            const mine = turn, by = fix === "find" ? (c.by === "words" ? "near" : "words") : c.by, k = fix === "less" ? c.k / 2 : c.k, tool = fix === "add" ? whole : c.find;
-            const given = tool[by](c.right.q).slice(0, k).map((x) => x.it), said = await reader(model, () => !ctx.signal.aborted && mine === turn).write(V.prompt(c.right.q, joined(given)));
-            return said === null ? null : (c.runs[fix] = { by, k, given, said, list: fix === "add" ? all : c.list, ok: said === c.right.want });
+          let open = 0, added = false, live = false, seq = 0, fixes = {}; // fixes: いまの図に当てはめる直し方。1〜2枚目では、直す前の5件を見せるので空にする
+          const now = (l) => solve(l.it, added, fixes[l.who]), left = () => lanes.filter((l) => l.who !== NEW && !st.fixed[l.who]).length;
+          /** 1本を描く。x が null なら、まだ「？」 */
+          const paint = (l, x, go) => {
+            put(l.tell, x ? (x.said === NONE ? "ない" : M.tok.split(x.said)[0]) : "？", x && M.maru(x.ok));
+            l.tell.classList.toggle("wait", !x); l.tell.setAttribute("aria-label", "答え：" + (x ? x.said : "まだ"));
+            if (x) l.line.set(open, x, go);
+            const v = x && x.at >= 0 ? Math.round(x.seen[x.at] * 100) : 0, what = x && [x.rank ? "答えの文は、ある" : "答えの文は、ない", x.rank ? `答えの文は${x.rank}番目。渡す${K}件${x.at < 0 ? "に入らない" : "に入る"}` : "答えの文は、見つからない", x.at < 0 ? "答えの文は、渡っていない" : `答えの文を見た量は${v}%。${x.ok ? "答えに届いた" : "答えに届いていない"}`];
+            l.cells.forEach((b, i) => {
+              const seen = i < open; b.disabled = !live; b.classList.toggle("shut", !seen); b.classList.toggle("mine", seen && (l.who === NEW ? added && i === 0 : fixes[l.who] === STAGES[i][0]));
+              b.setAttribute("aria-label", `${l.who}、${STAGES[i][1]}。${seen && x ? what[i] : "まだ見えない"}`);
+            });
           };
-          const why = (c, fix, r, was) => {
-            const pos = r.given.indexOf(c.right) + 1, had = was.given.includes(c.right);
-            if (r.ok) return { add: `この相談だけ、答えの文を記録から抜いてありました。書き足すと${pos}番目に入り、読んで答えました。`, find: `${BY[r.by]}で探すと、正しい文が${pos}番目に入りました。`, less: `${c.k}件を${r.k}件に減らすと、${pos}番目の正しい文を読み取れました。` }[fix];
-            if (fix === "add") return "答えの文は、はじめから記録にあります。書き足すものがないので、渡る文も変わりません。";
-            if (c.cut) return fix === "find" ? "探し方を変えても、記録にない文は見つかりません。" : "件数を減らしても、記録にない文は入りません。";
-            if (fix === "find") return had ? `正しい文は、はじめから渡っていました。探し方を変えても${pos}番目に入りますが、また読み落としました。` : "この探し方でも、正しい文は入りませんでした。";
-            return had ? "減らしても、まだ読み落としました。" : "正しい文は、はじめから渡した中にありません。減らしても入りません。";
+          /** 5本を、計算の済んだものから順に描く */
+          const draw = async (go) => {
+            const me = ++seq;
+            for (const l of lanes) if (!memo.has(l.it.i + "|" + added + "|" + (fixes[l.who] || ""))) paint(l, null);
+            await M.slowly(lanes, (l) => { if (me === seq) paint(l, now(l), go); }, { signal: ctx.signal });
+            return me === seq && !ctx.signal.aborted;
           };
-
-          const ask = h("p.l-rag-ask"), before = answerBox("はじめの答え", "読んでいます"), after = answerBox("直したあとの答え", "直し方を選ぶと、出ます");
-          const bookList = h("ol.l-rag-list"), bookHead = h("h4"), givenList = h("ol.l-rag-list"), givenHead = h("h4"), told = h("p", { role: "status" }), next = h("div"), say = h("div.group", told, next), end = h("p.l-rag-end", { hidden: true, role: "status" });
-          const tabs = ui.seg({ label: "相談", options: cases.map((_, i) => ({ v: i, t: i + 1 })), value: at, onChange: (v) => { at = ctx.state.at = v; show(); } }), tab = [...tabs.el.querySelectorAll("button")];
-          const btns = Object.fromEntries(Object.keys(FIX).map((fix) => [fix, ui.button(FIX[fix], () => apply(fix), { kind: "sub" })]));
-          const evidence = (c, r, seen) => {
-            put(bookHead, `村の記録にある${c.who}の文`); put(givenHead, `渡した文（${BY[r.by]}で${r.k}件）`);
-            put(bookList, r.list.filter((x) => x.who === c.who).map((x) => line({ text: x.text, cls: c.cut && x === c.right && "new" })));
-            put(givenList, r.given.map((x, i) => line({ n: i + 1, text: x.text, right: seen && x === c.right })));
+          /** 段を押す。そこが切れた所なら直り、違えば、なぜ効かないかを出す (どちらも、本当に通してみた結果) */
+          const press = (l, id) => {
+            if (!live) return;
+            const was = now(l), who = h("i", l.who);
+            if (was.ok) return ctx.result(who, "は、もう答えまで届いています。");
+            if (id === "add") return ctx.result(who, "の文は、もう記録にあります。書き足しても、答えは同じです。");
+            const x = solve(l.it, added, id);
+            if (!x.ok) return ctx.result(who, id === "find" ? "の文は、もう渡した10件に入っています。探し方を変えても、答えは同じです。" : "の文は、渡した10件にありません。並べる順を変えても、答えは同じです。");
+            st.fixed[l.who] = id; paint(l, x, true);
+            ctx.count("all", `${4 - left()}/4`);
+            if (!left()) ctx.done("all");
+            const pct = (q) => Math.round(q.seen[q.at] * 100) + "%";
+            ctx.result(...(id === "find" ? ["2つを合わせて探すと、", who, "の文は", num(`${was.rank}位から${x.rank}位`), "へ。答えに届きました。"] : ["質問のすぐ前へ動かすと、", who, "の文を見た量は", num(`${pct(was)}から${pct(x)}`), "へ。答えに届きました。"]));
           };
-          /** はじめの状態を、前から順に確かめた結果 */
-          const gates = (c, was) => {
-            const had = was.given.includes(c.right);
-            return h("ol.l-rag-gates", { "aria-label": "はじめの状態を、前から順に確かめた結果" }, [["記録", !c.cut], ["渡した文", c.cut ? null : had], ["読み取り", had ? was.ok : null]].map(([t, ok]) => h("li", t, ok === null ? h("span.note", "まだ") : ok ? [M.mark(true, 26), h("span.sr", "はい")] : [h("b.bad", { "aria-hidden": "true" }, "×"), h("span.sr", "いいえ")])));
+          const SAY = () => { const n = lanes.filter((l) => solve(l.it, true).ok).length; ctx.result(lead(ctx.guess("add"), [1, 3, 5].indexOf(n), ["1件ではなく、", "3件ではなく、", "5件ともではなく、"]), num(`${n}件`), `だけです。ほかの${lanes.length - n}件の文は、もう記録にありました。`); };
+          return {
+            el,
+            to(i, { from } = {}) {
+              play.hidden = i === 3; sum.hidden = i !== 3;
+              if (i === 3) return void seq++;
+              const a = i === 1 && ctx.guess("add") != null;
+              live = i === 2; added = live || a; open = live ? 3 : a ? 1 : 0; fixes = live ? st.fixed : {};
+              if (live) ctx.count("all", `${4 - left()}/4`);
+              draw(from === 1 && live);
+              if (a) SAY();
+            },
+            async pick() {
+              added = true; open = 1;
+              const l = lanes.find((x) => x.who === NEW);
+              if (!(await draw(false))) return;
+              if (!M.calm()) l.line.el.querySelector(".red")?.animate([{ transform: "translateY(-46px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 520, easing: "cubic-bezier(.3, .7, .2, 1)" });
+              SAY();
+            },
           };
-          const status = () => {
-            const n = Object.values(fixed);
-            tab.forEach((b, i) => { put(b, i + 1, fixed[i] && M.mark(true, 20)); b.setAttribute("aria-label", `${i + 1}件目${fixed[i] ? "（直った）" : ""}`); });
-            end.hidden = n.length < cases.length;
-            if (end.hidden) return;
-            end.textContent = `5件とも直りました。使ったのは、${Object.entries(FIX).map(([k, t]) => `「${t}」が${n.filter((x) => x === k).length}件`).join("、")}です。豆LLMの重みは、1つも変えていません。`;
-            ctx.done("all");
-          };
-          const show = async () => {
-            const c = cases[at], mine = ++turn;
-            put(ask, c.right.q, h("span.note", `正しい答えは「${c.right.want}」`));
-            btns.find.textContent = `探し方を「${BY[c.by === "words" ? "near" : "words"]}」に変える`; btns.less.textContent = `件数を${c.k}件から${c.k / 2}件に減らす`;
-            Object.values(btns).forEach((b) => { b.classList.remove("chosen"); b.setAttribute("aria-pressed", false); });
-            before.clear(); after.clear(); told.textContent = ""; put(next);
-            const was = await solve(c);
-            if (!was || mine !== turn) return;
-            before.set(was.said, c.right.want); evidence(c, was, false);
-            if (fixed[at]) apply(fixed[at], true);
-          };
-          const apply = async (fix, again) => {
-            const c = cases[at], i = at, mine = ++turn, was = await solve(c), r = was && await solve(c, fix);
-            if (!r || mine !== turn) return;
-            Object.entries(btns).forEach(([k, b]) => { b.classList.toggle("chosen", k === fix); b.setAttribute("aria-pressed", k === fix); });
-            before.set(was.said, c.right.want); // はじめの答えを読み終える前に押されたときも、空のままにしない
-            evidence(c, r, true); after.set(r.said, c.right.want);
-            if (r.ok) fixed[i] = fix;
-            const left = cases.findIndex((_, k) => !fixed[k]);
-            told.textContent = why(c, fix, r, was);
-            put(next, r.ok && h("div.l-rag-end-row", h("div", ui.note("はじめの状態を前から順に確かめると"), gates(c, was)), left >= 0 && ui.button("次の相談へ", () => { tabs.set(left, true); tab[left].focus({ preventScroll: true }); look(ask); })));
-            if (r.ok && i === 0) ctx.done("first");
-            if (!r.ok) ctx.done("vain");
-            if (r.ok) status();
-            if (!again) look(end.hidden ? say : end);
-          };
-          const area = (name, el) => { el.style.setProperty("--area", name); return el; };
-          for (const x of [before, after]) x.el.querySelector(".note").remove(); // 正しい答えは、質問の横に出している
-          root.append(h("div.l-rag", h("div.l-rag-tabs", tabs.el), h("div.stack", { style: { gap: "10px" } }, ask,
-            h("div.l-rag-case", area("before", before.el), area("book", h("div.group", bookHead, bookList)), area("given", h("div.group", givenHead, givenList)), area("fix", h("div.group", h("h4", "どこを直しますか"), h("div.l-rag-fixes", Object.values(btns)))), area("after", after.el), area("say", say))), end));
-          status(); show();
         },
-        point: `<p>同じ「資料にはありません。」でも、直す場所は3通りありました。<mark>前から順に確かめ、最初につまずいた所を直します</mark>。3つの開発事例を調べた2024年の研究も、RAGの失敗を7つに分けています。そのうち3つは、モデルが答えを書き始める前に起きます。</p>
-<p>資料を渡しても、間違いはなくなりません。2024年の評価では、法律調査の専用製品でも、回答の17〜33%に問題がありました。記述が誤っているか、挙げた出典がそれを裏づけていなかったのです（誤った前提をわざと含む質問も混ぜた試験で、当時の製品の値）。大事な答えは、出典の原文を開いて確かめます。</p>`,
-        more: { title: "全体を見渡す質問は苦手", html: `<p>「この資料全体の主な主題は何か」のような質問には、答えの書かれた1か所がありません。RAGで上位の数件を渡しても、全体は見えません。</p>
-<p>GraphRAGは、先に人物や物事の関係図を作り、関係の深いまとまりごとに要約を用意しておきます。質問が来ると、要約ごとに部分的な答えを作り、最後にまとめます。準備にもLLMを使うので、手間と費用は増えます。</p>
-<p>別の比較では、細かい事実を問う質問はふつうのRAG、いくつもの情報をつなぐ質問はGraphRAGが強いという結果でした。どちらが上という関係ではなく、質問の種類で選びます。</p>` },
+        more: { title: "RAGを使った製品でも、間違いは残る", html: "<p>2024年の評価では、RAGを使う法律調査の製品でも、回答の17〜33%に、誤った記述か、挙げた出典が実は裏づけていない記述がありました。誤った前提をわざと混ぜた質問も含む試験で、いまの製品の値ではありません。出典が付いていても、開いて、本当にそう書いてあるかを確かめます。</p><p>この節の5件は、同じ仕組みに聞いています。記録からキーワード検索で探し、上から10件を、近い順に渡しました。「質問の近くへ」は、豆LLMで効いた直し方です。よい場所は、モデルで違います。</p>" },
       },
     ],
-
     quiz: [
-      { id: "ceiling", type: "number", q: "答えの分かっている質問を50問用意しました。答えの書かれた文が、探した上位5件に入ったのは40問です。資料にないことには「ありません」と答える決まりにすると、正しく答えられるのは、多くて何%でしょうか。", answer: 80, tol: 0, unit: "%", why: "渡した中に答えのない10問は、どのモデルに読ませても答えられません。再現率の80%が、正しく答えられる割合の上限です。読み落としがあれば、さらに下がります。" },
-      { id: "where", type: "sort", q: "社内の質問に答える仕組みで、4つの不具合が見つかりました。最初に直す場所はどこですか。", bins: ["資料", "探し方", "渡し方"], items: [
-        { t: "先月変わった規程の新しい版を、まだ登録していない", bin: 0, why: "登録していない文書は、どう探しても見つかりません。古い版も外しておきます。" },
-        { t: "「休み」と聞くと、「休暇」とだけ書かれた文書が出てこない", bin: 1, why: "言い方が違うと、語句の一致では見つかりません。意味の近さも合わせます。" },
-        { t: "「TS-999」と聞くと、よく似た別の型番の文書ばかり上に来る", bin: 1, why: "意味の近さが苦手な質問です。語句の一致も合わせます。" },
-        { t: "渡した20件の12番目に答えがあるのに、「ありません」と答える", bin: 2, why: "見つかってはいます。件数を減らすか、並べ方を変えて試します。" },
+      { id: "old", type: "tap", layout: "col", q: "昨日、規程を渡しました。新しい会話で今年の日当を聞くなら、何を渡しますか。", note: "プロンプトの図を1つ押してください。", parts: [
+        { name: "質問だけ", fig: () => pack("質問"), why: "昨日の会話で渡した規程は、モデルの中に残っていません。それらしい額を作って答えるおそれがあります。" },
+        { name: "去年の規程と、質問", fig: () => pack("去年の規程", "質問"), why: "渡された資料のとおりに、去年の額を答えます。資料が古いことに、気づくとはかぎりません。" },
+        { name: "今年の規程と、質問", ok: true, fig: () => pack("今年の規程", "質問"), why: "モデルは、いま渡された資料を読んで答えます。新しい会話では、資料も渡し直します。" },
+        { name: "去年と今年の規程と、質問", fig: () => pack("去年の規程", "今年の規程", "質問"), why: "食い違う資料を渡すと、片方だけを答えることがあります。どちらになるか分からないので、古い版は外します。" },
       ] },
-      { id: "first", q: "社内の規程について答える仕組みを作ります。探し方や渡す件数を決めるために、まず用意するとよいものはどれですか。", options: [
-        { t: "実際に来そうな質問と、答えが書かれた場所の一覧", ok: true, why: "見つかったかと読めたかを、分けて数えられます。設定を変えるたびに同じ質問で比べれば、どれがよいか決められます。" },
-        { t: "規程の文章をすべて読ませて、重みを育て直したモデル", why: "規程が変わるたびに育て直すことになります。まず資料を渡す方法で試し、どこで失敗するかを数えます。" },
-        { t: "すべての規程が一度に入る、大きな窓を持つモデル", why: "窓に入っても、読み落としや費用の問題は残ります。それで足りるかどうかも、質問で測らないと分かりません。" },
-        { t: "世の中の評価で、いちばん点の高いモデル", why: "答えの書かれた文が渡っていなければ、どのモデルでも答えられません。自分の質問での成績は、別に測ります。" },
+      { id: "way", type: "sort", q: "資料の渡し方を、場面ごとに選んでください。", bins: ["その場で貼る", "入れておく", "探して絞る"], items: [
+        { t: "今日届いた家電の説明書で、1つだけ確かめたい", bin: 0, why: "1回きりで、量も少ないので、その場で付ければ済みます。" },
+        { t: "自分の係の手順書3冊に、毎日くり返し質問する", bin: 1, why: "何度も使い、入りきる量です。プロジェクトなどに入れておくと、毎回付けずに済みます。" },
+        { t: "全社の規程と議事録、数千件の中から答えさせる", bin: 2, why: "多すぎて、丸ごとは入りません。質問のたびに探して、関係のある所だけを渡します。" },
       ] },
-      { id: "true", type: "multi", q: "資料を渡して答えさせる方法について、正しい説明はどれですか。", options: [
-        { t: "資料の内容が間違っていると、答えも間違えることがある", ok: true, why: "渡された文に従って答えるからです。豆LLMは、覚えていたことと食い違っても資料に従いました。" },
-        { t: "探し方が悪いと、資料を渡さないときより正解が減ることがある", ok: true, why: "豆LLMは、外れた文だけを渡されると、覚えていたことまで「資料にはありません。」と答えました。" },
-        { t: "一度渡した資料の内容は、次の会話でもモデルが覚えている", why: "渡しても重みは変わりません。次の会話でも使うなら、もう一度渡します。" },
-        { t: "答えに出典が付いていれば、その出典に同じことが書いてある", why: "挙げた出典が、実は答えを裏づけていないことがあります。大事な答えは原文を開いて確かめます。" },
+      { id: "code", q: "「TS-999」をベクトル検索で探すと、似た番号ばかりです。どうしますか。", options: [
+        { t: "キーワード検索も合わせて使う", ok: true, why: "番号は、同じ文字があるかで探すほうが確かです。2つを合わせると、どちらの得意も生かせます。" },
+        { t: "番号を外して、言葉だけで探す", why: "番号がなくなると、よけいに見分けられません。" },
+        { t: "質問の文を、長くていねいに書く", why: "番号の小さな違いは、意味の近さに出にくいままです。よく似た番号が、上に残ります。" },
+        { t: "渡す件数を、できるだけ増やす", why: "よく似た番号の文書も、いっしょに増えます。渡す文が多いと、読み落としや費用も増えやすくなります。" },
+      ] },
+      { id: "near", type: "tap", layout: "row", q: "近い文を質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、斜線は読み落とし、空きは正しい文が入らなかった質問です。1つ押してください。", parts: [
+        { name: "左（正解37問、入らなかった27問）", fig: () => grid(COUNTS.first[0]), why: "空きのマスは、正しい文が渡っていない質問です。順番を変えても、ない文は読めません。渡す件数か、探し方を変えます。" },
+        { name: "まん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `斜線のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
+        { name: "右（正解55問、入らなかった9問）", fig: () => grid(COUNTS.first[1]), why: "残りの9問は、正しい文が渡っていない質問です。順番を変えるよりも、渡す件数を増やすほうが効きます。" },
       ] },
     ],
 
     explain: {
-      prompt: "上司に「うちの規程に答えるAIを作りたい。どういう仕組みになるの？」と聞かれました。2〜3文で説明してください。",
-      points: ["質問に関係する資料を探し、質問と一緒に渡して答えさせる", "モデルは資料を覚えるのではなく、その場で読んでいる", "答えが悪いときは、資料・探し方・渡し方のどこを直すかを順に確かめる"],
-      model: "質問が来るたびに、関係のありそうな規程を探し、質問と一緒にモデルへ渡して答えさせます。モデルは規程を覚えるのではなく、その場で読んで答えるので、規程が変わったら資料を差し替えれば済みます。答えが悪いときは、資料があるか、探せているか、読めているかを順に確かめて直します。",
+      prompt: "同僚に「AIに社内の規程を覚えさせるには、どうすればいい？」と聞かれました。2〜3文で説明してください。",
+      points: ["モデルは資料を覚えず、いま渡された文を読んで答えている", "少なければ貼るか入れておき、多ければ、探して絞った文を渡す", "答えが違うときは、渡した文に答えがあるかを、まず見る"],
+      model: "覚えさせるのではなく、質問といっしょに規程を渡して、その場で読ませます。量が少なければ貼るか、プロジェクトなどに入れておき、多ければ、質問のたびに探して、関係のある所だけを渡します。答えが違うときは、まず、渡した文に答えがあるかを見ます。",
     },
 
     sources: [
       { t: "Lewis ほか（2020）, Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks（RAGという名前を広めた論文）", u: "https://arxiv.org/abs/2005.11401" },
-      { t: "Anthropic（2024）, Introducing Contextual Retrieval（2つの探し方の併用と、再順位付けの効果）", u: "https://www.anthropic.com/research/contextual-retrieval" },
-      { t: "OpenAI, Retrieval（文書を分ける大きさと重なりの既定値）", u: "https://developers.openai.com/api/docs/guides/retrieval" },
-      { t: "Thakur ほか（2021）, BEIR（探し方を広く比べた評価。再現率の定義）", u: "https://arxiv.org/abs/2104.08663" },
-      { t: "Barnett ほか（2024）, Seven Failure Points When Engineering a Retrieval Augmented Generation System", u: "https://arxiv.org/abs/2401.05856v1" },
+      { t: "Anthropic（2024）, Introducing Contextual Retrieval（型番の取りこぼしと、2つの検索の併用、並べ直しの効果）", u: "https://www.anthropic.com/research/contextual-retrieval" },
+      { t: "Thakur ほか（2021）, BEIR（検索の方法を広く比べた評価。再現率の定義）", u: "https://arxiv.org/abs/2104.08663" },
       { t: "Li ほか（2024）, Retrieval Augmented Generation or Long-Context LLMs?（丸ごと渡す方法との比較）", u: "https://arxiv.org/abs/2407.16833" },
-      { t: "Li ほか（2025）, LaRA: Benchmarking Retrieval-Augmented Generation and Long-Context LLMs（モデルと長さで結果が変わる）", u: "https://arxiv.org/abs/2502.09977" },
-      { t: "Edge ほか（2024）, From Local to Global: A Graph RAG Approach to Query-Focused Summarization", u: "https://arxiv.org/abs/2404.16130" },
-      { t: "Han ほか（2025）, RAG vs. GraphRAG: A Systematic Evaluation and Key Insights（質問の種類で強さが変わる）", u: "https://arxiv.org/abs/2502.11371" },
-      { t: "Magesh ほか（2024）, Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools", u: "https://arxiv.org/abs/2405.20362" },
+      { t: "Li ほか（2025）, LaRA（モデルと長さで、優劣が入れかわること）", u: "https://arxiv.org/abs/2502.09977" },
+      { t: "Chroma（2025）, Context Rot（18のモデルで、渡す長さの影響を調べた報告）", u: "https://www.trychroma.com/research/context-rot" },
+      { t: "Barnett ほか（2024）, Seven Failure Points When Engineering a Retrieval Augmented Generation System（失敗の7つの分け方）", u: "https://arxiv.org/abs/2401.05856v1" },
+      { t: "Magesh ほか（2024）, Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools（法律調査の製品の評価）", u: "https://arxiv.org/abs/2405.20362" },
+      { t: "Anthropic, プロジェクトの作り方と使い方（資料が、中のすべての会話で使われること）", u: "https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects" },
+      { t: "Anthropic, プロジェクトのRAG（資料が増えると、自動で切りかわること）", u: "https://support.claude.com/en/articles/11473015-retrieval-augmented-generation-rag-for-projects" },
+      { t: "Anthropic, Web search tool（検索の結果が、モデルに渡されること）", u: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool" },
     ],
   });
+
+  /** 1節のまとめの図: 渡し方3つ。左ほど少なく、右ほど多い。プロンプトに入る枚数は、右でも少ない */
+  function ways() {
+    const W = 104, P = M.pen("rag-ways"), one = (pile, n) => s("svg.l-rag-art", { viewBox: `0 0 ${W} 122`, width: W, height: 122, "aria-hidden": "true", focusable: "false" }, pile, M.stroke(P.arrow(W / 2, 65, W / 2, 82, 7), "ai"), s("rect.frame", { x: 1.5, y: 87, width: W - 3, height: 33.5, rx: 3 }), Array.from({ length: n }, (_, i) => leaf(8 + i * 15.5, 94, 12.5, 19, "on")), leaf(W - 23, 94, 15, 19, "ask"));
+    return [
+      one(leaf(44, 38, 16, 22, "on"), 1),
+      one([s("path.fold", { d: "M14 60V24h24l6 7h46v29z" }), [0, 1, 2, 3].map((i) => leaf(21 + i * 16, 36, 13, 19, "on"))], 4),
+      one(Array.from({ length: 32 }, (_, i) => leaf(3 + (i % 8) * 12.4, 1 + Math.floor(i / 8) * 15.4, 10, 13, [10, 13, 27].includes(i) ? "on" : "")), 3),
+      F.cap("その場で貼る"), F.cap("入れておく"), F.cap("探して絞る"),
+    ];
+  }
+
+  /** 2節のまとめの図: 正しい文の順位の動き。左から、キーワード検索・ベクトル検索・合わせた順位 */
+  function ladders() {
+    const art = (at) => { const X = [44, 132, 220], y = (r) => 10 + (r - 1) * 6.4; return s("svg.l-rag-ladder", { viewBox: "0 0 264 59", "aria-hidden": "true", focusable: "false" }, X.map((x, k) => [Array.from({ length: 7 }, (_, i) => s("line.b", { x1: x - 21, x2: x + 21, y1: y(i + 1), y2: y(i + 1) })), s("rect.r", { x: x - 22, y: y(at[k]) - 9.5, width: 44, height: 19, rx: 3 }), s("text", { x, y: y(at[k]) + 5.8 }, at[k] + "位")]), [0, 1].map((k) => s("path.l", { d: `M${X[k] + 27} ${y(at[k])}L${X[k + 1] - 27} ${y(at[k + 1])}` }))); };
+    return h("div.l-rag-ladders", { role: "img", "aria-label": "正しい文の順位の図。言い方が違うときは、キーワード検索で7位、ベクトル検索で1位、合わせると1位。名前が似ているときは、キーワード検索で1位、ベクトル検索で2位、合わせると1位" },
+      h("div.heads", F.cap("キーワード"), F.cap("ベクトル"), F.cap("合わせる")), h("span.f-cap", "言い方が", h("br"), "違う"), art([7, 1, 1]), h("span.f-cap", "名前が", h("br"), "似ている"), art([1, 2, 1]));
+  }
+
+  /** 3節のまとめの図: 1件・3件・10件の64マス */
+  function three() {
+    const one = (x) => { const c = cells(8); c.set(x); return c.el; };
+    return h("div.l-rag-three", { role: "img", "aria-label": "件数ごとの64問の図。1件では正解37問で、27問は正しい文が入らなかった。3件では64問とも正解。10件では正解42問で、22問は読み落とした" },
+      [[1, "入らない"], [3, "ちょうどよい"], [10, "読み落とす"]].map(([k, t]) => { const x = COUNTS.first[k - 1]; return h("div.l-rag-pane", h("span.f-cap", `${k}件　`, h("b", x[0]), "問"), one(x), F.cap(t)); }));
+  }
+
+  /** 4節のまとめの図: 糸が切れる所と、そこの直し方。左から、記録にない・10件に入らない・渡したのに読めていない */
+  function cuts() {
+    const sheet = (x, y, w, hh) => `M${x} ${y}h${w}v${hh}h${-w}z`, one = (at) => {
+      const dots = Array.from({ length: 6 }, (_, i) => (i === 3 ? "" : sheet(12 + i * 13, 13, 9, 12))).join(""), rung = at === 1 ? 79 : 56, bars = [0, 1, 2, 3, 4].map((i) => (i === 0 && at === 2 ? "" : sheet(18 + i * 12, 121, 8, 9) + sheet(18 + i * 12, 117 - [6, 4, 7, 4, 10][i], 8, [6, 4, 7, 4, 10][i]))).join("");
+      return s("svg", { viewBox: "0 0 100 134", preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true", focusable: "false" }, [0, 48, 96].map((y, i) => s("rect.band", { class: i === at ? "on" : null, x: 1, y: y + 0.5, width: 98, height: 37, rx: 4 })),
+        s("path.dots", { d: dots }), s("path", { class: at ? "red" : "hole", d: sheet(50, 12, 11, 14) }),
+        s("rect.gate", { x: 26, y: 51.5, width: 48, height: 21.5, rx: 2 }), s("path.rungs", { d: [56, 62, 68, 79].filter((y) => !at || y !== rung).map((y) => `M31 ${y}h38`).join("") }), at > 0 && s("path.line", { d: `M31 ${rung}h38`, style: { strokeWidth: 5 } }),
+        s("path.dots", { d: bars }), at === 2 && s("path.red", { d: sheet(18, 121, 8, 9) + sheet(18, 115, 8, 2) }),
+        at > 0 && s("path.line", { d: `M55.5 24C55.5 44 80 40 80 ${rung - 5}Q80 ${rung} 71 ${rung}` }), at === 2 && s("path.line", { d: "M29 56Q18 56 18 64C18 92 22 92 22 111" }));
+    };
+    return h("div.l-rag-cuts", { role: "img", "aria-label": "糸が切れる所と、直し方の図。記録に文がないときは、書き足す。渡す件数に入らないときは、2つを合わせて探す。渡したのに読めていないときは、質問の近くへ動かす" },
+      h("div.names", h("span", "記録"), h("span", "探す"), h("span", "読む")), [0, 1, 2].map(one), h("span"), F.cap("書き足す"), F.cap("合わせて探す"), F.cap("質問の近くへ"));
+  }
 })((globalThis.Mame ??= {}));
