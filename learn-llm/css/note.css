@@ -341,9 +341,10 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-mine:empty { display: none; }
 .card-mine { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .card-mine i { font-style: normal; font-weight: 700; color: var(--ai); }
+@media (min-width: 700px) { .card-mine { display: none; } } /* 広い画面では、選んだ札が藍のまま下に残る */
 .card-text { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .card-title { font: 600 var(--fs-title)/1.32 var(--head); text-wrap: wrap; }
-.card-q { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); text-wrap: balance; }
+.card-q { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); text-wrap: balance; word-break: auto-phrase; }
 .card-say { font: 600 var(--fs-say)/1.62 var(--head); word-break: auto-phrase; text-wrap: wrap; }
 .card-say:focus { outline: none; }
 .card-say .term { border-bottom-width: 2px; }
@@ -428,7 +429,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
   .deck-map { font-size: 0; gap: 0; padding: 0 12px; }
   /* 左に舞台、右にカード。舞台の大きさは変えず、図はその中で形を変える */
   .deck-main { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto; grid-template-areas: "stage side"; gap: 0 16px; align-items: start; width: 100%; max-width: 1080px; margin: 0 auto; padding: 14px 16px 20px; }
-  .deck-stage { padding: 0; min-height: min(calc(100dvh - 96px), 680px); }
+  .deck-stage { padding: 0; min-height: min(calc(100dvh - 96px), 560px); }
   .deck[data-kind="got"] .deck-stage { min-height: 0; } /* まとめの図は小さいので、紙も図の大きさに合わせる */
   .stage-sheet { padding: 22px 16px 20px; }
   /* カードとボタンは、同じ縦の列に重ねて置き、いっしょに貼り付く。ボタンは、カードの高さだけ下へずらす。カードが長くて入りきらないときは、画面の下で止める (--end は .deck-main の下の余白と同じ) */
@@ -462,6 +463,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
   .deck-rail h3 { margin-top: 4px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
   .deck-rail ol { display: grid; gap: 2px; margin: 0 -8px; }
   .deck-rail a { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 8px; align-items: center; min-height: 44px; padding: 5px 8px; border-radius: var(--wob-s); color: var(--ink); text-decoration: none; }
+  .deck-rail a, .deck-rail li { word-break: auto-phrase; }
   .deck-rail a:hover { background: var(--wash); }
   .deck-rail a b { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--pencil2); border-radius: 50%; font: 600 var(--fs-tick)/1 var(--head); }
   .deck-rail a small { grid-column: 2; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); }
