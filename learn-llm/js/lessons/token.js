@@ -40,6 +40,7 @@
   /* 紙は画面に貼り付くので、貼り付かない位置で測り、el が画面の上から y の所に来るまでページを戻す */
   const back = (el, y, behavior) => {
     const paper = el.closest(".paper");
+    if (!paper) return;
     paper.style.position = "static";
     const d = el.getBoundingClientRect().top - y;
     paper.style.position = "";
@@ -49,6 +50,7 @@
   const still = (el, change) => {
     const paper = el.closest(".paper"), top = () => el.getBoundingClientRect().top, was = top();
     change();
+    if (!paper) return;
     paper.style.setProperty("--paper-h", paper.offsetHeight + "px");
     if (top() < was - 1) back(el, was, "instant");
   };
