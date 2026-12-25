@@ -15,13 +15,13 @@ const M = globalThis.Mame, defs = {};
 M.lesson = (id, def) => { defs[id] = def; };
 M.css = () => {}; // 見た目は、ここでは確かめない
 const JA = "[\\u3041-\\u30ff\\u3400-\\u9fff]";
-const DONE = /\bdone\(\s*(["'`])([^"'`]+)\1/g; // 課題に丸を付ける呼び出し
+const DONE = /\bdone\(\s*(["'`])([^"'`]+)\1/g; // めあてに丸を付ける呼び出し
 const strip = (t) => t.replace(/\[\[(?:ch|no):([\w-]+)\]\]/g, (_, id) => M.ch(id)).replace(/\[\[[\w-]+\|([^\]]+)\]\]/g, "$1").replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " ");
 
 /** その章で画面に出る固定の文を、場所の名前つきで集める (実験の中の文は含まない) */
 const texts = (d) => [
   ...d.goals.map((t) => ["goals", t]),
-  ...d.steps.flatMap((s) => [["title", s.title], ["labTitle", s.labTitle], ["text", s.text], ["point", s.point], ["more", s.more && s.more.title + s.more.html], ...(s.tasks || []).map((t) => ["task", t.text]), ["figure", s.figure], ...(s.cards || []).flatMap((c) => [["say", c.say], ["sub", c.sub], ["big", c.big?.t], ["work", c.work], ...(c.options || []).map((o) => ["option", o]), ...(c.goals || []).map((g) => ["goal", g.t])])].map(([k, t]) => [`${s.id}/${k}`, t])),
+  ...d.steps.flatMap((s) => [["title", s.title], ["more", s.more && s.more.title + s.more.html], ["figure", s.figure], ...s.cards.flatMap((c) => [["say", c.say], ["sub", c.sub], ["big", c.big?.t], ["work", c.work], ...(c.options || []).map((o) => ["option", o]), ...(c.goals || []).map((g) => ["goal", g.t])])].map(([k, t]) => [`${s.id}/${k}`, t])),
   ...d.quiz.flatMap((q) => [q.q, q.why, ...(q.options || []).flatMap((o) => [o.t, o.why]), ...(q.items || []).flatMap((i) => (typeof i === "string" ? [i] : [i.t, i.why])), ...(q.bins || [])].map((t) => [`quiz ${q.id}`, t])),
   ...(d.tomorrow || []).map((t) => ["tomorrow", t]), ["explain", d.explain.prompt], ["explain", d.explain.model], ...d.explain.points.map((t) => ["explain", t]), ...(d.sources || []).map((s) => ["sources", s.t]),
 ].filter(([, t]) => t);
@@ -66,11 +66,10 @@ test("同じ言葉を、章によって違う書き方にしていない", () =>
 
 /** 見える字数。用語や章の印は、表示されるときの長さで数える */
 const len = (t) => [...strip(t || "").replace(/\s+/g, "")].length;
-/** 新しい形の節 (舞台が1つと、カードが1枚ずつ) の決まり。上限は js/app/deck.js の説明書きと同じ */
-function newStep(s, whole) {
+/** 節 (舞台が1つと、カードが1枚ずつ) の決まり。上限は js/app/deck.js の説明書きと同じ */
+function checkStep(s, whole) {
   const max = (what, t, n) => assert.ok(len(t) <= n, `${s.id}: ${what}が${len(t)}字 (${n}字まで) 「${strip(t || "")}」`);
   assert.ok(s.title && s.figure && typeof s.scene === "function", `${s.id}: 題・図の名前・舞台のどれかがない`);
-  assert.ok(!s.text && !s.tasks && !s.point, `${s.id}: もとの形の欄が残っている`);
   max("題", s.title, 18);
   const c = s.cards, kinds = c.map((x) => x.kind);
   assert.ok(c.length >= 4 && c.length <= 7, `${s.id}: カードの数 ${c.length}`);
@@ -111,27 +110,21 @@ for (const { id, title } of M.flat) {
     const d = defs[id];
     assert.ok(d, "M.lesson で登録されていない");
     assert.equal(d.goals.length, 3, "めあては3つ");
-    const whole = readFileSync(join(js, "lessons", id + ".js"), "utf8"), fresh = d.steps.some((s) => s.cards);
+    const whole = readFileSync(join(js, "lessons", id + ".js"), "utf8");
     assert.ok(d.steps.length >= 3 && d.steps.length <= 6, `節の数 ${d.steps.length}`);
     const uniq = (a, what) => assert.equal(new Set(a).size, a.length, what + "が重なっている");
     uniq(d.steps.map((s) => s.id), "節の id");
     assert.equal(d.steps.length, M.meta(id).n, "course.js の節の数 (n) と、章の節の数が違う");
     for (const s of d.steps) {
       assert.match(s.id, /^[a-z0-9]+$/, "節の id");
-      if (s.cards) { newStep(s, whole); continue; }
-      assert.ok(s.title && s.text && s.point && typeof s.lab === "function", `${s.id}: 題・本文・要点・実験のどれかがない`);
-      assert.ok(s.tasks?.length >= 1 && s.tasks.length <= 4, `${s.id}: 課題の数`);
-      uniq(s.tasks.map((x) => x.id), `${s.id}: 課題の id `);
-      const src = s.lab.toString(), all = readFileSync(join(js, "lessons", id + ".js"), "utf8");
-      for (const x of s.tasks) assert.ok(new RegExp(`["'\`]${x.id}["'\`]`).test(src) || new RegExp(`done\\([^)]*${x.id}`).test(all) || new RegExp(`["'\`]${x.id}["'\`]`).test(all.replace(/tasks:\s*\[[\s\S]*?\n?\s*\]/g, "")), `${s.id}: 課題 ${x.id} に丸を付ける所が見当たらない`);
-      // 実験が丸を付ける番号は、その節の課題に実在する。打ち間違えると、丸が付かないまま気づけない
-      for (const [, , k] of src.matchAll(DONE)) assert.ok(s.tasks.some((x) => x.id === k), `${s.id}: done("${k}") の番号が、この節の課題にない`);
+      checkStep(s, whole);
     }
-    // 節の外に置いた共通の部品が付ける番号も、どこかの節の課題に実在する
-    for (const [, , k] of readFileSync(join(js, "lessons", id + ".js"), "utf8").matchAll(DONE)) assert.ok(d.steps.some((s) => (s.tasks || s.cards.flatMap((c) => c.goals || [])).some((x) => x.id === k)), `done("${k}") の番号が、どの節の課題にもない`);
-    if (fresh) { assert.equal(d.tomorrow?.length, 3, "「あす使うなら」は3行"); for (const t of d.tomorrow) assert.ok(len(t) <= 44, `あす使うなら ${len(t)}字 「${t}」`); }
+    // 節の外に置いた共通の部品が付ける番号も、どこかの節のめあてに実在する
+    for (const [, , k] of whole.matchAll(DONE)) assert.ok(d.steps.some((s) => s.cards.some((c) => c.goals?.some((x) => x.id === k))), `done("${k}") の番号が、どの節のめあてにもない`);
+    assert.equal(d.tomorrow?.length, 3, "「あす使うなら」は3行");
+    for (const t of d.tomorrow) assert.ok(len(t) <= 44, `あす使うなら ${len(t)}字 「${t}」`);
     assert.equal(d.quiz.length, 4, "確認テストは4問");
-    if (fresh) assert.ok(d.quiz.some((q) => q.type === "tap" || q.fig), "図を見て答える問題 (type: \"tap\" か fig) が1問もない");
+    assert.ok(d.quiz.some((q) => q.type === "tap" || q.fig), "図を見て答える問題 (type: \"tap\" か fig) が1問もない");
     uniq(d.quiz.map((q) => q.id), "問題の id");
     assert.ok(new Set(d.quiz.map((q) => q.type || "choice")).size >= 2, "問題の型が1種類しかない");
     for (const q of d.quiz) {

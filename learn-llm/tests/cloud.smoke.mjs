@@ -544,7 +544,7 @@ const TESTS = {
       const open = await hold(p, /data\/w-/);
       await p.reload({ waitUntil: "commit" });
       await box(p).waitFor({ timeout: 5000 }); // 豆LLMが届く前に、引き出しが戻る
-      assert.deepEqual([await p.locator(":is(.lab, .stage-body) .loading").count(), await box(p).inputValue()], [1, "前に打ちかけた質問"]);
+      assert.deepEqual([await p.locator(".stage-body .loading").count(), await box(p).inputValue()], [1, "前に打ちかけた質問"]);
       await box(p).fill("いま打っている質問");
       open();
       await ready(p);

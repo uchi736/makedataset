@@ -1,5 +1,5 @@
-/* 赤青鉛筆の図解ノート。第2版の見た目の決まり。app.css のあとに読む。
-   app.css は、もとの形の節と、まだ作り直していない画面のために残してある。
+/* 赤青鉛筆の図解ノートの、見た目の決まりと、章の画面。app.css のあとに読む。
+   app.css は、色と、入力や表などの土台の部品。
 
    色  藍 (--ai)       学ぶ人やアプリが渡すもの・動かすもの。押せる所
        朱 (--shu)      モデルが返すもの、モデルの中身。それと先生の丸つけ
@@ -391,10 +391,6 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .deck-go.back { padding: 0; border-color: var(--pencil2); background: var(--sheet); color: var(--ink); }
 .deck-go.back:hover:not(:disabled) { background: var(--wash); }
 .deck-skip { grid-column: 1 / -1; justify-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ai); font-size: var(--fs-tick); text-decoration: underline; text-underline-offset: 4px; }
-/* もとの形の節: やることを1つずつカードの文に出すので、めあては丸だけを並べる */
-.deck[data-old] .card-goals li > span:not(.sr) { display: none; }
-.deck[data-old] .card-goals { gap: 0 4px; margin-left: auto; }
-.deck[data-old] .stage-sheet > .stage-body > .lab { min-width: 0; }
 .card-got:focus { outline: none; }
 /* 狭い画面: カードを薄くして、図を隠さない。文の場所は1つ。結果が出たら、問いや指示と入れかわる */
 @media (max-width: 699px) {

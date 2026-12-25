@@ -41,11 +41,6 @@
     return { el: h("div.field", label && h("span.field-label", label), group), get value() { return cur; }, set: (v, fire = false) => pick(v, fire) };
   };
 
-  ui.toggle = ({ label, value = false, onChange = () => {} }) => {
-    const box = h("input", { type: "checkbox", role: "switch", checked: value, onchange: () => onChange(box.checked) });
-    return { el: h("label.toggle", box, h("span.knob"), h("span", label)), get value() { return box.checked; }, set(v, fire = false) { box.checked = v; if (fire) onChange(v); } };
-  };
-
   ui.select = ({ label, options, value, onChange = () => {} }) => {
     const key = id("se"), opts = options.map((o) => (typeof o === "object" ? o : { v: o, t: String(o) }));
     const sel = h("select", { id: key, onchange: () => onChange(opts[sel.selectedIndex].v) }, opts.map((o) => h("option", { selected: o.v === value }, o.t)));
@@ -60,8 +55,6 @@
 
   /** 操作の部品を横に並べる (狭ければ折り返す) */
   ui.row = (...kids) => h("div.row", kids.map((k) => (k && k.el) || k));
-  ui.group = (title, ...kids) => h("div.group", title && h("h4", title), kids.map((k) => (k && k.el) || k));
-  ui.note = (...t) => h("p.note", t);
   /** 数の読み取り: 名前・値・ひとこと */
   ui.stat = (label, value, note) => {
     const v = h("strong", value), n = h("span.stat-note", note || "");
@@ -87,57 +80,6 @@
     const style = weights ? { "--w": (w * 100).toFixed(1) + "%" } : null;
     return onPick ? h("button.chip", { type: "button", class: cls, style, "aria-pressed": i === active, onclick: (e) => keepFocus(e.currentTarget, i, () => onPick(i)) }, body) : h("span.chip", { class: cls, style }, body);
   }));
-
-  /* ------------------------------------------------ 確率の棒 */
-
-  /** 棒の並び。update(rows) で差し替えると、同じ名前の棒は長さだけが動く。
-      rows: [{label, value, note, hot, ghost, onClick}] ghost は比べる相手の値 (細い印) */
-  ui.bars = ({ rows = [], max = 1, show = (v) => fmt.pct(v), color = "shu", label, empty } = {}) => {
-    const el = h("div.bars", { class: color, role: "list", "aria-label": label }), live = new Map();
-    let top = max;
-    const make = (r) => {
-      const name = h("span.bar-name", h("span", r.label)), fill = h("i"), ghost = h("b", { hidden: true }), val = h("span.bar-val"), note = h("span.bar-note");
-      const row = h(r.onClick ? "button.bar" : "div.bar", { type: r.onClick ? "button" : null, role: r.onClick ? null : "listitem", onclick: () => row.data.onClick?.(row.data) }, name, h("span.bar-track", fill, ghost), val, note);
-      row.set = (x) => {
-        row.data = x;
-        fill.style.width = Math.min(100, (x.value / top) * 100) + "%";
-        ghost.hidden = x.ghost == null || x.ghost / top < 0.004; // 0に重なる印は、かえって読みにくい
-        if (x.ghost != null) ghost.style.left = Math.min(100, (x.ghost / top) * 100) + "%";
-        val.textContent = show(x.value);
-        note.textContent = x.note || "";
-        note.hidden = !x.note;
-        row.classList.toggle("hot", !!x.hot);
-        row.classList.toggle("dim", !!x.dim);
-        if (x.onClick) row.setAttribute("aria-label", `${x.label} ${show(x.value)}`);
-      };
-      return row;
-    };
-    const update = (next, o = {}) => {
-      if (o.max) top = o.max;
-      const seen = new Set(), order = next.map((r) => {
-        const k = (r.onClick ? "b:" : "d:") + (r.key ?? r.label);
-        seen.add(k);
-        if (!live.has(k)) live.set(k, make(r));
-        live.get(k).set(r);
-        return live.get(k);
-      });
-      for (const [k, v] of live) if (!seen.has(k)) { v.remove(); live.delete(k); }
-      const had = document.activeElement;
-      order.forEach((r, i) => { if (el.children[i] !== r) el.insertBefore(r, el.children[i] || null); });
-      if (had && had !== document.activeElement && el.contains(had)) had.focus({ preventScroll: true });
-      if (!next.length && empty) put(el, h("p.note", empty)); else el.querySelector(":scope > .note")?.remove();
-    };
-    update(rows);
-    return { el, update };
-  };
-
-  /** 次のトークンの確率を棒で見せる。よく使うので専用に用意する */
-  ui.nextBars = ({ tok, n = 8, onPick, label = "次に来るトークンの確率" } = {}) => {
-    const b = ui.bars({ label });
-    return { el: b.el, update(probs, o = {}) {
-      b.update(M.top(probs, o.n || n).map(({ id: i, p }) => ({ key: i, label: tok.vocab[i], value: p, ghost: o.ghost ? o.ghost[i] : null, hot: o.hot === i, dim: o.dim && o.dim(i), onClick: onPick ? () => onPick(i, p) : null })), { max: o.max || Math.max(0.5, ...Array.from(probs)) });
-    } };
-  };
 
   /* ------------------------------------------------ 吹き出し */
 
@@ -289,160 +231,6 @@
   };
 
   ui.table = (head, rows) => h("table", h("thead", h("tr", head.map((c) => h("th", c)))), h("tbody", rows.map((r) => h("tr", r.map((c, i) => h(i ? "td" : "th", c))))));
-
-  /* ------------------------------------------------ 濃淡の図 */
-
-  const rgb = (c) => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).join(" ");
-  /** 数の並びを1マスずつ塗る。cells: rows×cols の Float32Array か (r,c)=>値。
-      signed: 正を朱、負を藍で塗り分ける。onPick(r,c) で押せる。tip(r,c) は吹き出しの中身 */
-  ui.heat = ({ rows, cols, get, max = 1, signed = false, cell, height, onPick, tip, label, tri = false }) => {
-    const cv = h("canvas", { role: "img", "aria-label": label || "濃淡の図" }), el = h("div.heat", { class: onPick ? "pickable" : null }, cv);
-    let spec = { rows, cols, get, max }, sel = null;
-    const draw = () => {
-      const W = el.clientWidth;
-      if (!W) return;
-      const { rows: R, cols: C } = spec, w = cell || W / C, k = height ? height / R : cell || w, dpr = Math.min(3, devicePixelRatio || 1);
-      cv.width = Math.round(w * C * dpr); cv.height = Math.round(k * R * dpr);
-      cv.style.width = w * C + "px"; cv.style.height = k * R + "px";
-      const g = cv.getContext("2d"), css = getComputedStyle(el), pos = rgb(css.color), neg = rgb(css.outlineColor), base = css.textDecorationColor;
-      g.scale(dpr, dpr);
-      const gap = Math.min(w, k) > 7 ? 1 : 0;
-      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-        if (tri && c > r) continue;
-        const v = spec.get(r, c), a = Math.min(1, Math.abs(v) / spec.max);
-        g.fillStyle = base; g.fillRect(c * w, r * k, w - gap, k - gap);
-        g.fillStyle = `rgb(${signed && v < 0 ? neg : pos} / ${a})`; g.fillRect(c * w, r * k, w - gap, k - gap);
-        if (sel && sel[0] === r && (sel[1] === c || sel[1] == null)) { g.strokeStyle = `rgb(${neg})`; g.lineWidth = 2; g.strokeRect(c * w + 1, r * k + 1, w - 2 - gap, k - 2 - gap); }
-      }
-    };
-    const at = (e) => { const b = cv.getBoundingClientRect(), c = Math.floor(((e.clientX - b.left) / b.width) * spec.cols), r = Math.floor(((e.clientY - b.top) / b.height) * spec.rows); return r >= 0 && c >= 0 && r < spec.rows && c < spec.cols && !(tri && c > r) ? [r, c] : null; };
-    if (tip) { cv.addEventListener("pointermove", (e) => { const p = at(e); p ? ui.tip.show(e.clientX, e.clientY, tip(...p)) : ui.tip.hide(); }); cv.addEventListener("pointerleave", ui.tip.hide); }
-    if (onPick) cv.addEventListener("click", (e) => { const p = at(e); if (p) onPick(...p); });
-    const ro = new ResizeObserver(draw);
-    ro.observe(el);
-    themeDraws.add(new WeakRef(draw));
-    el._draw = draw;
-    return { el, update(next = {}) { spec = { ...spec, ...next }; if ("sel" in next) sel = next.sel; draw(); } };
-  };
-  // 明暗が切り替わったら、濃淡の図を塗り直す
-  const themeDraws = new Set();
-  const repaint = () => { for (const r of themeDraws) { const f = r.deref(); f ? f() : themeDraws.delete(r); } };
-  new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
-
-  /* ------------------------------------------------ 動かし続ける */
-
-  /** 段階の流れ。set(i) でいまの段階を示す (-1 で消す)。loop: 真なら最後から最初へ戻る印を付ける */
-  ui.phases = (names, { loop = false, label = "いまの段階" } = {}) => {
-    const li = names.map((t) => h("li", h("span", t))), el = h("ol.phases", { class: loop ? "loop" : null, "aria-label": label }, li);
-    return { el, set(i) { li.forEach((x, k) => { x.classList.toggle("on", k === i); x.toggleAttribute("aria-current", k === i); }); } };
-  };
-
-  /** くり返し実行する「続ける／止める」ボタン。step() が false を返すか、画面から外れると止まる */
-  ui.player = ({ start = "続けて動かす", stop = "止める", step, delay = 250, kind = "main", onState = () => {} }) => {
-    let on = false, run = 0, last = Promise.resolve();
-    const once = (f = step) => (last = last.catch(() => {}).then(f)); // 前の回が終わってから次を始める。止めてすぐ動かしても、2つが重ならない
-    const btn = ui.button(start, () => (on ? halt() : go()), { kind });
-    const paint = () => { btn.textContent = on ? stop : start; btn.setAttribute("aria-pressed", on); onState(on); };
-    const halt = () => { on = false; run++; paint(); };
-    const go = async () => {
-      const me = ++run;
-      on = true; paint();
-      try {
-        while (on && me === run && btn.isConnected) {
-          if ((await once(() => me === run && step())) === false || me !== run) break;
-          const d = typeof delay === "function" ? delay() : delay;
-          await (d ? M.sleep(d) : M.frame());
-        }
-      } finally { if (me === run) { on = false; paint(); } }
-    };
-    return { el: btn, go, halt, once, get on() { return on; } };
-  };
-
-  /** 予想してから確かめる。選ぶまで reveal は出ない */
-  ui.guess = ({ q, options, reveal, onPick = () => {} }) => {
-    const out = h("p.guess-out", { hidden: true, tabindex: "-1" });
-    const btns = options.map((o, i) => ui.button(o, () => {
-      const had = btns.includes(document.activeElement);
-      btns.forEach((b, j) => { b.disabled = true; b.classList.toggle("chosen", j === i); });
-      put(out, typeof reveal === "function" ? reveal(i) : reveal || "");
-      out.hidden = !out.textContent;
-      if (had && !out.hidden) out.focus({ preventScroll: true }); // 押せなくなったボタンから、結果の文へ移す
-      onPick(i);
-    }, { kind: "sub" }));
-    return h("div.guess", h("p.guess-q", h("span.guess-tag", "予想"), q), h("div.row", btns), out);
-  };
-
-  /** 内訳を1本の積み上げ棒と一覧で見せる。parts: [{label, value, color}] (color を省くと c1〜c4 の順。5つ目からは muted)
-      max: 右端の値 (省くと、合計と基準の大きいほう) / refs: [{value, label}] 基準の縦線 / share: 偽なら割合を出さない */
-  ui.parts = ({ parts = [], max, refs = [], show = (v) => fmt.num(v), share = true, label = "内訳" } = {}) => {
-    const bar = h("div.parts-bar", { role: "img" }), list = h("ul.parts-list"), el = h("div.parts", bar, list), live = new Map();
-    let o = { parts, max, refs };
-    const draw = () => {
-      const sum = o.parts.reduce((t, p) => t + p.value, 0) || 1, top = o.max ?? Math.max(sum, ...o.refs.map((r) => r.value));
-      const color = (p, i) => `var(--${p.color || ["c1", "c2", "c3", "c4"][i] || "muted"})`;
-      for (const [k, v] of live) if (!o.parts.some((p) => p.label === k)) { v.remove(); live.delete(k); }
-      o.parts.forEach((p, i) => {
-        if (!live.has(p.label)) live.set(p.label, bar.appendChild(h("i")));
-        const seg = live.get(p.label);
-        seg.style.width = (p.value / top) * 100 + "%"; seg.style.background = color(p, i); seg.hidden = !(p.value > 0);
-      });
-      bar.querySelectorAll("b").forEach((b) => b.remove());
-      for (const r of o.refs) { const at = (r.value / top) * 100; bar.append(h("b", { class: at > 60 ? "right" : null, style: { left: at + "%" } }, h("span", r.label))); }
-      el.classList.toggle("has-ref", !!o.refs.length);
-      bar.setAttribute("aria-label", `${label}: ` + o.parts.map((p) => `${p.label} ${show(p.value)}`).join("、"));
-      put(list, o.parts.map((p, i) => h("li", h("i", { style: { background: color(p, i) } }), h("span", p.label), h("b", show(p.value)), share && h("span.share", fmt.pct(p.value / sum, 0)))));
-    };
-    draw();
-    return { el, update(next) { o = { ...o, ...next }; draw(); } };
-  };
-
-  /** 場面ごとに1つ選び、その場で丸つけする。cases: [{t, ok, why, options}]
-      ok: 正しい選択肢の番号 (いくつもあれば並び) / why: 理由の文か、選択肢ごとの文の並び
-      options: 共通の選択肢 / onDone: すべて正しく選べたときに1度だけ呼ぶ */
-  ui.cases = ({ cases, options, onDone = () => {} }) => {
-    const right = new Set(), count = h("p.note", { role: "status", hidden: true });
-    const paint = () => { count.hidden = cases.length < 2; count.textContent = right.size === cases.length ? "すべて選べました。" : `${cases.length}つのうち${right.size}つに丸が付きました。`; };
-    const rows = cases.map((c, i) => {
-      const opts = c.options || options, oks = [c.ok].flat(), mark = h("span.case-mark"), why = h("p.case-why", { "aria-live": "polite", hidden: true });
-      const pick = ui.seg({ label: c.t, none: true, once: true, options: opts.map((t, v) => ({ v, t })), onChange: (v) => {
-        const ok = oks.includes(v), was = right.size;
-        put(mark, M.mark(ok, 34));
-        why.textContent = (Array.isArray(c.why) ? c.why[v] : c.why) || ""; why.hidden = !why.textContent;
-        ok ? right.add(i) : right.delete(i);
-        paint();
-        if (right.size === cases.length && was < cases.length) onDone();
-      } });
-      return h("li.case", h("p.case-t", c.t), mark, pick.el.querySelector(".seg"), why);
-    });
-    return h("div.group", h("ol.cases", rows), count);
-  };
-
-  /** 会話の吹き出し。turns: [{who, text, off, note}]
-      who: "me"=利用者 (右・藍) / "it"=モデル (左・朱) / "sys"=全体への指示 / "app"=アプリや道具
-      off: 真なら薄くする (窓からこぼれた発言など) / name: 出す名前を変える */
-  const WHO = { me: "利用者", it: "モデル", sys: "全体への指示", app: "アプリ" };
-  ui.talk = ({ turns = [], label = "会話" } = {}) => {
-    const el = h("ol.turns", { "aria-label": label });
-    const update = (next) => put(el, next.map((t) => h("li", { class: `turn ${t.who}${t.off ? " off" : ""}` }, h("span.turn-who", t.name || WHO[t.who]), h("p", t.text), t.note && h("span.turn-note", t.note))));
-    update(turns);
-    return { el, update };
-  };
-
-  /** 決まった形の書類 (フィールドの名前と値)。道具の依頼や、型を守った出力に使う。
-      rows: [{k, v, by}]  by: "it"=モデルが書いた値 (朱) / "me"=利用者が書いた値 (藍) / 省くと、決まりで入る値 */
-  ui.fields = ({ title, rows = [] } = {}) => {
-    const list = h("dl"), head = h("p.fields-title", title), el = h("div.fields", title && head, list);
-    const update = (next, t) => { if (t) head.textContent = t; put(list, next.map((r) => [h("dt", r.k), h("dd", { class: r.by }, h("span", r.v))])); };
-    update(rows);
-    return { el, update };
-  };
-
-  /** 時間のかかる計算の進み具合。set(0〜1, ひとこと)。1 になると消える */
-  ui.meter = () => {
-    const bar = h("i"), text = h("span"), track = h("span.meter-track", { role: "progressbar", "aria-label": "進み具合", "aria-valuemin": 0, "aria-valuemax": 100 }, bar), el = h("div.meter", { hidden: true }, track, text);
-    return { el, set(r, t) { el.hidden = r >= 1; bar.style.width = r * 100 + "%"; track.setAttribute("aria-valuenow", Math.round(r * 100)); if (t != null) text.textContent = t; } };
-  };
 
   /** 読み込み中の表示を出しながら待つ */
   ui.wait = async (root, promise, text = "モデルを読み込んでいます") => {

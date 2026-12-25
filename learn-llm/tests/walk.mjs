@@ -1,6 +1,6 @@
 // 使い方: node learn-llm/tests/walk.mjs [章のid[/節のid],…] [390x664,720x560]
 //   環境変数 SHOT=置き場所 … どのカードも、開いた直後・予想のあと・めあてのあとの画面を写真に残す / DARK=1 … 暗い画面で / CONTRAST=1 … 字と下地の明るさの差も測る (動きは減らす)
-// 新しい形の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
+// 全部の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
 //   ・スマホの高さでも、図がカードに隠れない / 横にはみ出さない / 小さすぎる字や押しにくい所がない
 //   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
 //   ・「さわる」のめあてが、手順どおりの操作で本当に済む (手順は tests/walk/<章>.mjs に書く)
@@ -40,7 +40,7 @@ async function walk(id, size, only) {
   p.on("pageerror", (e) => say("例外 " + e.message.slice(0, 200)));
   p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource|ERR_/.test(m.text())) say(`${m.type()} ${m.text().slice(0, 200)}`); });
   await p.goto(url);
-  const steps = await p.evaluate((x) => Mame.lessonDef(x).then((d) => d.steps.map((s) => s.cards && { id: s.id, cards: s.cards.map((c) => ({ kind: c.kind, goals: (c.goals || []).map((g) => g.id) })) })), id);
+  const steps = await p.evaluate((x) => Mame.lessonDef(x).then((d) => d.steps.map((s) => ({ id: s.id, cards: s.cards.map((c) => ({ kind: c.kind, goals: (c.goals || []).map((g) => g.id) })) }))), id);
   const open = async (k) => { await p.evaluate((h) => { Mame.store.reset(); location.hash = ""; return Mame.sleep(30).then(() => { location.hash = h; }); }, `l-${id}-${k}`); await p.waitForSelector(".deck-stage[data-ready]", { timeout: 20000 }).catch(() => say("図の準備が終わらない")); await p.waitForTimeout(250); };
   const next = () => p.evaluate(() => document.querySelector(".deck-go:not(.back)").click());
   for (const [k, s] of steps.entries()) {
@@ -108,8 +108,8 @@ async function walk(id, size, only) {
 try {
   const probe = await browser.newPage();
   await probe.goto(url);
-  // 新しい形の節を集め、節ごとに分けて、4つずつ同時に進む
-  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.map((s, k) => s.cards && [l.id, s.id, k]).filter(Boolean), () => [])))).then((x) => x.flat());
+  // 節ごとに分けて、4つずつ同時に進む
+  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.map((s, k) => [l.id, s.id, k]), () => [])))).then((x) => x.flat());
   await probe.close();
   const jobs = sizes.flatMap((z) => all.filter(([id, sec]) => !want || want.includes(id) || want.includes(`${id}/${sec}`)).map(([id, , k]) => [id, z, k]));
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 4, jobs.length) }, async () => { while (jobs.length) await walk(...jobs.shift()); }));
