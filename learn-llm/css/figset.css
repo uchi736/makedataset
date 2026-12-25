@@ -129,6 +129,7 @@ button.f-block:disabled { cursor: default; }
 .f-cells { display: block; width: 100%; height: auto; justify-self: center; touch-action: pan-y; }
 .f-cells[tabindex] { cursor: pointer; }
 .f-cells:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.f-cells:focus:not(:focus-visible) { outline: none; }
 .f-cells .c { stroke: var(--pencil2); stroke-width: 1; fill: color-mix(in srgb, var(--shu) calc(var(--v, 0) * 100%), var(--sheet)); transition: fill .3s; }
 .f-cells .c.ink { fill: color-mix(in srgb, var(--pencil) calc(var(--v, 0) * 70%), var(--sheet)); }
 .f-cells .c.oudo { fill: color-mix(in srgb, var(--oudo) calc(var(--v, 0) * 100%), var(--sheet)); }

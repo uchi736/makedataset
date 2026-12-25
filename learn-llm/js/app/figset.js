@@ -62,6 +62,7 @@
           bins: ["そのまま使う", "確かめて使う"],      2〜4個。1つ8字まで
           onSort: ({ card, i, bin, ok }) => {},       1枚入れるたびに。ctx.result で理由を伝える
           onEnd: (合っていた数, 全部の数) => {} });
+        desk.picks     入れた箱の番号の並び。desk.reset(並び) で、その続きから出し直せる (画面を行き来して戻ったとき)
         desk.reset() / desk.count 入れた数 / desk.right 合っていた数
         desk.fill()    全部を正しい箱に入れた、まとめの表を出す (「分かる」カードで使う) */
   fig.desk = ({ cards, bins, onSort = () => {}, onEnd = () => {} }) => {
@@ -86,9 +87,9 @@
       boxes[b].pile.append(maru(ok) || h("i"));
       if (put1.length === cards.length) { onSort({ card, i, bin: b, ok }); paint(); onEnd(put1.filter((x) => x.ok !== false).length, cards.length); } else { onSort({ card, i, bin: b, ok }); paint(true); }
     }
-    const reset = () => { put1 = []; boxes.forEach((b) => put(b.pile)); paint(); };
+    const reset = (was = []) => { put1 = was.map((b, k) => ({ bin: b, ok: good(cards[k], b) })); boxes.forEach((b) => put(b.pile)); put1.forEach((x) => boxes[x.bin].pile.append(maru(x.ok) || h("i"))); paint(); };
     reset();
-    return { el, reset, fill() { reset(); put1 = cards.map((c) => ({ bin: [c.bin ?? 0].flat()[0], ok: c.bin == null ? null : true })); put1.forEach((x) => boxes[x.bin].pile.append(maru(x.ok) || h("i"))); paint(); }, get count() { return put1.length; }, get right() { return put1.filter((x) => x.ok).length; } };
+    return { el, reset, fill() { reset(cards.map((c) => [c.bin ?? 0].flat()[0])); }, get picks() { return put1.map((x) => x.bin); }, get count() { return put1.length; }, get right() { return put1.filter((x) => x.ok).length; } };
   };
 
   /* ------------------------------------------------ 鉛筆の折れ線 */
@@ -124,14 +125,15 @@
       if (list.length > max) { const big = new Set([...list].sort((a, b) => b[1] - a[1]).slice(0, max - 1).map((x) => x[0])); const rest = list.filter((x) => !big.has(x[0])); list = [...list.filter((x) => big.has(x[0])), [`ほか${rest.length}種`, rest.reduce((a, x) => a + x[1], 0)]]; }
       const all = Math.max(1, ...list.map((x) => x[1]));
       el.style.setProperty("--dot", (all > 90 ? 5 : all > 40 ? 7 : 10) + "px");
-      put(el, list.map(([t, k]) => {
+      const now = list.map(([t, k]) => {
         if (!line.has(t)) line.set(t, make(t));
         const e = line.get(t);
         while (e.dots.children.length > k) e.dots.lastChild.remove();
         while (e.dots.children.length < k) e.dots.append(h("i"));
         e.val.textContent = k + unit; e.classList.toggle("hot", t === hot); e.setAttribute("aria-label", `${t} ${k}${unit}`);
         return e;
-      }));
+      });
+      if (now.length !== el.children.length || now.some((e, i) => e !== el.children[i])) put(el, now); // 並びが同じなら入れ直さない (入れ直すと、前の点まで動き直す)
     };
     const reset = (r = rows) => { n.clear(); line.clear(); hot = null; r.forEach((t) => n.set(t, 0)); paint(); };
     reset();

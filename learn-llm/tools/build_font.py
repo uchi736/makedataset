@@ -16,7 +16,7 @@ def chars():
     files = [ROOT / "index.html", *sorted((ROOT / "js").rglob("*.js"))]
     text = "".join(f.read_text(encoding="utf-8") for f in files)
     kana = "".join(map(chr, [*range(0x20, 0x7F), *range(0x3000, 0x3100), *range(0xFF01, 0xFF5F)]))
-    return sorted({c for c in text + kana if ord(c) >= 0x20})
+    return sorted({c for c in text + kana + "\u2013\u2212" if ord(c) >= 0x20})
 
 def main():
     from fontTools.ttLib import TTFont
@@ -34,6 +34,11 @@ def main():
         subprocess.run([sys.executable, "-m", "fontTools.subset", str(src), f"--text-file={listing}", f"--output-file={OUT}", "--flavor=woff2", "--layout-features=kern,palt,vert", "--no-hinting", "--desubroutinize"], check=True)
     finally:
         listing.unlink()
+    font = TTFont(OUT)  # もとの書体の「−」(U+2212) は、ハイフンと同じ短さで見落としやすい。少し長い「–」の形を当てる
+    for table in font["cmap"].tables:
+        if 0x2212 in table.cmap and 0x2013 in table.cmap:
+            table.cmap[0x2212] = table.cmap[0x2013]
+    font.save(OUT)
     print(f"{len(want)}字 → {OUT.stat().st_size / 1024:.0f} KB")
     return 0
 

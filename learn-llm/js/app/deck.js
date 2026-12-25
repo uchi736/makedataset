@@ -283,13 +283,14 @@
       if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
     }, { signal });
 
-    // カードの高さを知らせる。幅が広いとき、戻ると次へをカードのすぐ下に貼り付けるのに使う
+    // カードとボタンの高さを知らせる。幅が広いとき、戻ると次へを、カードのすぐ下 (入りきらなければ画面の下) に貼り付けるのに使う
     // 狭い画面では、実験の中の「見える所まで送る」処理が、カードの陰で止まらないように、下の余白も知らせる
     const page = document.documentElement.style, watch = new ResizeObserver(() => {
       root.style.setProperty("--card-h", card.offsetHeight + "px");
+      root.style.setProperty("--acts-h", nav.offsetHeight + "px");
       page.scrollPadding = matchMedia("(max-width: 699px)").matches ? `64px 0 ${card.offsetHeight + nav.offsetHeight + 8}px` : "80px 0 24px";
     });
-    watch.observe(card);
+    watch.observe(card); watch.observe(nav);
     signal.addEventListener("abort", () => { watch.disconnect(); page.scrollPadding = ""; }, { once: true });
 
     show(at);
