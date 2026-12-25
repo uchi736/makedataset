@@ -1,4 +1,5 @@
 // 使い方: node learn-llm/tests/walk.mjs [章のid[/節のid],…] [390x664,720x560]
+//   環境変数 SHOT=置き場所 … どのカードも、開いた直後・予想のあと・めあてのあとの画面を写真に残す / DARK=1 … 暗い画面で
 // 新しい形の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
 //   ・スマホの高さでも、図がカードに隠れない / 横にはみ出さない / 小さすぎる字や押しにくい所がない
 //   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
@@ -14,6 +15,7 @@ import { launch } from "./page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), want = process.argv[2]?.split(","), sizes = (process.argv[3] || "390x664,720x560").split(",").map((s) => s.split("x").map(Number));
 const { browser, url, stop } = await launch(), bad = [];
+const SHOT = process.env.SHOT, scheme = process.env.DARK ? "dark" : "light";
 let cards = 0, done = 0;
 
 /** いまの画面を測る (ページの中で動く) */
@@ -28,9 +30,10 @@ const measure = () => {
   return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
 };
 
-async function walk(id, size) {
+/** 節を1つ、1枚ずつ進む (only は節の番号。0から) */
+async function walk(id, size, only) {
   const file = join(here, "walk", id + ".mjs"), how = existsSync(file) ? (await import(file)).default : {};
-  const p = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+  const p = await browser.newPage({ viewport: { width: size[0], height: size[1] }, colorScheme: scheme });
   let at = "";
   const say = (t) => bad.push(`${at} ${size.join("×")}: ${t}`);
   p.on("pageerror", (e) => say("例外 " + e.message.slice(0, 200)));
@@ -40,12 +43,14 @@ async function walk(id, size) {
   const open = async (k) => { await p.evaluate((h) => { Mame.store.reset(); location.hash = ""; return Mame.sleep(30).then(() => { location.hash = h; }); }, `l-${id}-${k}`); await p.waitForSelector(".deck-stage[data-ready]", { timeout: 20000 }).catch(() => say("図の準備が終わらない")); await p.waitForTimeout(250); };
   const next = () => p.evaluate(() => document.querySelector(".deck-go:not(.back)").click());
   for (const [k, s] of steps.entries()) {
-    if (!s || (want?.some((w) => w.includes("/")) && !want.includes(`${id}/${s.id}`))) continue;
+    if (k !== only) continue;
     at = `${id}/${s.id}`;
     await open(k + 1);
     for (const [i, c] of s.cards.entries()) {
       at = `${id}/${s.id} ${i + 1}枚目(${c.kind})`; cards++;
+      let shots = 0;
       const look = async (when) => {
+        if (SHOT) await p.screenshot({ path: join(SHOT, `${id}-${k + 1}-${i + 1}-${shots++}-${size[0]}.png`) });
         const m = await p.evaluate(measure);
         if (m.over > 0) say(`${when}: 横に${m.over}pxはみ出している`);
         if (m.hide > 6) say(`${when}: 図の下${m.hide}pxが、カードか画面の外に隠れる (図の高さ ${m.high}px)`);
@@ -101,10 +106,11 @@ async function walk(id, size) {
 try {
   const probe = await browser.newPage();
   await probe.goto(url);
-  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.some((s) => s.cards) && l.id, () => null)))), ids = want ? [...new Set(want.map((w) => w.split("/")[0]))] : all.filter(Boolean);
+  // 新しい形の節を集め、節ごとに分けて、4つずつ同時に進む
+  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.map((s, k) => s.cards && [l.id, s.id, k]).filter(Boolean), () => [])))).then((x) => x.flat());
   await probe.close();
-  const jobs = ids.flatMap((id) => sizes.map((z) => [id, z]));
-  await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, async () => { while (jobs.length) await walk(...jobs.shift()); }));
+  const jobs = sizes.flatMap((z) => all.filter(([id, sec]) => !want || want.includes(id) || want.includes(`${id}/${sec}`)).map(([id, , k]) => [id, z, k]));
+  await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 4, jobs.length) }, async () => { while (jobs.length) await walk(...jobs.shift()); }));
 } finally { await stop(); }
 console.log(`${cards}枚のカードを進み、${done}個のめあてを済ませた`);
 if (bad.length) { console.error([...new Set(bad)].join("\n")); process.exit(1); }

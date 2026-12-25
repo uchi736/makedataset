@@ -168,12 +168,12 @@
   let pen;
   const drawn = new Set();
   document.fonts?.addEventListener("loadingdone", () => [...drawn].forEach((f) => f()));
-  const nameWidth = (t) => { pen ??= document.createElement("canvas").getContext("2d"); pen.font = "13.5px " + getComputedStyle(document.documentElement).getPropertyValue("--text"); return pen.measureText(t).width; };
+  const nameWidth = (t) => { pen ??= document.createElement("canvas").getContext("2d"); pen.font = "600 14px " + getComputedStyle(document.documentElement).getPropertyValue("--head"); return pen.measureText(t).width; };
   /** 点の名前を置く場所。線・点・ほかの文字と、いちばん重ならない所を選ぶ。
-      ink: 避ける点の並び [x, y] / rects: 避ける四角 [左, 上, 右, 下] / room: はみ出してはいけない範囲 */
-  const seat = (x, y, text, { ink, rects, room }) => {
+      ink: 避ける点の並び [x, y] / rects: 避ける四角 [左, 上, 右, 下] / room: はみ出してはいけない範囲 / beside: 真なら、真横も候補に入れる */
+  const seat = (x, y, text, { ink, rects, room, beside }) => {
     const w = nameWidth(text), side = x > (room[0] + room[2]) * 0.72 ? -1 : 1;
-    const at = [[side * 9, -8], [-side * 9, -8], [0, -13], [side * 9, 21], [-side * 9, 21], [0, 26]];
+    const at = [...(beside ? [[side * 11, 5], [-side * 11, 5]] : []), [side * 9, -8], [-side * 9, -8], [0, -13], [side * 9, 21], [-side * 9, 21], [0, 26]];
     let best = null;
     for (const [dx, dy] of at) {
       const l = dx > 0 ? x + dx : dx < 0 ? x + dx - w : x - w / 2, box = [l - 2, y + dy - 13, l + w + 2, y + dy + 4];
@@ -184,13 +184,15 @@
     rects.push(best.box);
     return best;
   };
-  /** 図。series: [{name, color:"shu"|"ai"|"c3"|"c4"|"muted", pts:[[x,y,名前?]], line, dots}]
+  ui.seat = seat; ui.nameWidth = nameWidth;
+  /** 図。series: [{name, color:"shu"|"ai"|"c3"|"c4"|"muted"|"pencil"|"oudo"|"midori", pts:[[x,y,名前?]], line, dots, dash}]
       refs: [{y または x, label}] 点線の基準 / table: 真なら「数値で見る」を付ける
+      pen: 真なら、図解ノートの見た目 (fig.line が使う) / ends: 真なら、線の名前を右端に書く / gap: [0, 1] なら、2本のあいだを斜線で塗る / now: 藍の縦線を立てる横軸の値
       onPick(点) を渡すと、点を押して選べる。update(変える項目) で描き直す */
   ui.chart = (opt) => {
     let o = { height: 240, series: [], refs: [], x: {}, y: {}, ...opt }, cross = null;
     const box = h("div.chart-box"), legend = h("div.legend"), table = h("details.chart-table", { hidden: !o.table }, h("summary", "数値で見る"), h("div.scroll"));
-    const el = h("figure.chart", o.title && h("figcaption", o.title), legend, box, table);
+    const el = h("figure.chart", { class: o.pen ? "pen" : null }, o.title && h("figcaption", o.title), legend, box, table);
     const xf = (v) => (o.x.show || fmt.num)(v), yf = (v) => (o.y.show || fmt.num)(v);
     const draw = () => {
       const W = box.clientWidth;
@@ -201,7 +203,7 @@
       const Y = { min: o.y.min ?? (o.y.log ? Math.min(...ys) : Math.min(0, ...ys)), max: o.y.max ?? Math.max(...ys, ...o.refs.filter((r) => r.y != null).map((r) => r.y)), log: o.y.log, ticks: o.y.ticks };
       if (!isFinite(X.min) || !isFinite(X.max)) { X.min = 0; X.max = 1; }
       if (!isFinite(Y.min) || !isFinite(Y.max) || Y.min === Y.max) { Y.min = isFinite(Y.min) ? Math.min(Y.min, 0) : 0; Y.max = isFinite(Y.max) && Y.max > Y.min ? Y.max : Y.min + 1; }
-      const yt = axis(Y, 4), L = Math.max(0, ...yt.map((v) => textWidth(yf(v)))) + 12, R = 14, T = o.y.label ? 26 : 12, B = o.x.label ? 46 : 28, H = o.height;
+      const yt = axis(Y, 4), L = Math.max(0, ...yt.map((v) => textWidth(yf(v)))) + 12, ends = o.ends && o.series.length > 1, R = ends ? Math.min(W * 0.34, Math.max(...o.series.map((q) => nameWidth(q.name || ""))) + 12) : 14, T = o.y.label ? 26 : 12, B = o.x.label ? 46 : 28, H = o.height;
       const mapper = (a, lo, hi) => { const f = a.log ? Math.log10 : (v) => v, p = f(a.min), q = f(a.max) - p || 1; return (v) => lo + ((f(a.log ? Math.max(v, a.min / 10) : v) - p) / q) * (hi - lo); };
       const px = mapper(X, L, W - R), py = mapper(Y, H - B, T);
       const g = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": o.alt || o.title || "図" });
@@ -219,7 +221,11 @@
       }
       g.append(s("line.base", { x1: L, x2: W - R, y1: H - B, y2: H - B }));
       if (o.y.label) g.append(s("text.axis", { x: 0, y: 14 }, o.y.label));
-      if (o.x.label) g.append(s("text.axis", { x: W - R, y: H - 6, "text-anchor": "end" }, o.x.label));
+      if (o.x.label) g.append(s("text.axis", { x: W - (ends ? 2 : R), y: H - 6, "text-anchor": "end" }, o.x.label));
+      if (o.gap) { // 2本の線のすきまを、鉛筆の斜線で塗る (差を見せる)
+        const [a, b] = o.gap.map((i) => o.series[i]?.pts.map((p) => [px(p[0]), py(p[1])]) || []), id = "gap" + ++uid;
+        if (a.length > 1 && b.length > 1) g.append(s("clipPath", { id }, s("polygon", { points: [...a, ...b.slice().reverse()].map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ") })), s("path.gap", { d: M.pen("gap").hatch(L, T, W - R - L, H - B - T, 7), "clip-path": `url(#${id})` }));
+      }
       const busy = { ink: [], rects: o.y.label ? [[0, 0, nameWidth(o.y.label) * 1.04, 19]] : [], room: [L, 0, W + 4, H - B] };
       for (const r of o.refs) {
         const v = r.x != null ? { x1: px(r.x), x2: px(r.x), y1: T, y2: H - B } : { x1: L, x2: W - R, y1: py(r.y), y2: py(r.y) };
@@ -231,7 +237,7 @@
       const named = [];
       for (const q of o.series) {
         const c = "var(--" + (q.color || "shu") + ")", pts = q.pts.map((p) => [px(p[0]), py(p[1])]);
-        if (q.line !== false && pts.length > 1) g.append(s("path.line", { d: "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L"), stroke: c }));
+        if (q.line !== false && pts.length > 1) g.append(s("path.line", { class: q.dash ? "dash" : null, d: "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L"), stroke: c }));
         const dots = q.dots ?? (q.line === false || pts.length <= 12);
         pts.forEach((p, i) => {
           if (dots) g.append(s("circle.dot", { cx: p[0], cy: p[1], r: q.pick === i ? 7 : 4.5, fill: c }));
@@ -241,6 +247,13 @@
           if (q.pts[i][2] && q.labels !== false) named.push([p[0], p[1], q.pts[i][2]]);
         });
       }
+      if (ends) { // 線の名前は右端に。近い線どうしは、重ならないように上下へずらす
+        const at = o.series.filter((q) => q.pts.length).map((q) => ({ q, x: px(q.pts[q.pts.length - 1][0]), y: py(q.pts[q.pts.length - 1][1]) })).sort((a, b) => a.y - b.y);
+        for (let i = 1; i < at.length; i++) at[i].y = Math.max(at[i].y, at[i - 1].y + 18);
+        for (let i = at.length - 1, low = H - B + 2; i >= 0; i--) { at[i].y = Math.min(at[i].y, low); low = at[i].y - 18; }
+        for (const { q, x, y } of at) { g.append(s("text.end-label", { x: Math.min(x + 8, W - R + 8), y: y + 5 }, q.name)); busy.rects.push([W - R, y - 10, W, y + 8]); }
+      }
+      if (o.now != null) g.append(s("line.now", { x1: px(o.now), x2: px(o.now), y1: T, y2: H - B }));
       for (const [x, y, t] of named) { const a = seat(x, y, t, busy); g.append(s("text.dot-label", { x: a.x, y: a.y, "text-anchor": a.anchor }, t)); }
       cross = s("line.cross", { y1: T, y2: H - B, visibility: "hidden" });
       g.append(cross);
@@ -262,7 +275,7 @@
       g.addEventListener("pointerdown", (e) => { move(e); const n = near(e); if (n && o.onPick) o.onPick(n.p, n.i, n.q); });
       g.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); ui.tip.hide(); });
       put(box, g);
-      put(legend, o.series.length > 1 && o.legend !== false ? o.series.map((q) => h("span", h("i", { style: { background: `var(--${q.color || "shu"})` } }), q.name)) : []);
+      put(legend, o.series.length > 1 && o.legend !== false && !ends ? o.series.map((q) => h("span", h("i", { style: { background: `var(--${q.color || "shu"})` } }), q.name)) : []);
       if (o.table) {
         const xsAll = [...new Set(o.series.flatMap((q) => q.pts.map((p) => p[0])))].sort((a, b) => a - b), step = Math.ceil(xsAll.length / 24), some = xsAll.filter((_, i) => i % step === 0 || i === xsAll.length - 1);
         put(table.lastChild, ui.table([o.x.label || "横軸", ...o.series.map((q) => q.name || o.y.label || "値")], some.map((x) => [xf(x), ...o.series.map((q) => { const p = q.pts.find((v) => v[0] === x); return p ? yf(p[1]) : ""; })])));

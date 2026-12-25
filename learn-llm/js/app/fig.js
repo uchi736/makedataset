@@ -15,6 +15,8 @@
      進み方    fig.picks 予想の札 / fig.push 押すボタン / fig.icon 小さな絵
      名札      fig.cap 図の中の名札 / fig.tag 「渡す」「返る」の札 / fig.part 名前つきのまとまり / fig.scene 舞台の外枠
      組み立て  fig.writer 続きを選んで文章を伸ばす図
+     その2     操作のある大きな図は js/app/figset.js にある: fig.lane 枠つきの段 / fig.papers 並べた紙 / fig.desk 仕分けの机 / fig.line 鉛筆の折れ線 / fig.tally 点の集計 /
+               fig.blocks 積み木 / fig.stack 積み上げの帯 / fig.cells マスの並び / fig.marks 丸つけの表 / fig.map 地図 / fig.koma コマ割り / fig.talk 会話の吹き出し
 
    約束: 大きな部品は { el, … } を返し、el を舞台に置く。札1枚・名札・ボタン・絵のような小さな部品は、要素そのものを返す。
          図の中の名札 (fig.cap) は1つ14字まで。数は M.fmt で書く。押す所は44px以上。 */
