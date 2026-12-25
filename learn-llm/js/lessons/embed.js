@@ -203,7 +203,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
   const unit = (x) => { const r = Math.hypot(...x) || 1; return Float32Array.from(x, (v) => v / r); };
   const degree = (c) => (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI;
   const f2 = (c) => (Math.abs(c) < 0.005 ? "0.00" : c.toFixed(2).replace("-", "−"));
-  /** 埋め込みの表から行を取り出す道具。row 言葉の行 / cos 2語の近さ / same プラスとマイナスが同じ数の個数 */
+  /** 埋め込みの表から行を取り出す道具。row 言葉の行 / cos 2語の近さ / same プラスかマイナスかが同じ数の個数 */
   const book = (model, tok) => {
     const { wte } = model.w, { d } = model.cfg, no = (w) => tok.id.get(w), row = (w) => wte.subarray(no(w) * d, (no(w) + 1) * d);
     return { d, no, row, cos: (a, b) => M.cosine(row(a), row(b)), same: (a, b) => { const x = row(a), y = row(b); let k = 0; for (let i = 0; i < d; i++) if (x[i] > 0 === y[i] > 0) k++; return k; } };
@@ -527,7 +527,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           { kind: "guess", key: "swap", say: "「行きました」を「出かけました」に替えると、縞はどうなるでしょう。", options: ["ほとんど同じ", "半分ほど違う", "まるで違う"] },
           { kind: "see", say: "「行きました」の数が大きい順に、縞を並べかえました。似た縞だけが、そろいます。" },
           { kind: "touch", say: "いちばん上の言葉と、縞がよく似ているのはどれでしょう。押して確かめてください。", goals: [{ id: "match", t: "3問とも見つける" }] },
-          { kind: "got", say: "[[embedding|埋め込み]]は、トークンを表す<mark>数の並び</mark>です。使われ方が似た言葉は、並びも似ます。", sub: "数の並びは[[vector|ベクトル]]、個数は[[dimension|次元]]と呼びます。", big: { as: "partly", t: "次元は、GPT-2の最小モデルで768、Llama 3.1の405Bで16,384です。" }, work: "言い方の違う文書を探すなら、[[vectorsearch|ベクトル検索]]が向きます（[[no:rag]]）。" },
+          { kind: "got", say: "[[embedding|埋め込み]]は、トークンを表す<mark>数の並び</mark>です。使われ方が似た言葉は、並びも似ます。", sub: "数の並びは[[vector|ベクトル]]、個数は[[dimension|次元]]と呼びます。", big: { as: "partly", t: "次元は、GPT-2の最小のモデルで768、Llama 3.1の最大のモデルで16,384です。" }, work: "言い方の違う文書を探すなら、[[vectorsearch|ベクトル検索]]が向きます（[[no:rag]]）。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, B = book(model, tok), { d } = B;
@@ -552,7 +552,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
               if (x.press) { r.el.onclick = x.press; r.el.setAttribute("aria-disabled", String(!!x.off)); }
               put(r.name, x.hide ? "？" : x.w, x.ok != null && M.maru(x.ok));
               r.el.className = ["l-embed-row", x === list[0] && "top", x.base && "base", x.ok && "ok", x.dim && "dim", x.off && "off", first && x.pull && "new"].filter(Boolean).join(" ");
-              r.el.setAttribute("aria-label", (x.hide ? `縞${x.no}` : `「${x.w}」の縞`) + (by && by !== x.w ? `。「${by}」と、${d}個のうち${B.same(by, x.w)}個で、プラスとマイナスがそろう` : ""));
+              r.el.setAttribute("aria-label", (x.hide ? `縞${x.no}` : `「${x.w}」の縞`) + (by && by !== x.w ? `。「${by}」と、${d}個のうち${B.same(by, x.w)}個は、プラスかマイナスかが同じ` : ""));
               r.b.el.classList.toggle("still", first);
               r.b.set(B.row(x.w), at);
               if (first) requestAnimationFrame(() => r.b.el.classList.remove("still"));
@@ -586,11 +586,11 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           const after = (still) => { chips([...SAY.slice(0, 4), NOW], 4); table.roll(B.no(NOW), still); lay([{ w: WAS }, { w: NOW, pull: !still }]); };
           const tell = (k) => {
             const same = h("b", `${B.same(WAS, NOW)}個`);
-            if (k === 0) ctx.result(`予想どおりです。${d}個のうち`, same, "で、プラスとマイナスがそろいます。");
-            else if (k === 1) ctx.result(`半分も変わりません。${d}個のうち`, same, "で、プラスとマイナスが同じです。");
-            else ctx.result(`行は離れていても、縞はほぼ同じです。${d}個のうち`, same, "で、プラスとマイナスがそろいます。");
+            if (k === 0) ctx.result(`予想どおりです。${d}個のうち`, same, "は、プラスかマイナスかが同じです。");
+            else if (k === 1) ctx.result(`半分も変わりません。${d}個のうち`, same, "は、プラスかマイナスかが同じです。");
+            else ctx.result(`行は離れていても、縞はほぼ同じです。${d}個のうち`, same, "は、プラスかマイナスかが同じです。");
           };
-          /* 並べかえ: もとの順で見せてから、動かす */
+          /* 並べかえ: 元の順で見せてから、動かす */
           const arrange = async () => {
             const me = run, list = [{ w: WAS, base: true }, { w: NOW }, { w: "太郎" }];
             table.roll(B.no(WAS), true);
@@ -614,8 +614,8 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
             ctx.count("match", `${G.won}/3`);
             if (k == null) { ctx.result(); return ctx.tools(); }
             const same = B.same(w, list[k]);
-            if (k !== ok) return ctx.result(h("b", `「${list[k]}」`), "でした。プラスとマイナスがそろうのは", h("b", `${same}個`), "で、半分ほどです。");
-            ctx.result(h("b", `「${list[k]}」`), `でした。${d}個のうち`, h("b", `${same}個`), "で、プラスとマイナスがそろいます。");
+            if (k !== ok) return ctx.result(h("b", `「${list[k]}」`), "でした。プラスかマイナスかが同じなのは", h("b", `${same}個`), "で、半分ほどです。");
+            ctx.result(h("b", `「${list[k]}」`), `でした。${d}個のうち`, h("b", `${same}個`), "は、プラスかマイナスかが同じです。");
             if (G.q < 2) ctx.tools(F.push("次の問題", () => ahead(G.q + 1), { fill: true }));
             else ctx.tools(F.push("もう一度", () => ahead(0), { quiet: true, icon: "replay" }));
           };
@@ -656,12 +656,12 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           { kind: "see", say: "96個の数を、1本の矢印と見なします。開きが小さいほど影が長く、近い言葉です。" },
           { kind: "guess", key: "near", say: "豆LLMで、「大きな」にいちばん近い言葉はどれでしょう。", options: ["赤い", "小さな", "魚"] },
           { kind: "touch", say: "反対の意味の言葉を4組、並べました。押して、近さを比べてください。", goals: [{ id: "far", t: "遠い1組を見つける" }] },
-          { kind: "got", say: "近さは、矢印の<mark>向きのそろい方</mark>で測ります。その値が[[cosine|コサイン類似度]]です。", sub: "反対の意味でも近い理由は、次の節で見ます。", big: { as: "same", t: "検索用の埋め込みも、ふつうこの値で比べます。反対語が近くなることも、知られています。" }, work: "検索には反対の内容も混じりうるので、承認か却下かは項目で絞り込みます。" },
+          { kind: "got", say: "近さは、矢印の<mark>向きのそろい方</mark>で測ります。その値が[[cosine|コサイン類似度]]です。", sub: "反対の意味でも近い理由は、次の節で見ます。", big: { as: "same", t: "検索用の埋め込みも、ふつうこの値で比べます。反対語が近くなることも、知られています。" }, work: "検索には反対の内容も混じるので、「承認ずみ」などは項目で絞り込みます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), B = book(model, ctx.tok);
           const PAIRS = [["大きな", "小さな"], ["いいですよ", "だめです"], ["夏の日", "冬の日"], ["喜びました", "泣きました"]], FAR = 3, OPT = ["赤い", "小さな", "魚"], ANSWER = 1;
-          const rays = fan(), note = F.cap("本物の角度は、「大きな」との開きだけ"), tiles = h("div.l-embed-pairs", { role: "group", "aria-label": "反対の意味の組" }), sum = h("div.l-embed-three");
+          const rays = fan(), note = F.cap("正しい角度は、「大きな」との間だけ"), tiles = h("div.l-embed-pairs", { role: "group", "aria-label": "反対の意味の組" }), sum = h("div.l-embed-three");
           const el = F.scene("embed-angle", rays.el, note, tiles, sum);
           const G = (ctx.state.pairs ??= { seen: [0], at: 0 }); // 「大きな」「小さな」は前のカードで測ったので、比べる相手として、はじめから置く
           let run = 0;
@@ -711,7 +711,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           };
         },
         more: { title: "女王は「王−男＋女」か", html: `<p>埋め込みで「王」から「男」を引いて「女」を足すと、「女王」にいちばん近くなる、という有名な例があります。ただし、計算に使った3語を、答えの候補から外したときの話です。</p>
-<p>同じ形の問題を約2万問集めた試験の正答率は、3語を外すと0.74、外さないと0.21でした（word2vecでの検証、2020年）。</p>` },
+<p>同じ形の問題を約2万問集めた試験の正答率は、3語を外すと74%、外さないと21%でした（2020年の検証）。</p>` },
       },
 
       /* ---------------------------------------------------------------- 3節 */
@@ -723,7 +723,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           { kind: "see", say: "豆LLMの学習データに、「花子は画家です」は333回、「花子は農家です」は0回です。" },
           { kind: "guess", key: "near", say: "学習のあと、「画家」にいちばん近くなった言葉はどれでしょう。", options: ["農家", "栗", "豆腐"] },
           { kind: "touch", say: "2つの言葉を続けて押してください。線が太いほど、近い組です。", goals: [{ id: "far", t: "遠い2組を見つける" }] },
-          { kind: "got", say: "近さは、意味ではなく、<mark>学習データでの使われ方</mark>から生まれます。", sub: "「大きな」と「小さな」も、文の同じ穴に入ります。", big: { as: "partly", t: "文章が大量なら、意味の似た言葉が近くなります。" }, work: "学習データにない社内の呼び名は、意味を添えて渡します。" },
+          { kind: "got", say: "近さは、意味ではなく、<mark>学習データでの使われ方</mark>から生まれます。", sub: "反対の意味でも、同じ穴に入る言葉は近くなります。", big: { as: "partly", t: "学習データが大量なら、意味の似た言葉は使われ方も似るので、近くなります。" }, work: "学習データにない社内の呼び名は、意味を添えて渡します。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), B = book(model, ctx.tok);
@@ -795,7 +795,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           { kind: "see", say: "学習する前の「言葉の地図」です。点1つが1語で、96個の数を平面に写しました。" },
           { kind: "guess", key: "when", say: "学習は6,000回くり返します。仲間ごとに分かれるのは、何回目ごろでしょう。", options: ["60回目", "600回目", "6,000回目"] },
           { kind: "touch", say: "つまみで学習を進めてください。「画家」にいちばん近い言葉が、替わっていきます。", goals: [{ id: "meet", t: "「栗」に替わる回を見つける" }] },
-          { kind: "got", say: "学習が進むと、<mark>仲間どうしが集まります</mark>。細かな近さは、そのあとに決まります。", sub: "図は[[pca|主成分分析]]で写すので、近さはずれます。", big: { as: "same", t: "大きなモデルの埋め込みも、でたらめな数から始まり、学習の中で決まります。" }, work: "「言葉の地図」は、点の近さだけで決めず、元の近さの値も確かめます。" },
+          { kind: "got", say: "学習が進むと、<mark>仲間どうしが集まります</mark>。細かな近さは、そのあとに決まります。", sub: "96個の数を2つに減らして写すので、近さはずれます。", big: { as: "same", t: "大きなモデルの埋め込みも、でたらめな数から始まり、学習の中で決まります。" }, work: "「言葉の地図」は、点の近さだけで決めず、元の近さの値も確かめます。" },
         ],
         async scene(ctx) {
           await M.load("data/embeds.js");
@@ -843,7 +843,7 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
           };
         },
         more: { title: "点が隣でも、近いとは限らない", html: `<p>6,000回の地図では、「美咲」と「一郎」の点が隣に並びます。でも、元の96個の数で測ると、近さは0.10しかありません。</p>
-<p>96個の数を2つに減らすと、写し切れない違いが残ります。この地図に写っているのは、点の散らばりの30%です。地図で当たりを付けたら、元の数で確かめます。</p>` },
+<p>96個の数を2つに減らすと（[[pca|主成分分析]]）、写し切れない違いが残ります。この地図に写っているのは、点の散らばりの30%です。地図で当たりを付けたら、元の数で確かめます。</p>` },
       },
 
       /* ---------------------------------------------------------------- 5節 */
@@ -852,10 +852,10 @@ button.l-embed-word:disabled:not(.on), span.l-embed-word { border-color: var(--p
         title: "同じ言葉でも、文脈で変わる",
         figure: "層を通って分かれる道",
         cards: [
-          { kind: "see", say: "2つの文の、同じ「大きな」です。入口では、どちらも同じ埋め込みです。" },
+          { kind: "see", say: "2つの文の「大きな」は、計算の段（[[layer|層]]）の入口では、同じ埋め込みです。" },
           { kind: "guess", key: "where", say: "層を通ると、2つの「大きな」は離れます。大きく離れるのは、何層目でしょう。", options: ["1層目", "2層目", "3層目"] },
           { kind: "touch", say: "藍色の札を押すと、場所が替わります。出口の札は、次に来やすい言葉の1位です。", goals: [{ id: "pair", t: "次の言葉が同じ組を見つける" }] },
-          { kind: "got", say: "同じ言葉でも、層を通ると、<mark>文脈に合わせて数の並びが変わり</mark>、次の言葉も変わります。", sub: "入口で、何番目かを表す[[position|位置の情報]]も足します。", big: { as: "same", t: "BERTやGPT-2の研究でも、上の[[layer|層]]ほど、文脈による違いが大きい傾向でした（2019年）。" }, work: "似た文を探すなら、文ごとの埋め込みを使います。" },
+          { kind: "got", say: "同じ言葉でも、層を通ると、<mark>文脈に合わせて数の並びが変わり</mark>、次の言葉も変わります。", sub: "入口で、何番目かを表す[[position|位置の情報]]も足します。", big: { as: "same", t: "ほかのモデルの研究でも、上の層ほど、文脈による違いが大きい傾向でした（2019年）。" }, work: "似た文を探すなら、文ごとの埋め込みを使います。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, memo = {};

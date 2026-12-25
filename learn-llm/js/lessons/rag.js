@@ -1,5 +1,5 @@
 /* rag RAGで資料を使わせる (第2版)
-   1節 見に行った言葉へ伸びる線 / 2節 語句の一致の並びと、意味の近さの的 / 3節 64マスを積んだ列と、1問の中身 / 4節 記録から答えまで下りる、5本の赤い糸。
+   1節 見に行った言葉へ伸びる線 / 2節 語句の一致の並びと、意味の近さの的 / 3節 64マスを積んだ列と、1問の中身 / 4節 資料から答えまで下りる、5本の赤い糸。
    どの節も、朱のべた塗り1つが「答えの書いてある文」。答えと、見た量 (注意の重み) は、豆LLMがその場で計算する。
    3節の列の数だけは、64問×10通り×2つの並べ方を先に解かせた値 (COUNTS の説明を参照)。 */
 (function (M) {
@@ -58,7 +58,7 @@
 @container stage (min-width: 480px) { .l-rag-in.three .l-rag-slip { font-size: var(--fs-lead); } .l-rag-air { height: 104px; } }
 @media (prefers-reduced-motion: reduce) { .l-rag-line path.go, .l-rag-line path.go ~ text { animation: none; } }
 
-/* 2節 質問、語句に印の付いた並び、質問をまん中に置いた的 */
+/* 2節 質問、語句に印の付いた並び、質問を真ん中に置いた的 */
 .l-rag-q { display: flex; align-items: center; gap: 0; min-height: 46px; padding: 0 9px 0 10px; border: 1.6px dashed var(--ai); border-radius: var(--wob-s); background: color-mix(in srgb, var(--ai-wash) 45%, var(--sheet)); font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
 .l-rag-q small { margin-right: 9px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ai); }
 .l-rag-q.live { gap: 5px; padding: 0; border: 0; background: none; }
@@ -154,7 +154,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
 .l-rag-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; justify-items: center; }
 .l-rag-three .f-cap { color: var(--ink); white-space: nowrap; }
 .l-rag-three .f-cap b { font: 700 var(--fs-lead)/1.2 var(--mono); color: var(--shu-ink); }
-/* 4節 記録から答えまで下りる、赤い糸 */
+/* 4節 資料から答えまで下りる、赤い糸 */
 .l-rag-lanes { --k: 1; display: grid; grid-template-columns: 36px repeat(5, minmax(0, 1fr)); gap: 0 4px; }
 .l-rag-side, .l-rag-lane { position: relative; display: grid; grid-template-rows: 40px calc(54px * var(--k)) calc(78px * var(--k)) calc(62px * var(--k)) 36px; row-gap: calc(10px * var(--k)); min-width: 0; }
 .l-rag-side > span { align-self: center; display: grid; gap: 2px; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
@@ -236,7 +236,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
     };
   };
 
-  /** 72文の記録。豆LLMの村の64文 (16人×4項目) と、越してきた2人の8文。言い方は3通りを混ぜる */
+  /** 72文の資料。豆LLMの村の64文 (16人×4項目) と、越してきた2人の8文。言い方は3通りを混ぜる */
   let made, finder;
   const book = () => {
     if (made) return made;
@@ -245,7 +245,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
     for (const [who, vals, forms] of [["山本", ["大工", "もち", "猫", "駅"], [0, 1, 2, 0]], ["本山", ["先生", "柿", "牛", "寺"], [1, 0, 0, 2]]]) V.attrs.forEach((attr, i) => add(who, attr, vals[i], forms[i]));
     return (made = out);
   };
-  /** 記録から探す。words: 語句の一致 (BM25) / near: 意味の近さ (埋め込み) / both: 2つの順位を合わせる (RRF)。どれも、近い順に { it: 文, score } の並びを返す */
+  /** 資料から探す。words: 語句の一致 (BM25) / near: 意味の近さ (埋め込み) / both: 2つの順位を合わせる (RRF)。どれも、近い順に { it: 文, score } の並びを返す */
   const searcher = async (list) => {
     finder ??= await M.finder();
     const texts = list.map((x) => x.text), bm = new M.Bm25(texts), ix = finder.index(texts), named = (hits) => hits.map((x) => ({ score: x.score, it: list[x.i] })), memo = new Map();
@@ -302,7 +302,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
     if (M.calm()) return;
     for (const e of box.querySelectorAll("[data-id]")) { const a = old.get(e.dataset.id), b = e.getBoundingClientRect(); e.animate(a?.width ? [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: "none" }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: "cubic-bezier(.3, .7, .2, 1)" }); }
   };
-  /** 的。質問がまん中で、72文の点が、近さどおりの距離に立つ (まん中からの距離 = 1 − 近さ)。向きは、項目と人で決めてあり、変わらない */
+  /** 的。質問が真ん中で、72文の点が、近さどおりの距離に立つ (真ん中からの距離 = 1 − 近さ)。向きは、項目と人で決めてあり、変わらない */
   const target = (list) => {
     const R = 62, dots = list.map((x) => s("g.d", s("circle"))), el = s("svg.l-rag-aim", { viewBox: "-72 -66 144 132", role: "img" }, [0.34, 0.67, 1].map((k) => s("circle.ring", { r: R * k })), s("circle.ask", { r: 11 }), dots);
     return {
@@ -317,11 +317,11 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         });
         for (const x of hits.slice(0, 2).reverse()) el.append(dots[x.it.i]);
         el.append(dots[right.i]);
-        el.setAttribute("aria-label", `的の図。まん中の質問にいちばん近いのは「${hits[0].it.text}」。正しい文は${rankOf(hits, right)}番目に近い`);
+        el.setAttribute("aria-label", `的の図。真ん中の質問にいちばん近いのは「${hits[0].it.text}」。正しい文は${rankOf(hits, right)}番目に近い`);
       },
     };
   };
-  /** 赤い糸1本。記録の中の文 → 順位 → 渡した10件の中の場所と、見た量 → 答え、と下りる。me: 記録の何番目の文か (絵の1目盛りは1px。上から、記録 0〜54、探す 64〜142、読む 152〜214、答え 224) */
+  /** 赤い糸1本。資料の中の文 → 順位 → 渡した10件の中の場所と、見た量 → 答え、と下りる。me: 資料の何番目の文か (絵の1目盛りは1px。上から、資料 0〜54、探す 64〜142、読む 152〜214、答え 224) */
   const thread = (me) => {
     const X = (i) => 2.9 + (i % 9) * 5.2, Y = (i) => 5.2 + Math.floor(i / 9) * 5.6, RY = (r) => 71 + (Math.min(r, 15) - 1) * 4.7, DX = (j) => 1.8 + j * 4.2, rows = (a, b, no) => Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((r) => r !== no).map((r) => `M10 ${RY(r)}h32`).join("");
     const dot = s("rect", { x: X(me) - 1.7, y: Y(me) - 1.7, width: 7, height: 7.6, rx: 1 }), rungs = s("path.rungs"), out = s("path.rungs.out"), rung = s("line.rung", { x1: 10, x2: 42, y1: 0, y2: 0 });
@@ -368,11 +368,11 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         figure: "渡した資料と、豆LLMが見に行った言葉",
         cards: [
           { kind: "see", say: "豆LLM（ページの中で動く、小さな本物のモデル）に聞くと、間違えました。" },
-          { kind: "see", say: "資料を付けると、答えが直りました。線は、資料のどこをどれだけ見たかです。" },
+          { kind: "see", say: "資料を付けると、答えが直りました。線の太さは、その言葉を見た量です。" },
           { kind: "guess", key: "off", say: "資料を外して、もう一度、同じことを聞きます。答えはどうなるでしょう。", options: ["大工のまま", "画家に戻る", "「ない」と答える"] },
           { kind: "touch", say: "資料の名前と仕事は、押すと変わります。答えはどうなるでしょう。", goals: [{ id: "none", t: "「ありません」と答えさせる" }, { id: "lie", t: "間違った資料を信じさせる" }] },
           { kind: "guess", key: "two", say: "食い違う資料を、2枚とも付けます。答えは、どうなるでしょう。", options: ["違いを知らせる", "片方だけ答える", "「ない」と答える"] },
-          { kind: "got", say: "モデルは、渡された資料を<mark>いま読んで答える</mark>だけです。覚えてはいません。", sub: "渡し方は3つあります。多すぎて入らないときに、探して絞るのが[[rag|RAG]]です。", big: { as: "same", t: "ウェブ検索を使うときも、見つけた文章をモデルに渡して、読ませています。" }, work: "1回なら貼り、何度も使うなら入れておき、多いなら探して絞ります。" },
+          { kind: "got", say: "モデルは、渡された資料を<mark>いま読んで答える</mark>だけです。覚えてはいません。", sub: "渡し方は3つあります。多すぎて入らないときに、探して絞るのが[[rag|RAG]]です。", big: { as: "same", t: "ウェブ検索を使うときも、見つけた文章をモデルに渡して、読ませています。" }, work: "1回なら貼り、くり返し使うならプロジェクトなどに入れ、多ければ探して絞ります。" },
         ],
         async scene(ctx) {
           const st = ctx.state, model = await ctx.model("sft"), V = M.village, tok = M.tok, WHO = "正男", REAL = V.world.facts[WHO].job, Q = V.question(WHO, "job"), ask = asker(model);
@@ -415,6 +415,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           };
           /** 答えと、線。open が偽なら、まだ「？」 */
           const answer = (open, go = true) => {
+            if (open) for (const c of now.cards) for (const a of c.el.getAnimations()) a.finish(); // 札が落ちてくる途中で押されたら、先に着かせる (線の行き先を、動いている札で測らない)
             const { docs, cards } = now, a = ask(Q, docs.map((d) => doc(...d))), first = tok.split(a.said)[0], real = a.said === V.answer("job", REAL);
             cards.forEach((c) => c.words.forEach((w) => w.classList.remove("hit")));
             now.links = open ? cards.flatMap((c, i) => c.words.map((to, k) => ({ to, v: a.seen[i][k] })).filter((x) => x.v >= 0.05)) : [];
@@ -471,7 +472,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             },
           };
         },
-        more: { title: "プロジェクトに資料を入れたとき", html: "<p>Claudeのプロジェクトに入れた資料は、その中のすべての会話で使われます。有料のプランでは、資料が増えてコンテキストウィンドウの上限に近づくと、自動でRAGの動きに切りかわります（2026年12月）。</p><p>RAGという名前は、2020年の論文で広まりました。学習した知識と、検索した知識を組み合わせる方法です。</p><p>この節の線は、答えの1つ目のトークンを出すときの、最後の層の注意の重みです（[[ch:attn]]）。質問の言葉も見ていますが、図では省きました。</p>" },
+        more: { title: "プロジェクトに資料を入れたとき", html: "<p>Claudeのプロジェクトに入れた資料は、その中のすべての会話で使われます。有料プランでは、資料が増えてコンテキストウィンドウの上限に近づくと、自動でRAGの動きに切りかわります（2026年12月）。</p><p>RAGという名前は、2020年の論文で広まりました。学習した知識と、検索した知識を組み合わせる方法です。</p><p>この節の線は、答えの1つ目のトークンを出すときの、最後の層の注意の重みです（[[ch:attn]]）。質問の言葉も見ていますが、図では省きました。</p>" },
       },
       /* ---------------------------------------------------------------- 2節 */
       {
@@ -481,10 +482,10 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         cards: [
           { kind: "see", say: "72文から探します。キーワード検索は、質問と同じ語句の多い順に並べます。" },
           { kind: "guess", key: "place", say: "次は健太の仕事です。答えの書いてある赤い札は、上から何番目でしょう。", options: ["1番目", "2〜5番目", "6番目以下"] },
-          { kind: "see", say: "右はベクトル検索です。意味の近い文ほど、まん中の質問に近づきます。" },
-          { kind: "touch", say: "名前と、聞くことを変えてください。右は、いつも正しいでしょうか。", goals: [{ id: "twin", t: "右が1位を外す質問を見つける" }] },
+          { kind: "see", say: "右はベクトル検索です。意味の近い文ほど、真ん中の質問に近づきます。" },
+          { kind: "touch", say: "名前と、聞くことを変えてください。右は、いつも正しいでしょうか。", goals: [{ id: "twin", t: "右で1位にならない質問を探す" }] },
           { kind: "touch", say: "2つの順位を合わせました。これで、いつも1位になるでしょうか。", goals: [{ id: "second", t: "合わせても1位でない質問を探す" }] },
-          { kind: "got", say: "キーワード検索とベクトル検索の<mark>両方を使い、上から何件か</mark>を渡します。", sub: "[[bm25|キーワード検索（BM25）]]は名前や型番に、[[vectorsearch|ベクトル検索]]は言いかえに強い方法です。", big: { as: "partly", t: "この検索は、語順を見ず、山本と本山を間違えます。実際のベクトル検索も、型番を落とすことがあります。" }, work: "見つからないときは、資料に出てくる言葉や型番で、聞き直します。" },
+          { kind: "got", say: "キーワード検索とベクトル検索の<mark>両方を使い、上から何件か</mark>を渡します。", sub: "[[bm25|キーワード検索（BM25）]]は名前や型番に、[[vectorsearch|ベクトル検索]]は言いかえに強い方法です。", big: { as: "partly", t: "この検索は、語順を見ず、山本と本山を間違えます。実際のベクトル検索も、型番を見落とすことがあります。" }, work: "見つからないときは、資料に出てくる言葉や型番で、聞き直します。" },
         ],
         async scene(ctx) {
           const st = ctx.state, V = M.village, list = book(), find = await searcher(list), WHO = ["健太", "花子", "太郎", "山本", "本山"], of = (who, attr) => list.find((x) => x.who === who && x.attr === attr);
@@ -518,7 +519,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             const next = (g) => (got("find." + g) ? "" : "ほかの名前でも、試してください。");
             if (ctx.at === 4) {
               if (r.b > 1) ctx.done("second");
-              return ctx.result(`左は${r.w}位、右は${r.n}位。合わせると`, num(`${r.b}位`), r.b > 1 ? "です。1位とはかぎりません。" : "です。" + next("second"));
+              return ctx.result(`左は${r.w}位、右は${r.n}位。合わせると`, num(`${r.b}位`), r.b > 1 ? "です。1位とは限りません。" : "です。" + next("second"));
             }
             if (r.n > 1) { ctx.done("twin"); return ctx.result("右の1位は、", h("b", r.first.who), "の文です。よく似た名前を、取り違えました。"); }
             ctx.result(...(r.w === 1 ? ["左も右も、正しい文が", num("1位"), "です。"] : [`左では${r.w}位でした。右は、言い方が違っても`, num("1位"), "です。"]), next("twin"));
@@ -557,7 +558,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           { kind: "guess", key: "ten", say: "豆LLMの練習は、5件まででした。10件渡すと、正解は何問でしょう。", options: ["64問", "60問くらい", "40問くらい"] },
           { kind: "touch", say: "列を押すと、下の例の中身が変わります。棒の高さは、その文を見た量です。", goals: [{ id: "turn", t: "読み落としが始まる件数を探す" }, { id: "fall", t: "例の答えが×に変わる件数を探す" }] },
           { kind: "touch", say: "10件のまま、読み落としを減らします。文の並びを押すと、順番が逆になります。", goals: [{ id: "order", t: "10件のまま読み落としを1問に" }] },
-          { kind: "got", say: "渡す文は、少なくても多くても、正解が減ります。<mark>自分の資料で測って</mark>決めます。", sub: "正しい文が入った割合が[[recall|再現率]]です。読み落としは、文を置く場所でも変わります。", big: { as: "partly", t: "豆LLMは、練習の2倍の長さで崩れました。2025年の報告では、大きなモデルも長いほど不安定でした。" }, work: "入りきって、あまり変わらない資料は、丸ごと渡します。多いか、よく変わるなら、絞ります。" },
+          { kind: "got", say: "渡す文は、少なすぎても多すぎても、正解が減ります。<mark>自分の資料で測って</mark>決めます。", sub: "渡した中に正しい文が入る割合が[[recall|再現率]]です。読み落としは、文を置く場所でも変わります。", big: { as: "partly", t: "豆LLMは、練習の2倍の長さで崩れました。2025年の報告では、大きなモデルも長いほど不安定でした。" }, work: "入りきって、あまり変わらない資料は、丸ごと渡します。多いか、よく変わるなら、絞ります。" },
         ],
         async scene(ctx) {
           const st = ctx.state, model = await ctx.model("sft"), list = book(), find = await searcher(list), ask = asker(model), it = list.find((x) => x.who === "幸子" && x.attr === "home"), hits = find.both(it.q).map((x) => x.it);
@@ -658,15 +659,15 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         id: "fix",
         deep: true,
         title: "どこでつまずいたかを見つける",
-        figure: "記録から答えまで下りる、5本の赤い糸",
+        figure: "資料から答えまで下りる、5本の赤い糸",
         cards: [
-          { kind: "see", say: "同じ仕組みに、5件聞きました。答えは、どれも「資料にはありません。」です。" },
-          { kind: "guess", key: "add", say: "抜けている文を、記録に書き足します。5件のうち、何件が直るでしょう。", options: ["1件", "3件", "5件とも"] },
+          { kind: "see", say: "1つのRAGで、5件聞きました。答えは、どれも「資料にはありません。」です。" },
+          { kind: "guess", key: "add", say: "抜けている文を、資料に書き足します。5件のうち、何件が直るでしょう。", options: ["1件", "3件", "5件とも"] },
           { kind: "touch", say: "赤い糸は、答えのある文の行方です。切れた段を押すと、そこを直します。", goals: [{ id: "all", t: "残りの4件も、答えまで通す" }] },
-          { kind: "got", say: "間違いは、<mark>記録、探す、読むの順に</mark>見て、最初に切れた所を直します。", sub: "検索をツールとして渡すと、モデルが自分で探し直せます（[[ch:agent]]）。", big: { as: "same", t: "2024年の論文は、RAGの失敗を7つに分けました。初めの3つは、モデルが答えを書く前に起きます。" }, work: "AIの答えが違うときは、まず、渡した資料に答えがあるかを見ます。" },
+          { kind: "got", say: "間違いは、<mark>資料・探し方・読み方の順に</mark>見て、最初に切れた所を直します。", sub: "検索をツールとして渡すと、モデルが自分で探し直せます（[[ch:agent]]）。", big: { as: "same", t: "2024年の論文は、RAGの失敗を7つに分けました。初めの3つは、モデルが答えを書く前に起きます。" }, work: "AIの答えが違うときは、まず、渡した資料に答えがあるかを見ます。" },
         ],
         async scene(ctx) {
-          const st = ctx.state, model = await ctx.model("sft"), ask = asker(model), all = book(), K = 10, NEW = "花子", STAGES = [["add", "記録"], ["find", "探す"], ["order", "読む"]];
+          const st = ctx.state, model = await ctx.model("sft"), ask = asker(model), all = book(), K = 10, NEW = "花子", STAGES = [["add", "資料"], ["find", "探す"], ["order", "読む"]];
           const lost = all.find((x) => x.who === NEW && x.attr === "job"), full = await searcher(all), short = await searcher(all.filter((x) => x !== lost)), memo = new Map();
           st.fixed ??= {};
           /** 1件を、仕組みに通す。どれも、キーワード検索の上から10件を、近い順に渡す。added: 抜けていた文を書き足したか / fix: "find" 2つを合わせて探す・"order" 近い文を質問のすぐ前へ */
@@ -686,7 +687,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             l.el = h("div.l-rag-lane", { role: "group", "aria-label": it.q }, h("b.l-rag-who", who, h("small", about)), l.cells, tell, line.el);
             return l;
           });
-          const play = h("div.l-rag-lanes", h("div.l-rag-side", { "aria-hidden": "true" }, h("span"), h("span", "記録"), h("span", "探す", h("small", K + "件")), h("span", "読む"), h("span", "答え")), lanes.map((l) => l.el)), sum = cuts(), el = F.scene("rag-fix", play, sum);
+          const play = h("div.l-rag-lanes", h("div.l-rag-side", { "aria-hidden": "true" }, h("span"), h("span", "資料"), h("span", "探す", h("small", K + "件")), h("span", "読む"), h("span", "答え")), lanes.map((l) => l.el)), sum = cuts(), el = F.scene("rag-fix", play, sum);
 
           let open = 0, added = false, live = false, seq = 0, fixes = {}; // fixes: いまの図に当てはめる直し方。1〜2枚目では、直す前の5件を見せるので空にする
           const now = (l) => solve(l.it, added, fixes[l.who]), left = () => lanes.filter((l) => l.who !== NEW && !st.fixed[l.who]).length;
@@ -713,7 +714,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             if (!live) return;
             const was = now(l), who = h("i", l.who);
             if (was.ok) return ctx.result(who, "は、もう答えまで届いています。");
-            if (id === "add") return ctx.result(who, "の文は、もう記録にあります。書き足しても、答えは同じです。");
+            if (id === "add") return ctx.result(who, "の文は、もう資料にあります。書き足しても、答えは同じです。");
             const x = solve(l.it, added, id);
             if (!x.ok) return ctx.result(who, id === "find" ? "の文は、もう渡した10件に入っています。探し方を変えても、答えは同じです。" : "の文は、渡した10件にありません。並べる順を変えても、答えは同じです。");
             st.fixed[l.who] = id; paint(l, x, true);
@@ -722,7 +723,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             const pct = (q) => Math.round(q.seen[q.at] * 100) + "%";
             ctx.result(...(id === "find" ? ["2つを合わせて探すと、", who, "の文は", num(`${was.rank}位から${x.rank}位`), "へ。答えに届きました。"] : ["質問のすぐ前へ動かすと、", who, "の文を見た量は", num(`${pct(was)}から${pct(x)}`), "へ。答えに届きました。"]));
           };
-          const SAY = () => { const n = lanes.filter((l) => solve(l.it, true).ok).length; ctx.result(lead(ctx.guess("add"), [1, 3, 5].indexOf(n), ["1件ではなく、", "3件ではなく、", "5件ともではなく、"]), num(`${n}件`), `だけです。ほかの${lanes.length - n}件の文は、もう記録にありました。`); };
+          const SAY = () => { const n = lanes.filter((l) => solve(l.it, true).ok).length; ctx.result(lead(ctx.guess("add"), [1, 3, 5].indexOf(n), ["1件ではなく、", "3件ではなく、", "5件ともではなく、"]), num(`${n}件`), `だけです。ほかの${lanes.length - n}件の文は、もう資料にありました。`); };
           return {
             el,
             to(i, { from } = {}) {
@@ -743,13 +744,13 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             },
           };
         },
-        more: { title: "RAGを使った製品でも、間違いは残る", html: "<p>2024年の評価では、RAGを使う法律調査の製品でも、回答の17〜33%に、誤った記述か、挙げた出典が実は裏づけていない記述がありました。誤った前提をわざと混ぜた質問も含む試験で、いまの製品の値ではありません。出典が付いていても、開いて、本当にそう書いてあるかを確かめます。</p><p>この節の5件は、同じ仕組みに聞いています。記録からキーワード検索で探し、上から10件を、近い順に渡しました。「質問の近くへ」は、豆LLMで効いた直し方です。よい場所は、モデルで違います。</p>" },
+        more: { title: "RAGを使った製品でも、間違いは残る", html: "<p>2024年の評価では、RAGを使う法律調査の製品でも、回答の17〜33%に、誤った記述か、挙げた出典が実は裏づけていない記述がありました。誤った前提をわざと混ぜた質問も含む試験で、いまの製品の値ではありません。出典が付いていても、開いて、本当にそう書いてあるかを確かめます。</p><p>この節の5件は、同じRAGに聞いています。資料からキーワード検索で探し、上から10件を、近い順に渡しました。「質問の近くへ」は、豆LLMで効いた直し方です。よい場所は、モデルで違います。</p>" },
       },
     ],
     quiz: [
       { id: "old", type: "tap", layout: "col", q: "昨日、規程を渡しました。新しい会話で今年の日当を聞くなら、何を渡しますか。", note: "プロンプトの図を1つ押してください。", parts: [
         { name: "質問だけ", fig: () => pack("質問"), why: "昨日の会話で渡した規程は、モデルの中に残っていません。それらしい額を作って答えるおそれがあります。" },
-        { name: "去年の規程と、質問", fig: () => pack("去年の規程", "質問"), why: "渡された資料のとおりに、去年の額を答えます。資料が古いことに、気づくとはかぎりません。" },
+        { name: "去年の規程と、質問", fig: () => pack("去年の規程", "質問"), why: "渡された資料のとおりに、去年の額を答えます。資料が古いことに、気づくとは限りません。" },
         { name: "今年の規程と、質問", ok: true, fig: () => pack("今年の規程", "質問"), why: "モデルは、いま渡された資料を読んで答えます。新しい会話では、資料も渡し直します。" },
         { name: "去年と今年の規程と、質問", fig: () => pack("去年の規程", "今年の規程", "質問"), why: "食い違う資料を渡すと、片方だけを答えることがあります。どちらになるか分からないので、古い版は外します。" },
       ] },
@@ -766,7 +767,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
       ] },
       { id: "near", type: "tap", layout: "row", q: "近い文を質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、斜線は読み落とし、空きは正しい文が入らなかった質問です。1つ押してください。", parts: [
         { name: "左（正解37問、入らなかった27問）", fig: () => grid(COUNTS.first[0]), why: "空きのマスは、正しい文が渡っていない質問です。順番を変えても、ない文は読めません。渡す件数か、探し方を変えます。" },
-        { name: "まん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `斜線のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
+        { name: "真ん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `斜線のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
         { name: "右（正解55問、入らなかった9問）", fig: () => grid(COUNTS.first[1]), why: "残りの9問は、正しい文が渡っていない質問です。順番を変えるよりも、渡す件数を増やすほうが効きます。" },
       ] },
     ],
@@ -817,7 +818,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
       [[1, "入らない"], [3, "ちょうどよい"], [10, "読み落とす"]].map(([k, t]) => { const x = COUNTS.first[k - 1]; return h("div.l-rag-pane", h("span.f-cap", `${k}件　`, h("b", x[0]), "問"), one(x), F.cap(t)); }));
   }
 
-  /** 4節のまとめの図: 糸が切れる所と、そこの直し方。左から、記録にない・10件に入らない・渡したのに読めていない */
+  /** 4節のまとめの図: 糸が切れる所と、そこの直し方。左から、資料にない・10件に入らない・渡したのに読めていない */
   function cuts() {
     const sheet = (x, y, w, hh) => `M${x} ${y}h${w}v${hh}h${-w}z`, one = (at) => {
       const dots = Array.from({ length: 6 }, (_, i) => (i === 3 ? "" : sheet(12 + i * 13, 13, 9, 12))).join(""), rung = at === 1 ? 79 : 56, bars = [0, 1, 2, 3, 4].map((i) => (i === 0 && at === 2 ? "" : sheet(18 + i * 12, 121, 8, 9) + sheet(18 + i * 12, 117 - [6, 4, 7, 4, 10][i], 8, [6, 4, 7, 4, 10][i]))).join("");
@@ -827,7 +828,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         s("path.dots", { d: bars }), at === 2 && s("path.red", { d: sheet(18, 121, 8, 9) + sheet(18, 115, 8, 2) }),
         at > 0 && s("path.line", { d: `M55.5 24C55.5 44 80 40 80 ${rung - 5}Q80 ${rung} 71 ${rung}` }), at === 2 && s("path.line", { d: "M29 56Q18 56 18 64C18 92 22 92 22 111" }));
     };
-    return h("div.l-rag-cuts", { role: "img", "aria-label": "糸が切れる所と、直し方の図。記録に文がないときは、書き足す。渡す件数に入らないときは、2つを合わせて探す。渡したのに読めていないときは、質問の近くへ動かす" },
-      h("div.names", h("span", "記録"), h("span", "探す"), h("span", "読む")), [0, 1, 2].map(one), h("span"), F.cap("書き足す"), F.cap("合わせて探す"), F.cap("質問の近くへ"));
+    return h("div.l-rag-cuts", { role: "img", "aria-label": "糸が切れる所と、直し方の図。資料に文がないときは、書き足す。渡す件数に入らないときは、2つを合わせて探す。渡したのに読めていないときは、質問の近くへ動かす" },
+      h("div.names", h("span", "資料"), h("span", "探す"), h("span", "読む")), [0, 1, 2].map(one), h("span"), F.cap("書き足す"), F.cap("合わせて探す"), F.cap("質問の近くへ"));
   }
 })((globalThis.Mame ??= {}));

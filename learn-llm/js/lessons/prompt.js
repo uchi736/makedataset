@@ -346,7 +346,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
   M.lesson("prompt", {
     keywords: ["プロンプト", "例を見せる", "構造化出力"],
     goals: ["答え方をそろえるための例を、プロンプトに書ける", "形がそろうことと、中身が正しいことを分けて確かめられる", "うまくいかないプロンプトに、足りない情報を書き足せる"],
-    tomorrow: ["頼む前に、読む人・使い道・長さの3つを書く。", "うまくいかないときは、条件・例・形・知識のどれが足りないかを探す。", "形のそろった答えでも、数や宛先は、もとの資料と見比べる。"],
+    tomorrow: ["頼む前に、読む人・使い道・長さの3つを書く。", "うまくいかないときは、条件・例・形・知識のどれが足りないかを探す。", "形のそろった答えでも、数や宛先は、元の資料と見比べる。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -358,7 +358,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "see", say: "小さな本物のモデル「豆LLM」です。「次郎の仕事は」の続きは「何」が98%です。" },
           { kind: "guess", key: "one", say: "上に、太郎の例を1行書き足します。1位は、どうなるでしょう。", options: ["「何」のまま", "「農家」", "別の仕事"] },
           { kind: "touch", say: "例を足したり外したりして、8人分の続きを変えてください。", goals: [{ id: "all", t: "全員分を仕事の名前にする" }, { id: "back", t: "1行で、全員分を「何」に戻す" }] },
-          { kind: "got", say: "例を書き足すだけで、<mark>答え方が変わります</mark>。重みは変えていません。", sub: "[[prompt|プロンプト]]に例を入れる方法を、[[fewshot|例を見せる（few-shot）]]と呼びます。", big: { as: "partly", t: "GPT-3（2020年）は、例1つで、知識問題の正答率が64.3%から68.0%に上がりました。" }, work: "例は3〜5個が目安です（Anthropic、2026年12月）。仕事に近く、種類の違う例を選びます。" },
+          { kind: "got", say: "例を書き足すだけで、<mark>答え方が変わります</mark>。モデルは同じままです。", sub: "[[prompt|プロンプト]]に例を入れて見せる方法を、[[fewshot|few-shot（フューショット）]]と呼びます。", big: { as: "partly", t: "GPT-3（2020年）は、例1つで、知識問題の正答率が64.3%から68.0%に上がりました。" }, work: "例は3〜5個が目安です（Anthropic、2026年12月）。仕事に近く、種類の違う例を選びます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, TAIL = "の仕事は", what = tok.id.get("何"), jobs = first(tok, "job");
@@ -466,7 +466,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "touch", say: "食べ物ではない札を押して、選べなくしてください。", goals: [{ id: "mask", t: "食べ物だけを残す" }] },
           { kind: "guess", key: "right", say: "同じ仕組みで、8人の名簿を埋めました。32マスのうち、正しいのはいくつでしょう。", options: ["32個", "25個", "16個"] },
           { kind: "touch", say: "名前を押すと、その人の紹介文を渡せます。2人分だけで、全部を丸にしてください。", goals: [{ id: "fill", t: "2人分で、全部を丸にする" }] },
-          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", sub: "形に合わないトークンを、選べなくしています。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、もとの資料と見比べます。" },
+          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", sub: "形に合わないトークンを、選べなくしています。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、元の資料と見比べます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, ATTRS = V.attrs, NAME = { job: "仕事", food: "好物", pet: "動物", home: "家の近く" };
@@ -726,8 +726,8 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "see", say: "「メールを仕分けて」とだけ頼むと、返事は5通りありえます。点線は、足せる部品です。" },
           { kind: "guess", key: "push", say: "「絶対に間違えないで」と念を押します。消える返事は、どれでしょう。", options: ["なし", "どれか1つ", "ねらい以外"] },
           { kind: "touch", say: "プロンプトの部品を足して、ねらいの返事だけにしてください。", goals: [{ id: "only", t: "「返品」だけを残す" }, { id: "idle", t: "外しても変わらない部品を探す" }] },
-          { kind: "touch", say: "どの分け方にも当てはまらないメールです。「商品」に落ちるのを防いでください。", goals: [{ id: "else", t: "「その他」に届かせる" }] },
-          { kind: "got", say: "部品ごとに、<mark>防げる失敗が違います</mark>。念押しには、仕分けの手がかりがありません。", sub: "読む範囲を書くと、「うっかり従う」失敗は減ります。悪意のある仕込みには足りません（[[ch:agent]]）。", big: { as: "partly", t: "これは模型です。本物では、返事は出にくくなるだけで、念押しで少し変わることもあります。" }, work: "長い資料を先頭と終わりのどちらに置くかは、会社によって助言が違います。両方を試します。" },
+          { kind: "touch", say: "どの分け方にも当てはまらないメールです。「商品」に入るのを防いでください。", goals: [{ id: "else", t: "「その他」に届かせる" }] },
+          { kind: "got", say: "部品ごとに、<mark>防げる失敗が違います</mark>。念押しには、仕分けの手がかりがありません。", sub: "読む範囲を書くと、文中の頼みごとに従う失敗は減ります。悪意があると、防ぎきれません（[[ch:agent]]）。", big: { as: "partly", t: "これは模型です。本物では、返事は出にくくなるだけで、念押しで少し変わることもあります。" }, work: "長い資料を先頭と終わりのどちらに置くかは、AIの会社で助言が違います。両方を試します。" },
         ],
         async scene(ctx) {
           const st = ctx.state;
@@ -797,7 +797,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           };
           const whole = () => {
             const text = build(new Set(["rule", "shot", "else", "form", "range"]), { ...MAILS[1], rows: ["rule", "shot", "else", "form", "range"] }), body = h("p.l-prompt-full", text), note = h("p.note", { role: "status" });
-            const copy = F.push("写す", async () => { try { await navigator.clipboard.writeText(text); note.textContent = "写しました。"; } catch { getSelection().selectAllChildren(body); note.textContent = "文を選びました。写して使ってください。"; } }, { fill: true, icon: "list" });
+            const copy = F.push("コピー", async () => { try { await navigator.clipboard.writeText(text); note.textContent = "コピーしました。"; } catch { getSelection().selectAllChildren(body); note.textContent = "文を選びました。コピーして使ってください。"; } }, { fill: true, icon: "list" });
             M.leaf("できたプロンプト", body, copy, note);
           };
           return {
@@ -900,8 +900,8 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           const copy = async () => {
             if (need()) return;
             const text = review(own.value.trim());
-            try { await navigator.clipboard.writeText(text); ctx.result(h("i", "写しました。"), "ふだん使うAIに貼ると、迷う所が質問で返ります。"); }
-            catch { const p = h("p.l-prompt-full", text); M.leaf("この文を写してください", p); getSelection().selectAllChildren(p); ctx.result("ふだん使うAIに貼ると、", h("b", "迷う所"), "が質問で返ります。"); }
+            try { await navigator.clipboard.writeText(text); ctx.result(h("i", "コピーしました。"), "ふだん使うAIに貼ると、迷う所が質問で返ります。"); }
+            catch { const p = h("p.l-prompt-full", text); M.leaf("この文をコピーしてください", p); getSelection().selectAllChildren(p); ctx.result("ふだん使うAIに貼ると、", h("b", "迷う所"), "が質問で返ります。"); }
             ctx.done("mine");
           };
           const put2 = async (btn) => {
@@ -917,7 +917,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             if (r.ok) { st.reply = asks.textContent; ctx.done("mine"); ctx.result("聞かれた所が、", h("b", "足りない情報"), "です。プロンプトに書き足してください。"); }
           };
           M.ask?.ready.then((ok) => { live1 = ok; if (ok && mode === 3 && !ctx.signal.aborted) tools(); });
-          const tools = () => { if (!live1) return ctx.tools(F.push("AIに聞く文を写す", copy, { fill: true, icon: "list" })); const go = F.push("迷う所をClaudeに聞く", () => put2(go), { fill: true, icon: "play" }); ctx.tools(go, F.push("写す", copy, { quiet: true })); };
+          const tools = () => { if (!live1) return ctx.tools(F.push("AIに聞く文をコピー", copy, { fill: true, icon: "list" })); const go = F.push("迷う所をClaudeに聞く", () => put2(go), { fill: true, icon: "play" }); ctx.tools(go, F.push("コピー", copy, { quiet: true })); };
           return {
             el,
             to(i) {
@@ -937,7 +937,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             },
           };
         },
-        more: { title: "「一歩ずつ考えて」や強い命令は要るか", html: `<p>「一歩ずつ考えて」と書く方法が、以前からよく紹介されています。Claudeの公式のよくある質問は、そう頼む必要はもうないと答えています（2026年12月）。OpenAIの公式文書も、考える型のモデルには避けるよう勧めています（[[ch:reason]]）。</p><p>「必ずこのツールを使うこと」のような強い命令は、Claude Opus 4.5と4.6では効きすぎることがあります。Anthropicの公式文書は、言い方をやわらげるよう勧めています。</p><p>前から使っている言い方は、1つ外して答えを比べます。変わらなければ消します。</p>` },
+        more: { title: "「一歩ずつ考えて」や強い命令は要るか", html: `<p>「一歩ずつ考えて」と書く方法が、以前からよく紹介されています。Claudeの公式の「よくある質問」には、そう頼む必要はもうないとあります（2026年12月）。OpenAIの公式文書も、[[reasoning|推論モデル]]には避けるよう勧めています（[[ch:reason]]）。</p><p>「必ずこのツールを使うこと」のような強い命令は、Claude Opusの一部の版では効きすぎることがあります。Anthropicの公式文書は、言い方をやわらげるよう勧めています。</p><p>前から使っている言い方は、1つ外して答えを比べます。変わらなければ消します。</p>` },
       },
     ],
 
@@ -948,7 +948,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
         { name: "次郎の仕事は", fig: () => h("span.l-prompt-line.now", "次郎の仕事は", h("b", "何")), why: "続きを書かせたい行です。外すと、次郎のことを聞けなくなります。" },
       ] },
       { id: "schema", type: "multi", q: "注文のメールから、品名・個数・届け先を、構造化出力で取り出します。それでも、人が確かめるのはどれですか。", options: [
-        { t: "個数が、メールに書かれた数と同じか", ok: true, why: "形が合っていても、値は間違うことがあります。もとのメールと見比べます。" },
+        { t: "個数が、メールに書かれた数と同じか", ok: true, why: "形が合っていても、値は間違うことがあります。元のメールと見比べます。" },
         { t: "書かれていない届け先を、作って埋めていないか", ok: true, why: "名簿の実験では、学習で読んでいない2人の欄が、形はそろったまま、8つのうち7つ間違っていました。" },
         { t: "個数の欄に、文章ではなく数が入っているか", why: "欄に入れてよい形を守らせるのが、構造化出力です。" },
         { t: "欄の名前と並びが、決めたとおりか", why: "欄の名前や並びも、形の一部です。形は、仕組みが守ります。" },
@@ -981,7 +981,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
       { t: "OpenAI（2024）, Introducing Structured Outputs in the API", u: "https://openai.com/index/introducing-structured-outputs-in-the-api/" },
       { t: "OpenAI, Structured model outputs（値の間違いと、形がそろわないときの注意）", u: "https://developers.openai.com/api/docs/guides/structured-outputs" },
       { t: "OpenAI, Prompt engineering（指示と資料の並べ方）", u: "https://developers.openai.com/api/docs/guides/prompt-engineering" },
-      { t: "OpenAI, Reasoning best practices（考える型のモデルへの指示）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
+      { t: "OpenAI, Reasoning best practices（推論モデルへの指示）", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
       { t: "Anthropic, Thinking FAQ（「一歩ずつ考えて」は要るか）", u: "https://platform.claude.com/docs/en/build-with-claude/thinking/faq" },
     ],
   });

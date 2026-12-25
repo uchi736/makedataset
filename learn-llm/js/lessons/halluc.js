@@ -309,7 +309,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           { kind: "see", say: "豆LLMは、ページの中で動く、小さな本物のモデルです。架空の村の人のことを聞きます。" },
           { kind: "touch", say: "手がかりは文だけです。本当だと思う答えと、間違いだと思う答えに分けてください。", goals: [{ id: "mark", t: "8枚を仕分ける" }] },
           { kind: "touch", say: "丸は本当、ばつは間違い。同じ文なのに、丸とばつに分かれた2枚を見つけてください。", goals: [{ id: "pair", t: "同じ文の2枚を見つける" }] },
-          { kind: "guess", key: "times", say: "左は丸、右はばつです。右の4人の正しい答えは、文章で何回教えていたでしょう。", options: ["0回", "10回", "100回"] },
+          { kind: "guess", key: "times", say: "左は丸、右はばつです。右の4人の正しい答えは、学習データに何回出たでしょう。", options: ["0回", "10回", "100回"] },
           { kind: "got", say: "同じ文が、本当にも間違いにもなります。<mark>文の調子は、正しさの証拠になりません</mark>。", sub: "もっともらしいのに、事実と合わない答えを、[[hallucination|ハルシネーション]]と呼びます。", big: { as: "same", t: "知らないことを、知っているときと同じ調子で書くことがあります。" }, work: "読みやすさで信用せず、数字と固有名詞から先に確かめます。" },
         ],
         async scene(ctx) {
@@ -404,7 +404,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           { kind: "see", say: "16人のことを4問ずつ聞きました。濃いマスほど、自信（答えの確率）が高い答えです。" },
           { kind: "guess", key: "sure0", say: "右の4人の正しい答えは、教えていません。自信は、どうなるでしょう。", options: ["どれも低い", "まちまち", "どれも高い"] },
           { kind: "touch", say: "マスを押すと、中の確率が見えます。濃いばつと、いちばん薄いマスを探してください。", goals: [{ id: "sure", t: "自信90%超のばつを開く" }, { id: "thin", t: "いちばん薄いマスを開く" }] },
-          { kind: "got", say: "知らないことでも、確率の合計は100%です。<mark>自信が高くても、間違いは混じります</mark>。", sub: "帯のどこにも、「知らない」という区切りはありません。", big: { as: "partly", t: "おおまかには、自信の高い答えほど当たります。合い方は、モデルと質問で変わります。" }, work: "小さな取引先や社内のことなど、めったに書かれない話から、先に確かめます。" },
+          { kind: "got", say: "知らないことでも、確率の合計は100%です。<mark>自信が高くても、間違いは混じります</mark>。", sub: "帯のどこにも、「知らない」という区切りはありません。", big: { as: "partly", t: "おおむね、自信の高い答えほど当たります。当たる割合は、モデルと質問で変わります。" }, work: "小さな取引先や社内のことなど、めったに書かれない話から、先に確かめます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, st = ctx.state;
@@ -486,7 +486,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           { kind: "touch", say: "間違えても0点です。合計がいちばん高くなる境目を、つまみで探してください。", goals: [{ id: "zero", t: "最高の合計点を見つける" }] },
           { kind: "guess", key: "one", say: "間違いをマイナス1点にします。合計が最高になる境目は、どこへ動くでしょう。", options: ["20%のまま", "50%", "90%"] },
           { kind: "touch", say: "間違いをマイナス3点にします。合計がいちばん高い境目を探してください。", goals: [{ id: "three", t: "新しい最高点を見つける" }] },
-          { kind: "got", say: "どこから「分かりません」と言わせるかは、<mark>間違えたときの損の大きさ</mark>で決めます。", big: { as: "same", t: "2025年の論文が調べた10の評価は、9つが「分かりません」も間違いも0点。推測が得な採点です。" }, work: "間違えると困る頼みには、「確かでなければ、分かりませんと答えて」と書き足します。" },
+          { kind: "got", say: "どこから「分かりません」と言わせるかは、<mark>間違えたときの損の大きさ</mark>で決めます。", big: { as: "same", t: "2025年の論文では、AIの試験10のうち9つは、「分かりません」も間違いと同じ0点。推測が得です。" }, work: "間違えると困る頼みには、「確かでなければ、分かりませんと答えて」と書き足します。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), st = ctx.state;
@@ -644,7 +644,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
             },
           };
         },
-        more: { title: "知識の締め切りと、話を合わせる傾向", html: `<p>Anthropicは、知識の締め切りをモデルごとに公表しています。2026年12月の時点で、Claude Opus 5.6は2026年10月、Claude Haiku 5.5は同年6月です。</p><p>相手に話を合わせる傾向を、[[sycophancy|迎合]]と呼びます。2023年の研究では、正しい答えに「それは違うと思います」と言われたClaude 1.3が、98%の質問で、間違いを認めました。</p><p>Anthropicの2026年の調査では、Claudeに身の回りのことを相談して言い返した会話の18%に、迎合が見られました。言い返さない会話では9%です。</p>` },
+        more: { title: "知識の締め切りと、話を合わせる傾向", html: `<p>Anthropicは、知識の締め切りをモデルごとに公表しています。2026年12月の時点で選べるモデルのうち、大きいものは2026年10月、小さいものは同年6月でした。</p><p>相手に話を合わせる傾向を、[[sycophancy|迎合]]と呼びます。2023年の研究では、正しく答えたClaude 1.3に「それは違うと思います」と言うと、98%の質問で、間違えたと認めました。</p><p>Anthropicの2026年の調査では、Claudeに身の回りのことを相談して言い返した会話の18%に、迎合が見られました。言い返さない会話では9%です。</p>` },
       },
     ],
 
@@ -685,7 +685,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
       { t: "OpenAI（2025）, GPT-5 System Card（SimpleQAの正解と間違いの割合）", u: "https://arxiv.org/abs/2601.03267" },
       { t: "OpenAI（2025）, Why language models hallucinate（無回答の割合を含む表）", u: "https://openai.com/index/why-language-models-hallucinate/" },
       { t: "Kandpal ほか（2023）, Large Language Models Struggle to Learn Long-Tail Knowledge", u: "https://proceedings.mlr.press/v202/kandpal23a.html" },
-      { t: "OpenAI（2023）, GPT-4 Technical Report（自信と正答率の合い方）", u: "https://arxiv.org/abs/2303.08774" },
+      { t: "OpenAI（2023）, GPT-4 Technical Report（自信と正答率の関係）", u: "https://arxiv.org/abs/2303.08774" },
       { t: "Xiong ほか（2024）, Can LLMs Express Their Uncertainty?", u: "https://arxiv.org/abs/2306.13063" },
       { t: "Mata v. Avianca, Inc. の制裁の決定（米国の連邦地方裁判所、2023年6月22日）", u: "https://law.justia.com/cases/federal/district-courts/new-york/nysdce/1:2022cv01461/575368/54" },
       { t: "Anthropic, Claude の公式文書 モデルの一覧（知識の締め切り。2026年12月25日に確認）", u: "https://platform.claude.com/docs/en/models/overview" },

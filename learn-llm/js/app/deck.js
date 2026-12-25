@@ -15,7 +15,7 @@
      { kind: "guess", say, key, options: ["…", "…"] }      予想する。問い1つ (44字まで) と、札3つまで (1つ18字)。選ぶと scene の pick が呼ばれ、図が本物の答えを見せる
      { kind: "touch", say, goals: [{ id, t }] }            さわる。やること (44字まで) と、めあて2つまで (1つ16字。目標のあるものに)。できたら ctx.done(id) で朱の丸
      { kind: "got",   say, sub, big: { as, t }, work }     分かる。say は要点 (50字。大事な所を <mark> で囲む)。sub は補足 (50字まで。試験は60字で止める。省ける)
-                                                           big は「大きなモデルでは」。as: "same" 同じ / "partly" 向きは同じ、程度が違う / "mame" 豆LLMだけ。t は理由 (50字)
+                                                           big は「大きなモデルでは」。as: "same" 同じ / "partly" 傾向は同じ、程度が違う / "mame" 豆LLMだけ / "real" 豆LLMと比べない節 (見出しが「実際のサービスでは」になる)。t は理由 (50字)
                                                            work は「仕事では」に続く1文 (50字。省ける)
      文の中では [[token|トークン]] (用語集の印) と、[[ch:chat]] (その章の番号と題)・[[no:chat]] (番号だけ) が使える
    舞台  scene(ctx) は { el, to(i, { from }), pick(key, k) } を返す (async でよい)
@@ -40,15 +40,16 @@
   "use strict";
   const { h, s, put, store, fig } = M;
   const KIND = { see: "見る", guess: "予想する", touch: "さわる", got: "分かる" };
-  const BIG = { same: "同じ", partly: "向きは同じ、程度が違う", mame: "豆LLMだけ" };
+  const BIG = { same: "同じ", partly: "傾向は同じ、程度が違う", mame: "豆LLMだけ" }, REAL = "実際のサービスでは";
   M.deck = { KIND, BIG };
   const kept = new Map(); // 節ごとの途中の状態。画面を行き来しても残す
 
   /* ------------------------------------------------ 文の中の印 */
 
-  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。「豆LLM」は、途中で行を折らない */
-  const rich0 = M.rich;
-  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(/豆LLM(?![^<]*>)/g, '<span class="keep">豆LLM</span>');
+  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。
+      KEEP は、途中で行を折らない言葉 (言葉の切れ目の計算が、まちがえて途中で折ることのある言葉) */
+  const rich0 = M.rich, KEEP = /(豆LLM|間違[いえうっ]|方眼紙|きのこ|手がかり|でたらめ|見落と[さしす]|落として)(?![^<]*>)/g;
+  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(KEEP, '<span class="keep">$1</span>');
 
   /** Claude への質問 (ask.js) に渡す本文 (text) と要点 (point) を、カードの文から作る */
   const adapt = (def) => {
@@ -56,7 +57,7 @@
       if (st.text) continue;
       const got = st.cards.at(-1);
       st.text = st.cards.filter((c) => c !== got).map((c) => `<p>${c.say}${c.sub || ""}</p>`).join("");
-      st.point = `<p>${got.say}${got.sub || ""}</p>` + (got.big ? `<p>大きなモデルでは（${BIG[got.big.as]}）：${got.big.t}</p>` : "") + (got.work ? `<p>仕事では、${got.work}</p>` : "");
+      st.point = `<p>${got.say}${got.sub || ""}</p>` + (got.big ? `<p>${BIG[got.big.as] ? `大きなモデルでは（${BIG[got.big.as]}）` : REAL}：${got.big.t}</p>` : "") + (got.work ? `<p>仕事では、${got.work}</p>` : "");
     }
     return def;
   };
@@ -223,7 +224,7 @@
     const paintGot = () => {
       const c = cards[at];
       put(gotBox, c.kind === "got" && [
-        c.big && h("p.got-row", h("b", "大きなモデルでは", h("span.got-tag", { class: c.big.as }, h("i"), BIG[c.big.as])), h("span", { html: M.rich(c.big.t) })),
+        c.big && h("p.got-row", h("b", BIG[c.big.as] ? ["大きなモデルでは", h("span.got-tag", { class: c.big.as }, h("i"), BIG[c.big.as])] : REAL), h("span", { html: M.rich(c.big.t) })),
         c.work && h("p.got-row", h("b", "仕事では"), h("span", { html: M.rich(c.work) })),
         step.more && h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf("もう一歩：" + step.more.title, h("div.prose", { html: M.rich(/^\s*<(p|ul|ol|table|div)\b/.test(step.more.html) ? step.more.html : `<p>${step.more.html}</p>`) })) }, "もう一歩：" + step.more.title),
       ]);

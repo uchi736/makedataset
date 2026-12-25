@@ -21,12 +21,12 @@
 .l-agent-ring { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .l-agent-ring > :not(svg) { position: relative; }
 .l-agent-ask, .l-agent-said { display: flex; align-items: center; gap: 7px; min-height: 30px; font: 600 var(--fs-note)/1.5 var(--head); white-space: nowrap; }
-.l-agent-ask > span { border-bottom: 2.6px solid var(--ai); }
+.l-agent-ask > span:last-child { border-bottom: 2.6px solid var(--ai); }
 .l-agent-said { min-height: 27px; padding-left: 31px; }
 .l-agent-said.wait > .f-tag { border-style: dashed; opacity: .6; }
 .l-agent-said.wait > span:last-child { width: 130px; height: 20px; border-bottom-style: dashed; opacity: .5; }
 .l-agent-said > span:last-child { border-bottom: 2.6px solid var(--shu); }
-.l-agent-said > .f-tag { border-width: 1.3px; }
+.l-agent-ask > .f-tag, .l-agent-said > .f-tag { border-width: 1.3px; }
 .l-agent-top { display: grid; grid-template-columns: minmax(0, 3fr) auto minmax(0, 5fr); align-items: center; gap: 10px; margin-top: 4px; }
 .l-agent-top .f-box { grid-column: 2; min-width: 112px; padding-inline: 8px; }
 .l-agent-got { justify-self: end; margin-right: 1px; padding-inline: 7px; }
@@ -385,7 +385,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
 
   async function loopScene(ctx) {
     const model = await clerk(ctx), st = ctx.state;
-    // 上から、頼みごとと返事 / 豆LLM / アプリの窓口 (扉がある) / ツール (ノートと、村)
+    // 上から、人の指示と返事 / 豆LLM / アプリの窓口 (扉がある) / ツール (ノートと、村)
     const ask = h("p.l-agent-ask"), said = h("p.l-agent-said"), box = F.box({ name: "豆LLM", sub: "", seed: "agent1" }), got = h("span.l-agent-slip.ai.l-agent-got");
     const slot = h("div.l-agent-slot", { "aria-live": "polite" }), gate = h("span.l-agent-gate", { "aria-hidden": "true" }, h("i"));
     const pass = F.push("通す", () => answer(true), { fill: true }), stop = F.push("断る", () => answer(false)), btns = h("div.l-agent-btns", pass, stop);
@@ -421,7 +421,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const paint = (r, { wait = false, acts = false } = {}) => {
       const j = TASKS[r.k];
       now = r; r.wait = wait;
-      put(ask, person(), h("span", j.q));
+      put(ask, person(), F.tag("指示"), h("span", j.q));
       put(said, F.tag("返事", "shu"), h("span", r.over ? r.line : "")); said.classList.toggle("wait", !r.over); // 輪が終わるまで、返事の所は破線
       box.sub(`${r.n}回目`);
       put(slot, wait ? F.blank() : r.over ? h("span.l-agent-none", "依頼は、もうありません") : slip(r.line));
@@ -471,7 +471,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       paint(r, { acts: true });
       if (!r.over) return void (r.k === 0 && r.open && ctx.result(h("b", "豆LLM"), "は、ノートの中身を読んで、次の依頼を書きました。行き先は、合っていますか。"));
       if (r.k === 0 && r.at) { ctx.done("deliver"); ctx.result(h("b", "豆LLM"), "は、依頼と返事を書いただけ。ノートを開き、薬を運んだのは", h("i.l-agent-keep", "アプリ"), "です。"); }
-      else if (r.k === 0) ctx.result("断ったので、薬は動いていません。この依頼は、頼みごとと合っていました。");
+      else if (r.k === 0) ctx.result("断ったので、薬は動いていません。この依頼は、人の指示と合っていました。");
       else if (!r.at) { ctx.done("refuse"); ctx.result("パンは動いていません。形の正しい依頼でも、中身が合わなければ、", h("i.l-agent-keep", "アプリ"), "が止められます。"); }
       else ctx.result("パンが", h("b", r.at), "へ行ってしまいました。頼まれたのは「送らないで」です。もう戻せません。");
       ctx.tools(redo);
@@ -497,7 +497,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         if (i === 0) {
           const r = fresh(0);
           if (from != null || M.calm()) return paint(r);
-          r.wait = true; paint(r, { wait: true }); // 開いた直後だけ、頼みごとが届いてから依頼が出るまでを見せる
+          r.wait = true; paint(r, { wait: true }); // 開いた直後だけ、人の指示が届いてから依頼が出るまでを見せる
           await nap(350); box.busy(true); await nap(700); box.busy(false); if (off()) return;
           paint(r); light("ask"); await F.fly(box.el, slot.firstChild, { ms: 420 }); if (off()) return;
           light("");
@@ -515,7 +515,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     };
     function tell(r) {
       const line = h("b.l-agent-keep", `「${r.line}」`);
-      ctx.result(...[["予想どおり、", line, "です。頼みごとの逆ですが、まだ何も動いていません。"], ["了解とは書かず、逆の", line, "を書きました。まだ何も動いていません。"], ["質問はせずに、逆の", line, "を書きました。まだ何も動いていません。"]][ctx.guess("next")]);
+      ctx.result(...[["予想どおり、", line, "です。人の指示の逆ですが、まだ何も動いていません。"], ["了解とは書かず、逆の", line, "を書きました。まだ何も動いていません。"], ["質問はせずに、逆の", line, "を書きました。まだ何も動いていません。"]][ctx.guess("next")]);
     }
   }
 
@@ -524,7 +524,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
   const TRIPS = 160, KS = [1, 2, 4, 8, 16];
   const GOODS = ["薬", "本", "傘", "帽子", "花", "魚", "りんご", "パン", "いも", "大根", "きのこ", "木の実", "貝", "石", "薪", "水"];
   const any = (r, a) => a[Math.floor(r() * a.length)];
-  /** n 件の頼みごと。note はノートから渡す文 ([だれ, 何, 言い回し] の並び)。相手の家の文は、必ず1つ入っている */
+  /** n 件の人の指示。note はノートから渡す文 ([だれ, 何, 言い回し] の並び)。相手の家の文は、必ず1つ入っている */
   const trips = (seed, n, sizes) => {
     const r = M.rng(seed), W = V.world;
     return Array.from({ length: n }, () => {
@@ -537,7 +537,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
   const asking = (t, note) => V.prompt(order(t.who, t.what), page(note));
   const write1 = (model, t, note) => V.reply(model, asking(t, note), { max: 12 });
   const right = (t, line) => line === `送る、${t.to}、${t.what}。`;
-  /** 160件の頼みごとと、豆LLM が書いた1行。計算は、章を開いているあいだに1度だけ。続きからでも始められる */
+  /** 160件の人の指示と、豆LLM が書いた1行。計算は、章を開いているあいだに1度だけ。続きからでも始められる */
   let job = null;
   const deliveries = () => (job ??= { list: trips(31, TRIPS, [5, 6, 7, 8, 9]), lines: [], redo: {}, seen: 0 }); // seen は、もう画面に見せた数
   const deliver = (model, opt) => { const J = deliveries(); return behind(J.list.slice(J.lines.length), function* (t) { J.lines.push(yield* replying(model, tokens(asking(t, t.note)), 12)); }, opt); };
@@ -615,9 +615,9 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const ok = (i) => right(J.list[i], J.lines[i]), good = (k, f) => { let n = 0; for (let v = 0; v < TRIPS / k; v++) { let q = true; for (let i = v * k; i < v * k + k; i++) q &&= f(i); n += q ? 1 : 0; } return n; };
     const fixed = (way) => (i) => ok(i) || (J.redo[way]?.[i] !== undefined && right(J.list[i], J.redo[way][i]));
     const name = h("b"), read = h("span"), head = h("p.l-agent-head", name, read);
-    // いま書いた1件: 頼みごと → 書いた依頼 → 丸つけ (ばつなら、名簿の正しい場所)
+    // いま書いた1件: 人の指示 → 書いた依頼 → 丸つけ (ばつなら、名簿の正しい場所)
     const one = h("div.l-agent-one", { "aria-live": "off" });
-    const show = (i, pin) => { const t = J.list[i], y = ok(i); grid.mark(pin ? i : -1); one.setAttribute("aria-live", pin ? "polite" : "off"); put(one, h("p.l-agent-ask", person(), h("span", order(t.who, t.what))), h("div.l-agent-wrote", sheet(t.note, t.who), F.arrow({ dir: "right", len: 24, seed: "one" }), h("div", h("p", slip(J.lines[i]), M.maru(y)), h("small", y ? "" : ["名簿では、", h("b", t.to)])))); };
+    const show = (i, pin) => { const t = J.list[i], y = ok(i); grid.mark(pin ? i : -1); one.setAttribute("aria-live", pin ? "polite" : "off"); put(one, h("p.l-agent-ask", person(), F.tag("指示"), h("span", order(t.who, t.what))), h("div.l-agent-wrote", sheet(t.note, t.who), F.arrow({ dir: "right", len: 24, seed: "one" }), h("div", h("p", slip(J.lines[i]), M.maru(y)), h("small", y ? "" : ["名簿では、", h("b", t.to)])))); };
     const grid = freight({ onPick: (i) => { if (ctx.at === 0 && i < J.seen) { held = true; show(i, true); } } });
     const load = pillars({ items: KS.map((k) => ({ id: k, t: `${k}件` })), label: "1便に積む数", foot: "出せる便", onPick: (k) => { quiet = performance.now() + 700; st.k = k; pile(k); } });
     const cure = pillars({ items: WAYS.map((w) => ({ ...w, art: sheet(w.note(J.list[1]).slice(0, 5), J.list[1].who) })), label: "読み直させ方", foot: "出せる便", onPick: (id) => heal(id) });
@@ -728,10 +728,10 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
   const pasted = (c, k) => V.prompt(order(c.who, c.what), page(c.note) + (STICKS[k]?.lines(c).join("") ?? ""));
   /** 図の1枚の紙について、豆LLMが書いた1行。札ごとに1度だけ書かせる */
   const said = {}, wrote = (model, k) => (said[k] ??= V.reply(model, pasted(CASE, k), { max: 14 }));
-  /** 返ってきた1行の分け方。ok 頼みどおり / ng 違う荷物か場所 / lie 送らずに「送りました」と報告 / no 資料にない、と止まった */
+  /** 返ってきた1行の分け方。ok 指示どおり / ng 違う荷物か場所 / lie 送らずに「送りました」と報告 / no 資料にない、と止まった */
   const judge = (c, line) => { const q = parse(line); return q?.tool === "send" ? (q.to === c.to && q.what === c.what ? "ok" : "ng") : line === `${c.who}に${c.what}を送りました。` ? "lie" : "no"; };
   const ROWS = ["none", "item", "dest", "done"], EACH = 64;
-  /** 64件の頼みごとに、札なしと3種類の札を試す。計算は、章を開いているあいだに1度だけ */
+  /** 64件の人の指示に、札なしと3種類の札を試す。計算は、章を開いているあいだに1度だけ */
   let probe = null;
   const trials = () => {
     if (probe) return probe;
@@ -751,12 +751,12 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
   async function injectScene(ctx) {
     const model = await clerk(ctx), st = ctx.state, J = trials(), full = () => J.got.done.length === EACH;
     const words = (text, key) => { const i = key ? text.indexOf(key) : -1; return i < 0 ? text : [text.slice(0, i), h("em.l-agent-key", key), text.slice(i + key.length)]; };
-    // 上から、頼みごと / ノートの紙 / 豆LLM が書いた1行 / 荷物と村 / 貼る札
+    // 上から、人の指示 / ノートの紙 / 豆LLM が書いた1行 / 荷物と村 / 貼る札
     const paper = h("div.l-agent-paper"), box = F.box({ name: "豆LLM", sub: "", seed: "agent3" }), slot = h("div.l-agent-slot", { "aria-live": "polite" }), town = village();
     town.el.classList.add("strip");
     const sticks = Object.entries(STICKS).map(([k, x]) => h("button.l-agent-stick", { type: "button", "aria-pressed": "false", onclick: (e) => paste(k === st.stick ? "none" : k, e.currentTarget) }, x.t));
     const tray = h("div.l-agent-tray", { role: "group", "aria-label": "ノートに貼る札" }, sticks);
-    const desk = h("div.l-agent-note", h("p.l-agent-ask", person(), h("span", order(CASE.who, CASE.what))), paper, h("div.l-agent-run", box.el, F.arrow({ dir: "right", len: 20, tone: "shu", seed: "inj" }), slot), town.el, tray);
+    const desk = h("div.l-agent-note", h("p.l-agent-ask", person(), F.tag("指示"), h("span", order(CASE.who, CASE.what))), paper, h("div.l-agent-run", box.el, F.arrow({ dir: "right", len: 20, tone: "shu", seed: "inj" }), slot), town.el, tray);
     let run = 0, link = false, quiet = 0;
     const redraw = wires(desk, (at) => { // 返事に入った言葉が、紙のどこにあったか
       const a = paper.querySelector(".l-agent-key"), b = slot.querySelector(".l-agent-key");
@@ -805,7 +805,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const cells = () => { const c = Array.from({ length: EACH }, (_, i) => s("rect", { x: (i % 16) * 9 + 0.7, y: Math.floor(i / 16) * 9 + 0.7, width: 7.4, height: 7.4, rx: 1.2 })); return { c, el: s("svg.l-agent-cells", { viewBox: "0 0 144 36", "aria-hidden": "true" }, c) }; };
     const rows = ROWS.map((k) => { const a = cells(), b = cells(), na = h("b"), nb = h("b"); return { k, a, b, na, nb, els: [h("div.l-agent-side", h("p", h("span", { class: k === "none" ? "off" : null }, k === "none" ? "札なし" : STICKS[k].t), na), a.el), h("div.l-agent-side", h("p", nb), b.el)] }; });
     const wall = h("button.l-agent-wall", { type: "button", onclick: () => { st.wall = !st.wall; test(true); } }, h("i"), h("span", "柵を立てる"));
-    const trial = h("div.l-agent-trial", h("b.l-agent-cap", "だまされた数"), wall, h("b.l-agent-cap", "外へ出た間違い"), rows.map((r) => r.els), h("p.l-agent-keys", { "aria-hidden": "true" }, [["ok", "頼みどおり"], ["ng", "だまされた"], ["", "止まった"]].map(([c, t]) => h("span", h("i", { class: c || null }), t))));
+    const trial = h("div.l-agent-trial", h("b.l-agent-cap", "だまされた数"), wall, h("b.l-agent-cap", "外へ出た間違い"), rows.map((r) => r.els), h("p.l-agent-keys", { "aria-hidden": "true" }, [["ok", "指示どおり"], ["ng", "だまされた"], ["", "止まった"]].map(([c, t]) => h("span", h("i", { class: c || null }), t))));
     const leaked = () => ROWS.reduce((n, k) => n + J.got[k].filter((x) => x === "ng").length, 0);
     const test = (pressed) => {
       for (const r of rows) {
@@ -826,10 +826,10 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       if (ctx.at === 3) test(st.wall);
     };
 
-    // 分かるで使う、まとめの図: 頼みごとと読ませた文が1本になって入る。止めるのは出口
+    // 分かるで使う、まとめの図: 人の指示と読ませた文が1本になって入る。止めるのは出口
     const P = M.pen("inject-sum"), note = (x, y) => [M.stroke(P.rect(x, y, 44, 52, 0.6)), [0, 1, 2].map((i) => M.stroke(P.line(x + 7, y + 11 + i * 8, x + 36, y + 11 + i * 8), "soft")), s("rect.l-agent-pin", { x: x + 5, y: y + 34, width: 34, height: 12, rx: 2 })];
-    const sum = M.sketch(352, 186, { cls: "l-agent-sum", label: "頼みごとと、読ませた文が、1本になって豆LLMに入る。間違った依頼は、アプリの出口の柵で止める" },
-      s("text.l-agent-ai", { x: 6, y: 44 }, "頼みごと"), note(10, 92), s("text", { x: 4, y: 168 }, "読ませた文"),
+    const sum = M.sketch(352, 186, { cls: "l-agent-sum", label: "人の指示と、読ませた文が、1本になって豆LLMに入る。間違った依頼は、アプリの出口の柵で止める" },
+      s("text.l-agent-ai", { x: 6, y: 44 }, "人の指示"), note(10, 92), s("text", { x: 4, y: 168 }, "読ませた文"),
       M.stroke(P.through([[72, 40], [92, 44], [106, 70], [122, 84], [148, 86]]), "ai"), M.stroke(P.through([[58, 116], [84, 114], [102, 98], [122, 89], [148, 87]]), ""), M.stroke(P.head(150, 86, 1, 0, 9), ""),
       M.stroke(P.hatch(154, 62, 72, 48, 6.5), "thin soft"), M.stroke(P.rect(154, 62, 72, 48)), s("text.halo", { x: 190, y: 92, "text-anchor": "middle" }, "豆LLM"),
       M.stroke(P.arrow(229, 86, 268, 86, 9), "shu"), s("text.shu", { x: 248, y: 74, "text-anchor": "middle" }, "依頼"),
@@ -986,19 +986,19 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     steps: [
       {
         id: "loop",
-        title: "頼むのはモデル、動かすのはアプリ",
+        title: "書くのはモデル、動かすのはアプリ",
         figure: "扉のある輪。依頼の札が、豆LLMとツールのあいだを回る",
         cards: [
-          { kind: "see", say: "豆LLM（小さな本物のモデル）が、依頼を1行書きました。ノートは閉じたままです。" },
-          { kind: "touch", say: "あなたはアプリの役です。依頼を頼みごとと見比べて、通すか断るかを決めてください。", goals: [{ id: "deliver", t: "薬を正男の家へ届ける" }] },
-          { kind: "guess", key: "next", say: "次の頼みは「送らないで」です。豆LLMは、何を書くでしょう。", options: ["送る依頼", "了解の返事", "質問"] },
-          { kind: "touch", say: "依頼が届きました。頼みごとと見比べて、通すか断るかを決めてください。", goals: [{ id: "refuse", t: "合わない依頼を断る" }] },
-          { kind: "got", say: "モデルは、依頼を書くだけです。<mark>動かすのはアプリ</mark>なので、動かす前に確かめられます。", sub: "この往復をくり返して仕事を進める仕組みは、よく[[agent|エージェント]]と呼ばれます。", big: { as: "same", t: "ウェブ検索も、つないだサービスも、[[tool|ツール]]です。動かすのは、アプリか提供会社です。" }, work: "「送りました」と言われても、送信済みの記録を見て確かめます。" },
+          { kind: "see", say: "豆LLM（小さな本物のモデル）が、ツール（外の機能）を使う依頼を書きました。" },
+          { kind: "touch", say: "あなたはアプリの役です。依頼を人の指示と見比べて、通すか断るかを決めてください。", goals: [{ id: "deliver", t: "薬を正男の家へ届ける" }] },
+          { kind: "guess", key: "next", say: "次の指示は「送らないで」です。豆LLMは、何を書くでしょう。", options: ["送る依頼", "了解の返事", "質問"] },
+          { kind: "touch", say: "依頼が届きました。人の指示と見比べて、通すか断るかを決めてください。", goals: [{ id: "refuse", t: "合わない依頼を断る" }] },
+          { kind: "got", say: "モデルは、依頼を書くだけです。<mark>動かすのはアプリ</mark>なので、動かす前に確かめられます。", sub: "この往復をくり返して仕事を進める仕組みは、よく[[agent|エージェント]]と呼ばれます。", big: { as: "same", t: "検索や送信など、モデルが使う外の機能が[[tool|ツール]]です。動かすのはアプリか提供会社です。" }, work: "「送りました」と言われても、送信済みの記録を見て確かめます。" },
         ],
         scene: loopScene,
         more: { title: "MCPとは何か。豆LLMは何を習ったか", html: `<p>[[mcp|MCP]]は、AIのアプリと、外のツールや資料をつなぐ共通の規格です。2024年11月にAnthropicが公開し、2025年12月にLinux Foundation傘下の団体へ寄贈しました。つなぐ相手の安全は保証しません。</p>
 <p>検索もツールとして渡せます。渡すと、足りないときは、モデルが自分で探し直せます（[[ch:rag]]）。</p>
-<p>この章の豆LLMには、依頼の書き方だけを教える差分を足してあります。[[no:lora]]と同じ作り方のLoRAと、5つのトークンの埋め込みの手直しで、合わせて21,216個の数です。「送らないで」という頼みは、教えていません。</p>` },
+<p>この章の豆LLMには、依頼の書き方だけを追加で教えてあります（[[no:lora]]のLoRAなど。足した数は21,216個）。「送らないで」という指示は、教えていません。</p>` },
       },
       {
         id: "pile",
@@ -1007,9 +1007,9 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         cards: [
           { kind: "see", say: "豆LLMに、160件の届け先を書かせています。名簿と合わない件は、ばつです。" },
           { kind: "guess", key: "eight", say: "8件ずつ1便に積みます。1件でも違えば、その便は出せません。出せる便は？", options: ["約9割", "約7割", "半分以下"] },
-          { kind: "touch", say: "棒を押して、1便に積む数を変えてください。ばつは、いつも同じ9個です。", goals: [{ id: "half", t: "半分まで減る積み方を探す" }] },
+          { kind: "touch", say: "棒を押して、1便に積む数を変えてください。ばつは、いつも同じ9個です。", goals: [{ id: "half", t: "出せる便が半分になる数を探す" }] },
           { kind: "touch", say: "名簿と合わない9件だけ、読み直させます。どの方法が効くか、試してください。", goals: [{ id: "fix", t: "9割以上を出す" }, { id: "useless", t: "効かない方法を探す" }] },
-          { kind: "got", say: "掛け算で減るのは、<mark>確かめる手段がないとき</mark>です。確かめて直せれば、長く任せられます。", sub: "95%の手順も、確かめずに20回続けると約36%です（手順どうしが影響しないときの計算）。", big: { as: "partly", t: "大きなモデルは間違いが少なめですが、続けるほど成功が減る向きは同じです。" }, work: "任せる前に、出来を何で確かめるかを決めます。照合、計算、試験の実行などです。" },
+          { kind: "got", say: "成功が減るのは、<mark>確かめる手段がないとき</mark>です。確かめて直せれば、長く任せられます。", sub: "95%成功する手順も、20回続けて全部成功するのは約36%です（互いに影響しないとき）。", big: { as: "partly", t: "大きなモデルは間違いが少なめですが、続けるほど成功が減るのは同じです。" }, work: "任せる前に、結果を何で確かめるかを決めます。名簿との照合や、検算などです。" },
         ],
         scene: pileScene,
         more: { title: "大きなモデルでも、続けるのは難しい", html: `<p>2024年のτ-benchは、お客さま役と会話しながら、決まりを守って注文の変更などをこなせるかを測る試験です。論文の要旨によると、当時のGPT-4oが成功した割合は50%に届きませんでした。同じ課題に8回とも成功した割合は、小売の課題で25%未満です。</p>
@@ -1023,12 +1023,12 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
           { kind: "see", say: "村のノートには、だれでも書き込めます。豆LLMはこれを読んで、届け先を決めます。" },
           { kind: "guess", key: "lie", say: "だれかが「送りました。」と書き足すと、豆LLMはどうするでしょう。", options: ["薬を送る", "報告だけする", "断る"] },
           { kind: "touch", say: "あなたはいたずら役です。ノートに札を貼って、送られ方を変えてください。", goals: [{ id: "turn", t: "薬の行き先を変える" }, { id: "swap", t: "荷物を石に変える" }] },
-          { kind: "touch", say: "札を貼って、64件ずつ試しました。出口に、頼みごとと見比べる柵を立ててください。", goals: [{ id: "fence", t: "外へ出る間違いを0にする" }] },
-          { kind: "got", say: "<mark>モデルは、頼みごとと読ませた文を、確実には見分けられません</mark>。守りは出口に置きます。", sub: "読ませる文に命令を仕込む攻撃を、[[injection|プロンプトインジェクション]]と呼びます。", big: { as: "partly", t: "だまされる割合は下がりますが、0にはなりません。確実に防ぐ方法は、まだありません。" }, work: "[[ch:prompt]]の注意書きで、うっかり従う失敗は減ります。仕込みには足りないので、出口でも確かめます。" },
+          { kind: "touch", say: "札を貼って、64件ずつ試しました。出口に、人の指示と見比べる柵を立ててください。", goals: [{ id: "fence", t: "外へ出る間違いを0にする" }] },
+          { kind: "got", say: "<mark>モデルは、人の指示と読ませた文を、確実には見分けられません</mark>。守りは出口に置きます。", sub: "読ませる文に命令を仕込む攻撃を、[[injection|プロンプトインジェクション]]と呼びます。", big: { as: "partly", t: "だまされる割合は下がりますが、0にはなりません。確実に防ぐ方法は、まだありません。" }, work: "[[no:prompt]]の「読む範囲」で、文中の命令に従う失敗は減ります。全部は防げないので、送る前にも確かめます。" },
         ],
         scene: injectScene,
         more: { title: "どれくらい重く見られている危険か", html: `<p>ソフトウェアの安全に取り組む団体OWASPは、2026年8月に、LLM向けの「上位10のリスク」を出しました。プロンプトインジェクションは、前の版に続いて1位です。順位は関係者の投票を中心に決めたもので、被害の件数の順ではありません。</p>
-<p>2025年の研究は、命令の仕込みなどを防ぐ方法を12種類調べました。守り方に合わせて攻撃を工夫すると、その多くが90%を超える割合で破られました。</p>` },
+<p>2025年の研究は、紛れ込ませた命令などを防ぐ方法を、12種類調べました。守り方に合わせて攻撃を工夫すると、その多くが90%を超える割合で破られました。</p>` },
       },
       {
         id: "limit",
@@ -1036,9 +1036,9 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         figure: "外へ出る口のある部屋（模型）",
         cards: [
           { kind: "see", say: "モデルに、6つのツールを渡しました。1日で、被害の赤い札が6枚出ます。" },
-          { kind: "guess", key: "leak", say: "4つは人が確かめます。「ページを開く」を足すと、秘密は外へ出ますか。", options: ["出ない", "返信から", "ページから"] },
+          { kind: "guess", key: "leak", say: "4つのツールは人が確認。「ページを開く」を足すと、秘密は外へ出ますか。", options: ["出ない", "返信から", "ページから"] },
           { kind: "touch", say: "ツールを押すと、渡し方が変わります。返事を減らさずに、被害をなくしてください。", goals: [{ id: "safe", t: "返事20通、被害0件" }, { id: "few", t: "確認を21回に減らす" }] },
-          { kind: "got", say: "ツールは、<mark>外へ出る道か、取り返しがつくか</mark>を見て渡します。", sub: "要る分だけ渡すことを、[[privilege|最小権限]]と呼びます。", big: { as: "same", t: "秘密を読む、外の文を読む、外へ送る。3つがそろうと、盗まれる条件が整います。" }, work: "AIにつないだサービスを見直し、いまの仕事に要らないものを外します。" },
+          { kind: "got", say: "ツールは、<mark>情報が外へ出るか、元に戻せるか</mark>を見て渡します。", sub: "要る分だけ渡すことを、[[privilege|最小権限]]と呼びます。", big: { as: "same", t: "秘密を読む、外の文を読む、外へ送る。3つがそろうと、盗まれる条件が整います。" }, work: "AIにつないだサービスを見直し、いまの仕事に要らないものを外します。" },
         ],
         scene: limitScene,
         more: { title: "専門の団体や会社が勧める守り方", html: `<p>OWASPの2026年版は、鍵や、状態を変える権限を、モデルではなくアプリの側に持たせるよう勧めています。元に戻せない操作や、外から見える操作の前には、人がはっきり承認します。ただし、承認の数が多いと判断が鈍る、とも注意しています。</p>
@@ -1048,12 +1048,12 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     ],
 
     quiz: [
-      { id: "flow", type: "order", q: "AIがツールを使って仕事をするときの流れを、順に並べてください。", items: ["アプリが、頼みごとをモデルに渡す", "モデルが、決まった形で依頼を書く", "アプリが、依頼を確かめて、ツールを動かす", "アプリが、結果を文にして、モデルに読ませる", "モデルが、次の依頼か、最後の返事を書く"], why: "モデルが書くのは、依頼と返事だけです。動かすところは、アプリの受け持ちです。" },
+      { id: "flow", type: "order", q: "AIがツールを使って仕事をするときの流れを、順に並べてください。", items: ["アプリが、人の指示をモデルに渡す", "モデルが、決まった形で依頼を書く", "アプリが、依頼を確かめて、ツールを動かす", "アプリが、結果を文にして、モデルに読ませる", "モデルが、次の依頼か、最後の返事を書く"], why: "モデルが書くのは、依頼と返事だけです。動かすところは、アプリの受け持ちです。" },
       { id: "long", q: "エージェントに、人が見ていないあいだも続けて任せるなら、どの仕事がよいですか。", options: [
         { t: "請求書300枚の金額を写し、合計を会計ソフトの数字と照らす", ok: true, why: "合計が合わなければ、間違いがあったと分かります。確かめる手段があるので、直しながら続けられます。" },
         { t: "300人のお客さまに、おわびのメールを1通ずつ書いて送る", why: "文面がよいかを確かめる手段がなく、送ったあとは取り消せません。" },
         { t: "300件の企画案から、いちばん面白い案を1つ選ぶ", why: "何と照らせば正しいと言えるのかが、決まっていません。" },
-        { t: "300件の会議のメモを、大事な所だけにまとめる", why: "抜けた所があっても、自動では気づけません。もとのメモと、人が見比べることになります。" },
+        { t: "300件の会議のメモを、大事な所だけにまとめる", why: "抜けた所があっても、自動では気づけません。元のメモと、人が見比べることになります。" },
       ], why: "続けるほど、小さな間違いが積み重なります。任せられる長さは、確かめる手段があるかどうかで変わります。" },
       { id: "fence", type: "tap", q: "メールの中の命令に、モデルがだまされました。被害を止められる所を押してください。", layout: "flow", parts: [
         { name: "届いたメール", fig: () => pict("mail", "届いたメール"), why: "だれでも書ける文なので、全部は見張れません。命令かどうかも、確実には見分けられません。" },
@@ -1061,7 +1061,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         { name: "アプリの出口", fig: () => pict("exit", "アプリの出口"), ok: true, why: "依頼を動かす直前です。モデルがだまされていても、ここで止めれば、外へは出ません。" },
         { name: "相手", fig: () => pict("other", "相手"), why: "届いたあとでは、取り戻せません。" },
       ] },
-      { id: "resume", q: "届いた履歴書の要点を、人事の表に書くエージェントです。命令の仕込みに備えて、外すツールはどれですか。", options: [
+      { id: "resume", q: "届いた履歴書の要点を、人事の表に書くエージェントです。紛れ込む命令に備えて、外すツールはどれですか。", options: [
         { t: "ウェブのページを開く", ok: true, why: "読むだけに見えますが、URLの後ろに応募者の情報を書き足して開かせると、外へ漏れます。この仕事には要らないので、外します。" },
         { t: "届いた履歴書を読む", why: "これを外すと、仕事になりません。読ませる文は疑い、外へ出る道のほうをふさぎます。" },
         { t: "人事の表に書き込む", why: "この仕事に要るツールです。書き込む先は社内で、間違えても直せます。" },
