@@ -5,7 +5,7 @@
 // 見つけたときは、そこまでの手順も出す。同じ種なら、同じ順番で押す。
 import { launch } from "./page.mjs";
 
-const want = process.argv[2]?.split(","), HANDS = Number(process.argv[3]) || 60, SEED = Number(process.argv[4]) || 1, PAGES = 4;
+const want = process.argv[2]?.split(","), HANDS = Number(process.argv[3]) || 60, SEED = Number(process.argv[4]) || 1, PAGES = Number(process.env.PAGES) || 2;
 const { browser, url, stop } = await launch(), bad = [];
 
 /** 種の決まった乱数 */
