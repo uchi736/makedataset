@@ -26,11 +26,24 @@
   --cell: light-dark(#eef0f4, #212838);
   --wood: light-dark(#e6c79a, #b8935f);
   --on-ai: light-dark(#ffffff, #10141c);
+  --pen-ai: light-dark(#1d46a6, #4a72d8);
+  --pen-shu: light-dark(#d23a20, #cf4a2f);
   --head: "Klee One", "Hiragino Maru Gothic ProN", "Yu Kyokasho N", "YuKyokasho", "UD Digi Kyokasho N-R", "Hiragino Sans", "Meiryo", sans-serif;
   --text: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   --mono: "BIZ UDGothic", "Osaka-Mono", "MS Gothic", ui-monospace, monospace;
   --gap: clamp(16px, 4vw, 48px);
   --ease: cubic-bezier(.2, .7, .2, 1);
+}
+/* 上の色の組を読めない古いブラウザーには、明るい配色だけを出す (値は1つ目の色と同じ) */
+@supports not (color: light-dark(#fff, #000)) {
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --panel: #ffffff; --wash: #f2f4f8; --ink: #17191f; --ink2: #565b66; --line: #d9dce2;
+    --edge: #868d9c; --ai: #1d46a6; --ai-wash: #e8eefb; --shu: #d23a20; --shu-wash: #fdece7; --shu-ink: #b02f18;
+    --field: #1d46a6; --field-2: #173a8c; --band: #cb361d; --c1: #2b5fd0; --c2: #d23a20; --c3: #b39200;
+    --c4: #2b8a57; --muted: #868d9c; --cell: #eef0f4; --wood: #e6c79a; --on-ai: #ffffff; --pen-ai: #1d46a6;
+    --pen-shu: #d23a20;
+  }
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -199,7 +212,7 @@ button.bar:hover { background: var(--ai-wash); }
   .wide-names .bar-name, .wide-names .bar-note { grid-column: 1 / -1; max-width: none; }
 }
 
-.tip { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(300px, calc(100vw - 16px)); padding: 7px 11px; border-radius: 4px; background: light-dark(#17191f, #eceef3); color: light-dark(#fff, #10141c); font-size: 14.5px; line-height: 1.6; pointer-events: none; opacity: 0; transition: opacity .1s; }
+.tip { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(300px, calc(100vw - 16px)); padding: 7px 11px; border-radius: 4px; background: var(--ink); color: var(--on-ai); font-size: 14.5px; line-height: 1.6; pointer-events: none; opacity: 0; transition: opacity .1s; }
 .tip.on { opacity: 1; }
 .tip-x { opacity: .78; }
 .tip-row i { display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: middle; }
@@ -324,10 +337,10 @@ button.bar:hover { background: var(--ai-wash); }
 .pencil svg { flex: none; height: 100%; width: calc(var(--h, 24px) * 2); display: block; }
 .pencil-body { flex: 1; display: flex; min-width: 0; margin: 0 -1px; }
 .pencil-body i { background: linear-gradient(to bottom, color-mix(in srgb, var(--p), #fff 22%) 0 26%, var(--p) 26% 74%, color-mix(in srgb, var(--p), #000 20%) 74%); }
-.pencil-body .done { --p: light-dark(#1d46a6, #4a72d8); width: var(--done); transition: width .7s var(--ease); }
-.pencil-body .rest { --p: light-dark(#d23a20, #cf4a2f); flex: 1; }
-.pencil .blue { fill: light-dark(#1d46a6, #4a72d8); }
-.pencil .red { fill: light-dark(#d23a20, #cf4a2f); }
+.pencil-body .done { --p: var(--pen-ai); width: var(--done); transition: width .7s var(--ease); }
+.pencil-body .rest { --p: var(--pen-shu); flex: 1; }
+.pencil .blue { fill: var(--pen-ai); }
+.pencil .red { fill: var(--pen-shu); }
 .pencil .wood { fill: var(--wood); }
 
 /* ---------------------------------------------------------------- 表紙と目次 */

@@ -32,6 +32,13 @@ test("数を入れる問いは、「1.6万」のような書き方も読む", ()
   for (const text of ["", " ", "あ", "3〜5", "万"]) assert.ok(Number.isNaN(M.readNumber(text, "個")), `「${text}」は数ではない`);
 });
 
+test("古いブラウザー向けの色が、明るい配色と同じ", () => {
+  const css = readFileSync(join(js, "..", "css", "app.css"), "utf8"), old = css.match(/@supports not \(color: light-dark[^{]*\{([\s\S]*?)\n\}/)[1];
+  const pairs = [...css.matchAll(/^  (--[\w-]+): light-dark\((#\w+), #\w+\);$/gm)];
+  assert.equal(css.match(/light-dark\(/g).length, pairs.length + 1, "色の組は、はじめの :root だけに書く");
+  for (const [, k, light] of pairs) assert.ok(old.includes(`${k}: ${light};`), `${k} の控えがない`);
+});
+
 test("用語集の「関連する語」と「詳しく扱う章」が実在する", () => {
   for (const [k, t] of Object.entries(M.terms)) {
     assert.ok(t.t && t.d, k);

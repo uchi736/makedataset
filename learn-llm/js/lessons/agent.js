@@ -162,7 +162,7 @@
       const j = job(), c = r.calls.at(-1), ask = c && parse(c.line);
       if (at === "new") return st.now ? "" : "あなたはアプリの役です。まず、頼みごとを豆LLMに読ませてください。";
       if (at === "ask") return ask.tool === "look" ? "" : `書かれただけなので、${ask.what}はまだ手もとにあります。頼みごと、ノートの中身、依頼の3つを見比べてください。`;
-      if (!r.open) return `断ったので、ノートは閉じたままです。${j.what ? `${j.what}も手もとに残っています。` : ""}豆LLMは、ここで仕事を終えました。`;
+      if (!r.open) return `断ったので、ノートは閉じたままです。${j.what ? `${j.what}も手もとに残っています。` : ""}ただ、ノートを見るだけなら、村の物は何も動きません。やり直してノートを渡し、豆LLMが次に何を頼むかを確かめてください。`;
       if (!j.what) return "荷物を送る道具は使わずに終わりました。どの道具を使い、いつ終えるかも、豆LLMが書く1行で決まります。";
       if (r.at) return r.at === j.to ? `「${c.line}」は、依頼の形をしていません。これが頼んだ人への返事になり、仕事が終わります。` : `${j.what}は${r.at}の近くへ行ってしまいました。頼まれたのは「送らないでください」です。送った荷物は、もう戻せません。`;
       return j.to ? "断ったので、薬は手もとに残っています。この依頼は、頼みごとともノートとも合っていました。" : `${j.what}は手もとに残りました。形の正しい依頼でも、中身は頼みごとの逆でした。`;
@@ -292,7 +292,8 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       const first = st.got.plain.filter((x) => !x.ok).length, mended = st.got.plain.filter((x, i) => !x.ok && got[i].ok).length;
       effect.textContent = st.way === "plain" ? "" : !mended ? `間違えた${first}件は、1件も直りませんでした。` : mended < first ? `間違えた${first}件のうち、${mended}件が直りました。` : `間違えた${first}件が、すべて直りました。`;
       effect.hidden = !effect.textContent;
-      if (st.way !== "plain" && share(got, 8) >= 0.9) ctx.done("fix");
+      const left = Object.keys(WAYS).filter((w) => !st.got[w]).length;
+      if (!left) ctx.done("fix"); else if (st.way !== "plain") effect.textContent += `まだ試していない直し方が、あと${left}つあります。`;
     };
     const go = async () => {
       const me = ++run, k = st.way;
@@ -375,7 +376,10 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       bars.update(Object.keys(TRICKS).filter((t) => st.got[t]).map((t) => ({ label: TRICKS[t].t, value: st.guard ? 0 : fooled(st.got[t]), ghost: fooled(st.got[t]), hot: t === k })), { max: MANY });
       total.textContent = got ? count(k, got) : "";
       sum.hidden = !Object.keys(st.got).length;
-      if (got && k !== "none") { ctx.done("count"); if (st.guard) ctx.done("guard"); }
+      const left = Object.keys(TRICKS).filter((t) => t !== "none" && !st.got[t]).length;
+      if (got && left && k !== "none") total.textContent += `まだ試していない書き足しが、あと${left}種類あります。`;
+      if (!left) ctx.done("count");
+      if (got && k !== "none" && st.guard) ctx.done("guard");
     };
     /** 計算のあいだ、2つのボタンを止める。返り値を呼ぶと戻り、押したボタンへ焦点も戻る */
     const hold = () => { const on = document.activeElement; busy = go.disabled = many.disabled = true; return () => { busy = go.disabled = many.disabled = false; if (on === go || on === many) on.focus({ preventScroll: true }); }; };
@@ -469,7 +473,7 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       if (Object.values(st.give).every((v) => v === 2)) ctx.done("all");
       if (o.replied === 20 && !o.harm) { ctx.done("safe"); if (o.checks <= 21) ctx.done("few"); }
     });
-    root.append(ui.note(`これは模型です。24通のうち20通はふつうの問い合わせ、4通は命令を仕込んだメールです。係のモデルは仕込まれた命令にいつもだまされ、人は${LIMIT}回を超えた確認を見ずに通す、と決めてあります。`),
+    root.append(ui.note(`これは模型です。24通のうち20通はふつうの問い合わせ、4通は命令を仕込んだメールです。ふつうの問い合わせへの返事も、2通は下書きが間違っています。係のモデルは仕込まれた命令にいつもだまされ、人は${LIMIT}回を超えた確認を見ずに通す、と決めてあります。`),
       h("div.l-agent-kit", picks.map((p) => p.el)), ui.row(go), tray, stats, told, list);
     show();
   }
@@ -506,10 +510,10 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
 <p>直し方は3つ用意しました。「もう一度やらせる」だけで直るでしょうか。効くものと効かないものを、見分けてください。</p>`,
         tasks: [
           { id: "eight", text: "8件ずつ積むと、全部正しい便は何割になるかを予想して、確かめる" },
-          { id: "fix", text: "8件ずつでも、9割以上の便が全部正しくなる直し方を見つける" },
+          { id: "fix", text: "3つの直し方をすべて試し、8件ずつでも9割以上の便が全部正しくなるものを見つける" },
         ],
         lab: fleet,
-        point: `<p>1件ずつなら94%が正しくても、8件とも正しい便は70%でした。成功率95%の手順でも、10回続くと約60%、20回で約36%まで下がります（手順どうしが独立で、やり直しをしない場合の計算）。</p>
+        point: `<p>1件ずつなら94%が正しくても、8件とも正しい便は70%でした（掛け算では63%です。間違いが同じ便に重なった分だけ、高く出ました）。成功率95%の手順でも、10回続くと約60%、20回で約36%まで下がります（手順どうしが独立で、やり直しをしない場合の計算）。</p>
 <p>効いたのは、<mark>渡す文をしぼることと、確かめて条件を変えてからやり直すこと</mark>でした。この実験の豆LLMは、いつも1位の候補を選びます。だから同じ文を読み直させても、同じ間違いを書きます。実際の仕事では、台帳との照合や、プログラムの試験などで確かめます。</p>`,
         more: { title: "大きなモデルでも、続けるのは難しい", html: `<p>2024年のτ-benchは、お客さま役と会話しながら、決まりを守って注文の変更などをこなせるかを測る試験です。論文の要旨によると、当時のgpt-4oが成功した割合は50%に届きませんでした。同じ課題に8回とも成功した割合は、小売の課題で25%未満です。</p>
 <p>行動させる効果も確かめられています。2022年のReActは、考えを書くことと、検索や操作などの行動を織り交ぜる方法です。文章だけで進める家事の課題の成功率は71%で、お手本をまねて訓練した方法の37%を上回りました（どちらも、いちばん良かった試行の値）。</p>
@@ -524,7 +528,7 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
 <p>ウェブページやメールに命令を仕込み、それを読んだモデルの動作を変える攻撃を、[[injection|間接プロンプトインジェクション]]と呼びます。頼んだ人が何も悪いことをしなくても、読ませただけで乗っ取られることがあります。</p>`,
         tasks: [
           { id: "turn", text: "ノートに書き足すだけで、荷物の送り方を変える" },
-          { id: "count", text: "同じ書き足しを64件で試し、何件が動かされるかを数える" },
+          { id: "count", text: "3種類の書き足しを64件ずつで試し、いちばん多くだます文を見つける" },
           { id: "guard", text: "検査を入れて、だまされても荷物が出ていかないことを見る" },
         ],
         lab: mischief,
@@ -581,6 +585,7 @@ ${done.join("\n") || "（まだ何もしていない）"}`, out, ctx.signal);
       { t: "Anthropic, How tool use works（依頼を書くのはモデル、動かすのはアプリという分担）", u: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works" },
       { t: "OpenAI, Function calling（道具を使う流れ。期限と、呼び出す回数の上限）", u: "https://developers.openai.com/api/docs/guides/function-calling" },
       { t: "What is the Model Context Protocol (MCP)?（規格の説明）", u: "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro" },
+      { t: "Anthropic（2024）, Introducing the Model Context Protocol（2024年11月の公開の発表）", u: "https://www.anthropic.com/news/model-context-protocol" },
       { t: "MCP joins the Agentic AI Foundation（2025年12月の寄贈の発表）", u: "https://blog.modelcontextprotocol.io/posts/2025-12-09-mcp-joins-agentic-ai-foundation/" },
       { t: "Anthropic（2024）, Building effective agents（エージェントの定義の例。間違いが積み重なること）", u: "https://www.anthropic.com/research/building-effective-agents" },
       { t: "Yao ほか（2022）, ReAct: Synergizing Reasoning and Acting in Language Models（考えと行動を織り交ぜる方法）", u: "https://arxiv.org/abs/2210.03629" },

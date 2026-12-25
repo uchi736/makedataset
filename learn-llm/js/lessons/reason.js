@@ -149,7 +149,7 @@
             } };
           };
           const panes = [pane("答えだけ", false), pane("途中も書く", true)], say = h("p", { "aria-live": "polite" });
-          const blank = () => { turn++; panes.forEach((p) => p.show("", false)); say.textContent = "同じ重みのモデルが、左は答えだけを、右は途中の計算から、一片ずつ書いていきます。"; };
+          const blank = () => { turn++; panes.forEach((p) => p.show("", false)); say.textContent = "同じ重みのモデルが、「答えだけ」と「途中も書く」の2通りで、一片ずつ書いていきます。"; };
           const judge = (text, think) => { const { mid, end } = read(text, think); return { ok: end === String(a + b), n: [...text].length, off: wrongAt(end ?? "", a + b), step: mid.findIndex((x, i) => x !== C.steps(a, b)[i]) }; };
           const verdict = (A, B) => {
             const miss = A.off.length < 4 ? A.off.map(place).join("と") + "が違います" : "間違いです";
@@ -315,27 +315,41 @@
 <p><mark>正しい答えは1つでも、間違い方はいろいろあります</mark>。だから間違いの票は散らばり、正しい答えに票が集まりやすくなります。</p>`,
         tasks: [
           { id: "flip", text: "1回目は間違い、多数決では正解になる問題を見つける" },
-          { id: "blind", text: "「答えだけ」に替えて解かせ、票の割れ方を比べる" },
+          { id: "blind", text: "同じ問題を「答えだけ」でも解かせ、票の割れ方を比べる" },
           { id: "many", text: "30問をまとめて解かせ、回数と正解の増え方を見る" },
         ],
         async lab(root, ctx) {
           const model = await ctx.model("calc"), C = M.calc, K = 15, TEMP = 1.5, DIGITS = 5, N = 30, TIMES = [1, 3, 5, 9, 15];
           let think = true, seed = 33, seed2 = 77;
+          const solved = new Map(); // いまの問題の、書き方ごとの15回の答え
           /** 答えごとに票をまとめ、多い順に並べる。同じ票数なら先に出たほうが上 */
           const count = (xs) => { const m = new Map(); xs.forEach((x, i) => { const v = m.get(x) ?? { x, n: 0, at: i }; v.n++; m.set(x, v); }); return [...m.values()].sort((p, q) => q.n - p.n || p.at - q.at); };
           const top = h("p"), votes = h("ol.l-reason-votes", { "aria-label": "答えごとの票" }), say = h("p", { "aria-live": "polite" });
-          const cell = (label) => { const v = h("strong"), m = h("span"); return { el: h("div", h("small", label), v, m), set(x, ok) { v.textContent = x ?? "読めない"; put(m, ok != null && M.mark(ok, 40)); } }; }, one = cell("1回目の答え"), all = cell("15回の多数決");
+          const cell = (label) => { const v = h("strong"), m = h("span"); return { el: h("div", h("small", label), v, m), set(x, ok) { v.textContent = x ?? "答えなし"; put(m, ok != null && M.mark(ok, 40)); } }; }, one = cell("1回目の答え"), all = cell("15回の多数決");
           const slip = (cls) => h("i", { class: cls });
           const paint = (xs, right) => {
             const c = count(xs), show = c.length > 6 ? c.slice(0, 5) : c, rest = c.slice(show.length);
-            put(votes, show.map((v) => h("li", { class: v.x === right ? "right" : null }, h("span.ans", v.x ?? "読めない"), h("span.slips", Array.from({ length: v.n }, (_, i) => slip(!v.at && !i ? "first" : null)), h("b", v.n + "票")))),
+            put(votes, show.map((v) => h("li", { class: v.x === right ? "right" : null }, h("span.ans", v.x ?? "答えなし"), h("span.slips", Array.from({ length: v.n }, (_, i) => slip(!v.at && !i ? "first" : null)), h("b", v.n + "票")))),
               rest.length > 0 && h("li.rest", h("span.ans", `ほか${rest.length}通り`), h("span.slips", Array.from({ length: sum(rest.map((v) => v.n)) }, () => slip()), h("b", sum(rest.map((v) => v.n)) + "票"))));
           };
           const setup = () => { const rng = M.rng(seed), [a, b] = C.problems(rng, DIGITS, 1)[0]; top.textContent = `${a}+${b}`; one.set("?"); all.set("?"); return { rng, a, b }; };
+          /** 15回の答えを、票と判定にして出す。mode: その答えを書かせたときの書き方 */
+          const tell = (xs, right, mode) => {
+            const c = count(xs), won = c[0], ok = won.x === right, first = xs[0] === right, hit = c.find((v) => v.x === right)?.n ?? 0, tie = c.filter((v) => v.n === won.n).length;
+            paint(xs, right); one.set(xs[0], first); all.set(won.x, ok);
+            say.textContent = !ok && hit === won.n ? `15回の答えは${c.length}通りに割れました。いちばん多い${won.n}票の答えが${tie}つ並び、先に出た${won.x ?? "「答えなし」"}を採りました。正しい${right}も、その1つです。これだけ割れると、多数決では決められません。`
+              : !mode ? `15回の答えは${c.length}通りに割れました。いちばん多い答えでも${won.n}票で、正しい${right}は${hit ? hit + "票だけ" : "1票もありません"}${hit ? "です" : ""}。` + (!ok ? "当てずっぽうの票は、集めても正しい答えに寄りません。" : tie > 1 ? "今回は当たりましたが、同じ票数の答えがほかにもあります。" : "今回は当たりましたが、票の差はわずかです。")
+              : ok && !first ? `1回目は間違いでした。けれども、正しい答えに${won.n}票が集まり、多数決では正解しました。`
+              : ok ? (c.length > 1 ? `1回目から正解でした。正しい答えに${won.n}票が集まり、残りは${c.length - 1}通りに散らばっています。` : "15票とも正しい答えでした。")
+              : `多数決でも外れました。いちばん多い答えは${won.n}票、正しい${right}は${hit}票です。票が割れているときは、多数決の答えも当てになりません。`;
+            if (!mode) ctx.done("blind"); else if (ok && !first) ctx.done("flip");
+          };
+          const label = () => (go.textContent = solved.has(think) ? "別の問題を15回解かせる" : solved.size ? "同じ問題を15回解かせる" : "15回解かせる");
           const run = async () => {
+            if (solved.has(think)) { seed++; solved.clear(); }
             go.disabled = true;
-            const { rng, a, b } = setup(), sampler = M.sampler({ temp: TEMP, rng }), xs = [], mode = think;
-            seed++; say.textContent = "";
+            const mode = think, { rng, a, b } = setup(), sampler = M.sampler({ temp: TEMP, rng }), xs = [];
+            say.textContent = "";
             for (let i = 0; i < K; i++) {
               xs.push(C.solve(model, a, b, { think: mode, sampler }).answer);
               paint(xs, a + b);
@@ -343,16 +357,20 @@
               await (M.calm() ? M.frame() : M.sleep(110));
               if (ctx.signal.aborted) return;
             }
-            const c = count(xs), won = c[0], ok = won.x === a + b, first = xs[0] === a + b, hit = c.find((v) => v.x === a + b)?.n ?? 0;
-            all.set(won.x, ok);
-            say.textContent = !mode ? `15回の答えは${c.length}通りに割れました。いちばん多い答えでも${won.n}票で、正しい${a + b}は${hit ? hit + "票だけ" : "1票もありません"}${hit ? "です" : ""}。` + (ok ? "今回は当たりましたが、票の差はわずかです。" : "当てずっぽうの票は、集めても正しい答えに寄りません。")
-              : ok && !first ? `1回目は間違いでした。けれども、正しい答えに${won.n}票が集まり、多数決では正解しました。`
-              : ok ? (c.length > 1 ? `1回目から正解でした。正しい答えに${won.n}票が集まり、残りは${c.length - 1}通りに散らばっています。` : "15票とも正しい答えでした。")
-              : `多数決でも外れました。いちばん多い答えは${won.n}票、正しい${a + b}は${hit}票です。票が割れているときは、多数決の答えも当てになりません。`;
-            if (!mode) ctx.done("blind"); else if (ok && !first) ctx.done("flip");
-            go.disabled = false; go.textContent = "別の問題を15回解かせる";
+            solved.set(mode, xs); tell(xs, a + b, mode);
+            go.disabled = false;
+            if (think !== mode) turn(); else label();
           };
-          const go = ui.button("15回解かせる", run), way = ui.seg({ label: "書き方", options: [{ v: true, t: "途中も書く" }, { v: false, t: "答えだけ" }], onChange: (v) => { think = v; } });
+          /** 書き方を切りかえたとき。同じ問題のまま、その書き方の票に替える */
+          const turn = () => {
+            if (go.disabled) return; // 解かせている途中なら、終わってから替える
+            const { a, b } = setup(), xs = solved.get(think);
+            if (xs) tell(xs, a + b, think);
+            else { empty(); say.textContent = solved.size ? "同じ問題を、この書き方でも解かせてください。" : START; }
+            label();
+          };
+          const START = "同じ5桁の足し算を15回解かせ、答えごとに票を積み上げます。", empty = () => put(votes, h("li", h("span.ans", "?"), h("span.slips", Array.from({ length: K }, () => slip("none")))));
+          const go = ui.button("15回解かせる", run), way = ui.seg({ label: "書き方", options: [{ v: true, t: "途中も書く" }, { v: false, t: "答えだけ" }], onChange: (v) => { think = v; turn(); } });
 
           /* 30問を、回を重ねながら解かせる */
           const load = ui.meter(), told = h("p", { "aria-live": "polite" });
@@ -374,24 +392,22 @@
             ctx.done("many"); many.disabled = false; many.textContent = "別の30問で比べる"; bring(show);
           };
           const many = ui.button("30問で比べる", batch, { kind: "sub" });
-          root.append(ui.row(way, go), h("div.l-reason-box", h("div.l-reason-judge", top, one.el, all.el), votes), say, ui.note("札1枚が1票です。枠つきの札は1回目の答え、赤い線で囲んだ数は正しい答えです。1節ではいつも1位の一片を選ばせましたが、ここでは温度を1.5に上げています。"), h("hr"), h("div", many), show);
-          setup();
-          put(votes, h("li", h("span.ans", "?"), h("span.slips", Array.from({ length: K }, () => slip("none")))));
-          say.textContent = "同じ5桁の足し算を15回解かせ、答えごとに票を積み上げます。";
+          root.append(ui.row(way, go), h("div.l-reason-box", h("div.l-reason-judge", top, one.el, all.el), votes), say, ui.note("札1枚が1票です。枠つきの札は1回目の答え、赤い線で囲んだ数は正しい答えです。「答えなし」は、途中で書きくずれて、答えの数を読み取れなかった票です。1節ではいつも1位の一片を選ばせましたが、ここでは温度を1.5に上げています。"), h("hr"), h("div", many), show);
+          turn();
         },
-        point: `<p>1回では間違えることのある問題も、票を集めると正解が増えました。伸びは、はじめの数回が大きく、あとは小さくなります。書く片の数は、回数の分だけ増え続けます。票が割れた問題ほど、答えはあやしいと見ておきます。</p>
+        point: `<p>1回では間違えることのある問題も、票を集めると正解が増えました。ただし、増え方には限りがあります。最初の30問では9回で87%になり、15回に増やしても変わりませんでした。それでも書く片の数は、回数の分だけ増え続けます。票が割れた問題ほど、答えはあやしいと見ておきます。</p>
 <p>多数決が効くのは、1回でもそこそこ当たり、間違いが散らばるときです。<mark>当てずっぽうや、毎回同じ間違いは、何回集めても直りません</mark>。2022年の別の研究では、PaLM 540Bに算数の文章題を解かせました。正答率は、1通りだけなら56.5%、40通りの多数決なら74.4%でした。</p>`,
       },
       {
         id: "when",
         title: "どの問いに、考えさせるか",
         labTitle: "限られた量で、正解を増やす",
-        text: `<p>答える前に長く考えるように訓練されたモデルを、[[reasoning|推論モデル]]と呼びます。考える量を選べる製品もあります。では、いつも長く考えさせればよいのでしょうか。</p>
+        text: `<p>答える前に長く考えるように訓練されたモデルを、[[reasoning|推論モデル]]と呼びます。この「推論」は、筋道を立てて考えることです。8章で見た「使うときの計算」とは、意味が違います。考える量を選べる製品もあります。では、いつも長く考えさせればよいのでしょうか。</p>
 <p>2024年末の研究では、「2足す3は」という問いを、いろいろなモデルに出しました。長く考える型のモデルは、平均で普通のモデルの約20倍のトークンを使い、答えは同じでした。やさしい問いに長く考えさせると、時間と費用の無駄が増えます。</p>
 <p>そこで、<mark>考えさせる問いと、すぐ答えさせる問いを分けます</mark>。まず足し算のテストで分け方を試し、次に仕事の場面で選んでください。</p>`,
         tasks: [
           { id: "budget", text: "書く量を550片までに抑えて、40問のうち38問以上を正解させる" },
-          { id: "cases", text: "仕事の5つの場面で、考えさせるかどうかを選ぶ" },
+          { id: "cases", text: "仕事の5つの場面すべてで、合うほうを選ぶ" },
         ],
         async lab(root, ctx) {
           const model = await ctx.model("calc"), C = M.calc, LIMIT = 550, GOAL = 38;
@@ -440,7 +456,7 @@
 
     quiz: [
       { id: "why", q: "途中を書かせると、足し算の正解が増えました。理由として正しいのはどれですか。", options: [
-        { t: "1回分の仕事が小さくなり、書いた結果を次の計算で読めるから", ok: true, why: "書いた途中は文脈に残り、次の一片を決める材料になります。" },
+        { t: "1回分の仕事が小さくなり、途中を読み返せるから", ok: true, why: "書いた途中は文脈に残り、次の一片を決める材料になります。" },
         { t: "途中を書いているあいだに、重みが足し算向きに直るから", why: "使っているあいだ、重みは変わりません。変わったのは、書いた文字だけです。" },
         { t: "途中の式を、外の計算機で確かめているから", why: "計算しているのはモデルだけです。途中を書きかえると、間違った数のまま進みました。" },
         { t: "ていねいに書くと、一片あたりの計算の量が増えるから", why: "一片あたりの計算の量は同じです。増えるのは、書く片の数、つまり計算の回数です。" },
@@ -451,7 +467,7 @@
         { t: "温度を0にしてあり、15回とも同じ書き方で同じ答えになる", why: "同じ答えに15票が入るだけです。書くたびに違いが出なければ、票を集める意味がありません。" },
         { t: "解き方が分からず、毎回でたらめな数を書く", why: "正しい答えに票が集まらないので、いちばん多い答えも当てになりません。" },
       ] },
-      { id: "cost", type: "number", q: "問い合わせへの返事は、1件で平均50片です。考えてから答えさせると、返事の前に平均950片の考えを書きます。1件に書く片の数は、何倍になりますか。", answer: 20, unit: "倍", why: "考えと返事を合わせて1,000片になるので、50片の20倍です。費用と待ち時間は、おおむね書く片の数に合わせて増えます。" },
+      { id: "cost", type: "number", q: "問い合わせへの返事は、1件で平均50片です。考えてから答えさせると、返事の前に平均700片の考えを書きます。1件に書く片の数は、何倍になりますか。", answer: 15, unit: "倍", why: "考えと返事を合わせて750片になるので、50片の15倍です。費用と待ち時間は、おおむね書く片の数に合わせて増えます。" },
       { id: "work", type: "sort", q: "費用と時間も考えて、仕事を分けてください。", bins: ["すぐ答えさせる", "考えさせる"], items: [
         { t: "議事録の日付を「2026年4月1日」の形にそろえる", bin: 0, why: "1か所ずつの書きかえで、積み重ねる計算がありません。" },
         { t: "3社の見積もりを、数量・割引・送料の条件をそろえて比べる", bin: 1, why: "条件をそろえた結果を、次の比較に使います。段階の多い仕事です。" },

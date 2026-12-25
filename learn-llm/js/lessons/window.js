@@ -171,7 +171,7 @@
         labTitle: "窓からこぼれるまで話す",
         text: `<p>モデルは、前のやりとりを覚えていません。話が続いているように見えるのは、アプリが毎回、<mark>それまでの会話を最初からまるごと渡し直している</mark>からです。モデルは、そのとき渡された文章だけを読んで答えます。</p>
 <p>ただし、1回に読める長さには上限があります。これを[[window|文脈窓]]、短く「窓」と呼びます。会話が窓に入りきらなくなると、古い話から順に外すアプリがあります。</p>
-<p>豆LLMは、太郎を農家だと学習しています。そこへ「太郎の仕事は漁師です。」と伝えました。話を続けても、答えは変わらないでしょうか。</p>`,
+<p>豆LLMは、太郎を農家だと学習しています。そこへ「太郎の仕事は漁師です。」と伝えました。豆LLMは、こうして渡された話を「資料」と呼びます。話を続けても、答えは変わらないでしょうか。</p>`,
         tasks: [
           { id: "spill", text: "話を足していき、答えが変わる瞬間を見つける" },
           { id: "widen", text: "窓を広げて、「漁師です。」に戻す" },
@@ -219,7 +219,7 @@
               : last() ? `${st.said.length}文とも、${st.win}片の窓に入っています。窓を小さくすると、どうなるでしょう。`
               : st.said.length === 1 ? "いま伝えた話を読んで、答えています。" : `${st.said.length}文とも、窓の中に入っています。`;
             more.disabled = last(); more.textContent = last() ? "話は、ここまでです" : "次の話をする";
-            again.disabled = st.said.filter((i) => !i).length > 2;
+            again.disabled = kept && good; // 話が窓にあって読めているあいだは、くり返す理由がない
             judge();
           };
           const last = () => Math.max(...st.said) === TALK.length - 1;
@@ -237,7 +237,7 @@
         },
         point: `<p>窓の外へ出た話は、モデルに渡りません。<mark>モデルにとっては、最初から聞いていない話と同じです</mark>。だから「忘れました」とも言えません。</p>
 <p>大きなモデルでも、渡されていない話を知らない点は同じです。どう答えるかはモデルによって違い、もっともらしく補ってしまうこともあります（14章）。大事な条件がこぼれたら、もう一度伝えます。</p>`,
-        more: { title: "前の会話を覚えているアプリは、何をしているのか", html: `<p>新しい会話でも、前に話したことを踏まえて答えるアプリがあります。たとえばClaudeには、過去の会話を探す機能と、話題ごとに記録を残す機能があります（2026年12月時点）。</p>
+        more: { title: "前の会話を覚えているアプリは、何をしているのか", html: `<p>新しい会話でも、前に話したことを踏まえて答えるアプリがあります。たとえばClaudeには、過去の会話を探す機能と、話題ごとに記録を残す機能があります（2026年12月時点。使えるかどうかは、契約の種類で違います）。</p>
 <p>覚えているのは、モデルの重みではなくアプリです。保存しておいた文章を、必要なときに新しい会話へ持ち込みます。どちらの機能も、設定で止められます。</p>` },
       },
       {
@@ -256,9 +256,9 @@
           const st = ctx.state;
           if (!st.open) st.n = 3; // 予想の前は、いつも3回から
           st.doc ??= 0; st.mode ??= "plain"; st.stamp ??= false;
-          const area = h("div.l-window-area", { role: "img" }), cols = h("div.l-window-cols"), grid = h("div"), keys = h("div.l-window-keys"), list = [];
-          area.append(grid, h("p.l-window-axis", "1回分の料金（通常の何片分か）"), cols);
-          const count = ui.stat("渡した片の合計", ""), cost = ui.stat("料金（通常の何片分か）", ""), say = h("p", { "aria-live": "polite" });
+          const area = h("div.l-window-area", { role: "img" }), axis = h("p.l-window-axis"), cols = h("div.l-window-cols"), grid = h("div"), keys = h("div.l-window-keys"), list = [];
+          area.append(grid, axis, cols);
+          const count = ui.stat("渡した片の合計", ""), cost = ui.stat("料金（通常の単価で何片分か）", ""), say = h("p", { "aria-live": "polite" });
           const NAMES = ["新しく渡した分", "渡し直した分", "要約を作る分"], tint = ["var(--c1)", "var(--c2)", "var(--c3)"];
           let now, base;
           const tip = (i, e) => { const r = now.rows[i]; if (!r) return; const b = e.currentTarget.getBoundingClientRect(); ui.tip.show(b.left + b.width / 2, b.top + 40, h("div.tip-x", `${i + 1}回目`), NAMES.map((t, k) => r.cost[k] > 0 && h("div.tip-row", h("i", { style: { background: tint[k] } }), h("b", fmt.int(r.cost[k])), " " + t))); };
@@ -270,6 +270,7 @@
           })();
           const draw = () => {
             now = bill(st); base = bill({ ...st, mode: "plain" });
+            axis.textContent = st.mode === "cache" ? "1回分の料金（通常の単価で何片分か）" : "1回に渡す片の数";
             const slots = st.n > 10 ? 20 : 10, top = (st.doc + EACH * slots) * SAVE, raw = top / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw), max = Math.max(top, step * 2), pc = (v) => (v / max) * 100 + "%";
             put(grid, Array.from({ length: Math.floor(max / step) }, (_, k) => h("div.l-window-y", { style: { bottom: pc(step * (k + 1)) } }, h("span", fmt.big(step * (k + 1))))));
             now.rows.forEach((r, i) => {
@@ -315,7 +316,7 @@
             ctx.done("total");
           };
           let picked;
-          const SUMS = ["約1万片", "約2万片", "約5万5千片"];
+          const SUMS = ["約1万片", "約2万片", "5万片以上"];
           const guess = ui.guess({ q: "いまは3回で合計6,000片です。このまま10回まで続けると、合計はどれくらいになるでしょう。", options: SUMS, reveal: (i) => { picked = i; grow(); return "1回ずつ積み上げています。"; } });
           cost.el.hidden = !st.open;
           root.append(h("div.l-window-chart", area, keys), tools, h("div.stats", count.el, cost.el), say, st.open ? "" : guess, rate);

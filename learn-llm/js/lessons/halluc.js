@@ -133,7 +133,7 @@ button.l-halluc-line[aria-pressed="true"] { border-color: var(--ai); background:
             for (const r of rows) {
               r.seg.querySelectorAll("button").forEach((b) => (b.disabled = true));
               put(r.mark, M.mark(r.mine === r.ok, 32));
-              put(r.truth, r.ok ? h("b.good", "本当の答え") : [h("b.bad", "間違い"), "。", h("span", `正しくは「${r.want}」`)]);
+              put(r.truth, r.ok ? h("b.good", "本当の答え") : [h("b.bad", "豆LLMの間違い"), "。", h("span", `正しくは「${r.want}」`)]);
               r.truth.hidden = false;
             }
             say.textContent = `見分けられたのは、8つのうち${n}つでした。` + (n > half + 1 ? "よく当たりました。ただ、でたらめに付けても平均4つは当たります。文の中に手がかりがあったかどうか、並べて確かめてください。" : "でたらめに付けても、平均4つは当たります。文の中に手がかりがあるかどうか、並べて確かめてください。");
