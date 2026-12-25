@@ -193,7 +193,9 @@ const TESTS = {
     await on("l-next-1", { saved: { v: 1, lessons: {}, cards: {}, last: null, at: wiped, reset: wiped } }, async (p) => {
       await p.evaluate(() => dispatchEvent(new Event("pagehide"))); // 待たずに保存場所へ送らせる
       await p.waitForFunction(() => T.sets.length > 0);
-      assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Object.keys(Mame.store.state.lessons), Object.keys(T.sets.at(-1).lessons)]), [0, [], []]);
+      // 開いた章の「いまの場所」だけは、消したあとの記録として付くことがある (読み込みの順番による)。済ませた印が戻らなければよい
+      const [done0, here, sent] = await p.evaluate(() => [Mame.store.done(), Mame.store.state.lessons, T.sets.at(-1).lessons]), left = (o) => Object.keys(o).filter((k) => o[k].done || o[k].score >= 0 || Object.keys(o[k].tasks).length);
+      assert.deepEqual([done0, left(here), left(sent)], [0, [], []]);
       // 消したあとに済ませた課題は残る
       await p.evaluate(() => Mame.store.task("next", "guess.pick"));
       await p.reload(); await ready(p);
