@@ -316,7 +316,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           };
           const FIRST = [0, 1, 2].map(() => dice());
           /** はじめの3回。途中で先へ進んだら、残りは動かさずに置く */
-          const auto = async () => { for (const r of FIRST) { if (!(await spin(r, false))) return; if (!M.calm()) await M.sleep(450); } };
+          const auto = async () => { for (const r of FIRST) { if (!(await spin(r, false))) return; const me = run; if (!M.calm()) await M.sleep(450); if (me !== run || ctx.signal.aborted) return; } }; // 待つあいだに先へ進んだら、次のカードで回りださないように、ここでやめる
           const settle = () => { if (!G.first.length || (G.first.length < 3 && !G.own)) { G.first = FIRST.map((r) => A.hit(1, r)).reverse(); G.drops = G.first.slice(); } };
           const turn = () => { G.own = true; return spin(luck(), true); };
           const hear = (d) => {
