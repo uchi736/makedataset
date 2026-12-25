@@ -109,12 +109,20 @@
   };
 
   let open = null;
-  /** 解いている途中の答案 {title, cards, marks}。なければ null */
-  M.openSheet = () => (open?.paper.isConnected && open.marks.length < open.cards.length ? { title: open.title, cards: open.cards, marks: open.marks } : null);
+  /** 画面に出ている答案 {title, cards, marks}。解き終えたものも含む。なければ null */
+  M.openSheet = () => (open?.paper.isConnected ? { title: open.title, cards: open.cards, marks: open.marks } : null);
+  /** 引き継いだ答案 kept の正誤のうち、いまの問題の並びにそのまま当てはまる分。
+      教材から消えた問題の分は飛ばす。題が違うか、残った問題の並びが変わっていれば、初めから解く */
+  const carried = (kept, title, items) => {
+    if (kept?.title !== title || !Array.isArray(kept.cards) || !Array.isArray(kept.marks)) return [];
+    const done = kept.marks.map((ok, i) => [kept.cards[i], !!ok]).filter(([card]) => items.some((x) => x.card === card));
+    return done.every(([card], i) => items[i]?.card === card) ? done.map(([, ok]) => ok) : [];
+  };
 
   /** 何問か続けて解く答案用紙。items: [{card, q, from}] / end(正解数) が返す要素を最後に見せる
-      marks: 途中から続けるときの、これまでの正誤 */
-  M.sheet = ({ title, items, end, onAnswer = () => {}, marks: before = [] }) => {
+      kept: 読み直しの前の答案 (M.openSheet の形)。続きから始める。全問に答えてあれば、結果を見せる
+      onAnswer(正否, 番号): 引き継いだ分も含めて、1問ごとに呼ぶ / onDone(正解数): 学ぶ人が最後の1問に答えたときに1度だけ呼ぶ */
+  M.sheet = ({ title, items, end, onAnswer = () => {}, onDone = () => {}, kept }) => {
     const paper = h("div.sheet"), score = h("div.score", { "aria-hidden": "true" }), body = h("div.sheet-body"), marks = [];
     const head = h("div.sheet-head", h("div", h("p.sheet-title", title), h("ol.sheet-dots", items.map(() => h("li")))), score);
     const next = ui.button("次の問題へ", () => (marks.length < items.length ? show(marks.length) : finish()));
@@ -125,6 +133,7 @@
       const el = M.question(it.q, { no: i + 1, done: (ok) => {
         mark(i, ok);
         M.store.answer(it.card, ok);
+        if (marks.length === items.length) onDone(marks.filter(Boolean).length); // 「結果を見る」を押さずに離れても、解き終えたことは残す
         next.textContent = i + 1 < items.length ? "次の問題へ" : "結果を見る";
         body.append(h("div.sheet-next", next));
         const b = next.getBoundingClientRect();
@@ -141,8 +150,8 @@
       paper.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
     paper.append(head, body);
-    before.forEach((ok, i) => mark(i, ok));
-    show(marks.length);
+    carried(kept, title, items).forEach((ok, i) => mark(i, ok));
+    if (marks.length < items.length) show(marks.length); else finish();
     return paper;
   };
 })((globalThis.Mame ??= {}));

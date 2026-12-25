@@ -24,8 +24,9 @@
   const platform = () => h("span.platform", h("claude-comment"), h("claude-share"));
   const NAV = [["", "目次"], ["review", "復習"], ["play", "実験台"], ["words", "用語集"], ["record", "記録"]];
   M.topBar = (here) => {
-    const due = store.due().length;
-    return h("header.site-top", h("a.brand", { href: "#" }, "さわってわかるLLM"), h("nav", { "aria-label": "画面" }, NAV.map(([k, t]) => h("a", { href: "#" + (k || "toc"), "aria-current": k === here ? "page" : null }, t, k === "review" && due > 0 && h("span.count", { "aria-label": `${due}問` }, due)))), platform());
+    // 記録が届くたびに入れかえるので、0問のときも置いておき、隠す
+    const count = () => { const due = store.due().length; return h("span.count", { hidden: !due, "aria-label": `${due}問` }, due); };
+    return h("header.site-top", h("a.brand", { href: "#" }, "さわってわかるLLM"), h("nav", { "aria-label": "画面" }, NAV.map(([k, t]) => h("a", { href: "#" + (k || "toc"), "aria-current": k === here ? "page" : null }, t, k === "review" && store.live(count, ctl?.signal)))), platform());
   };
   /** 章以外の画面の外枠 */
   M.frameOf = (here, title, lead, ...body) => h("div.page", M.topBar(here), h("main.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, title), lead && h("p", lead)), body));
@@ -139,10 +140,10 @@
         li[t].querySelector(".sr").textContent = "（できた）";
         if (step.tasks.every((x) => has(x.id))) onAll();
       },
-      /** ほかの端末で済ませた課題に、丸を付ける */
+      /** 届いた記録に合わせる。ほかの端末で済ませた課題には丸を付け、消された課題からは外す。開いた要点は閉じない */
       sync() {
-        const news = step.tasks.filter((t) => has(t.id) && !li[t.id].classList.contains("done"));
-        news.forEach((t) => { li[t.id].classList.add("done"); li[t.id].querySelector(".sr").textContent = "（できた）"; });
+        const news = step.tasks.filter((t) => !!has(t.id) !== li[t.id].classList.contains("done"));
+        news.forEach((t) => { li[t.id].classList.toggle("done", !!has(t.id)); li[t.id].querySelector(".sr").textContent = has(t.id) ? "（できた）" : ""; });
         if (news.length && this.all) onAll();
       },
       get all() { return step.tasks.every((x) => has(x.id)); },
@@ -159,21 +160,22 @@
 
   M.moreBox = (more) => more && h("details.more", h("summary", h("b", M.phrase(more.title)), h("span", "もう一歩")), h("div.prose", { html: M.rich(more.html) }));
 
-  M.pages.lesson = async ({ id, at }, { signal }) => {
-    const meta = M.meta(id), no = M.flat.indexOf(M.flat.find((l) => l.id === id)) + 1, def = await M.lessonDef(id);
-    if (signal.aborted) return;
+  M.pages.lesson = async ({ id, at }, scr) => {
+    const { signal } = scr, meta = M.meta(id), no = M.flat.indexOf(M.flat.find((l) => l.id === id)) + 1, def = await M.lessonDef(id);
+    if (signal.aborted) return; // 待つあいだに、ほかの画面へ移った。記録にも画面にも触らない
     const total = def.steps.length;
     const test = at === "test" || +at > total, n = test ? total + 1 : Math.min(total, Math.max(1, +at || 1)), step = def.steps[n - 1];
     store.visit(id, n);
     const to = (k) => `#l-${id}-${k > total ? "test" : k}`, passed = (k) => (k > total ? store.lesson(id).done : store.lesson(id).step > k && (def.steps[k - 1].tasks || []).every((t) => store.lesson(id).tasks[def.steps[k - 1].id + "." + t.id]));
-    const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: () => M.ask.open({ meta, def, step, no }) }, "質問する");
+    scr.ask = () => M.ask.open({ meta, def, step, no });
+    const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: scr.ask }, "質問する");
     M.ask?.ready.then((ok) => (ask.hidden = !ok));
     const bar = h("header.lesson-bar", h("a.back", { href: "#toc", "aria-label": "目次へ戻る" }, arrow(true), h("span", "目次")), h("p.name", `${no} ${meta.title}`), h("div.bar-tools", platform(), ask), M.pencil((n - 1) / total, `この章の${Math.round(((n - 1) / total) * 100)}%`));
     const dots = () => h("nav.dots", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: [passed(k) && "done", k > total && "test"].filter(Boolean).join(" ") || null, "aria-current": k === n ? "step" : null, "aria-label": k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}`, title: k > total ? "確認テスト" : def.steps[k - 1].title }, k > total ? "テスト" : k)));
     const nav = h("footer.step-nav", { class: n === total ? "last" : null }, n > 1 ? h("a.btn.sub.prev", { href: to(n - 1), "aria-label": "前の節へ戻る" }, arrow(true), h("span", "戻る")) : h("a.btn.sub.prev", { href: "#toc" }, "目次"), store.live(dots, signal), n <= total ? h("a.btn.main", { href: to(n + 1) }, n === total ? "テストへ" : "次へ", arrow()) : h("a.btn.sub", { href: "#toc" }, "目次へ"));
 
     let body;
-    if (test) body = M.exam(meta, def, no);
+    if (test) body = M.exam(meta, def, no, scr.kept?.sheet);
     else {
       let point;
       const tasks = taskList(meta, step, () => point?.show());
@@ -199,66 +201,128 @@
     return Object.hasOwn(M.pages, name) && name !== "lesson" && name !== "home" ? { page: name, arg: rest.join("-") } : { page: "home" };
   };
   let ctl, first = true, shown;
+  let screen = null; // いま出ている画面。{ at: 描いたときの #, kept: 組み立てに使った写し, ask: 質問を開く手だて, more: 画面ごとに引き継ぐものを出す関数 }。まだ描いていないか、読み込めなかったときは null
+  let touched = false; // 描いてから、学ぶ人が画面に触れたか
   async function render() {
-    const to = parse(), same = shown === "home" && to.page === "home";
+    const at = location.hash, to = parse(), same = shown === "home" && to.page === "home";
     ui.tip.hide(); M.closePop?.();
     if (!same) {
       ctl?.abort();
       ctl = new AbortController();
-      const { signal } = ctl;
-      let el;
-      try { el = await M.pages[to.page](to.arg, { signal }); } catch (e) {
-        console.error(e);
+      // ページに渡すもの。signal: ほかの画面へ移ると止まる / kept: 引き継いだ写し。答案 (sheet) と画面ごとの追加 (more) は、組み立てるときに使う。ページは ask と more を足せる
+      const scr = { at, signal: ctl.signal, kept: pending?.at === at ? pending : null };
+      let el, ok = true;
+      try { el = await M.pages[to.page](to.arg, scr); } catch (e) {
+        console.error(e); ok = false;
         el = M.frameOf("", "読み込めませんでした", "通信が切れたか、ファイルが足りないようです。", h("div", ui.button("もう一度開く", () => render())));
       }
-      if (signal.aborted) return;
-      shown = to.page;
+      if (scr.signal.aborted) return;
+      shown = ok ? to.page : null; screen = ok ? scr : null; touched = false;
       put(app, el);
       document.title = to.page === "lesson" ? `${M.meta(to.arg.id).title} | さわってわかるLLM` : "さわってわかるLLM";
       scrollTo(0, 0);
       if (!first) app.querySelector("h1, h2")?.focus({ preventScroll: true });
-    }
+    } else screen.at = at; // 表紙の中だけの移動
     if (to.toc) document.getElementById("toc")?.scrollIntoView({ behavior: first || M.calm() ? "auto" : "smooth" });
     else if (same) scrollTo({ top: 0, behavior: M.calm() ? "auto" : "smooth" });
     first = false;
+    restore();
   }
-  /* 打ちかけの文、解きかけの答案、質問のやり取り、読んでいた位置を、読み直しても引き継ぐ。
-     公開したページで新しい版が出たときは claude.hot が運ぶ。それが働かない読み直しと、端末が裏で画面を捨てたときのために、離れるときにも写しを置く */
+  /** いまの画面を作り直す */
+  const redraw = () => { shown = null; return render(); };
+
+  /* ------------------------------------------------ 読み直しても続きから
+
+     打ちかけの文、解きかけの答案、質問のやり取り、読んでいた位置を、読み直しても引き継ぐ。
+     公開したページで新しい版が出たときは claude.hot が運ぶ。それが働かない読み直しと、端末が裏で画面を捨てたときのために、離れるときにも写しを置く。
+     写し = { at: 画面の #, y: 位置, text: 欄の文, sheet: 答案, more: 画面ごとの追加, draft: 開いていた質問の欄, talks と drafts: 章ごとのやり取りと打ちかけの質問 }
+     決まりは3つ。
+     1. 写すのは、描き終えた画面のもの。次の画面を待っているあいだは、まだ前の画面の写しになる
+     2. 受け取った写しは、画面に戻し終えるまで持っておく (pending)。その前に離れるときは、戻していない分をそのまま次へ渡す
+     3. 新しいものが勝つ。あとから届いた写しは前の写しに勝ち、学ぶ人がいま打った文や送った位置は、どの写しにも勝つ */
   const hot = globalThis.claude?.hot, typed = () => [...app.querySelectorAll("textarea, .field input")];
-  const snapshot = () => ({ at: location.hash, y: scrollY, text: typed().map((e) => e.value), sheet: M.openSheet(), talks: M.ask.talks(), draft: M.ask.draft() });
-  let carried = null;
-  /** 引き継いだ答案があれば1度だけ渡す */
-  M.keptSheet = (...titles) => { const x = carried; if (!titles.includes(x?.title)) return null; carried = null; return x; };
+  let pending = null; // 受け取った写しのうち、まだ画面に戻していない分
+  let restoring = null; // いま戻している写し
+  let giving = false; // こちらが欄に文を戻している最中
+  const edited = new WeakSet(); // 学ぶ人が打った欄
+  document.addEventListener("input", (e) => { if (!giving) edited.add(e.target); }, true);
+  for (const e of ["wheel", "touchmove", "pointerdown", "keydown"]) addEventListener(e, () => { touched = true; }, { capture: true, passive: true });
+
+  const snapshot = () => {
+    const d = { ...M.ask.take(), ...pending };
+    if (!screen || (pending && pending.at !== screen.at)) return d; // 描く前か、読み込めなかった画面。受け取った写しを、そのまま次へ渡す
+    const now = typed(), was = pending?.text;
+    return { at: screen.at, y: scrollY, sheet: M.openSheet(), more: screen.more?.() ?? null, ...d, text: was?.length === now.length ? now.map((e, i) => (edited.has(e) ? e.value : was[i])) : was ?? now.map((e) => e.value) };
+  };
   const KEEP = "sawatte-llm-keep";
   let left = "";
   const stash = () => { try { const s = JSON.stringify(snapshot()); if (s !== left) sessionStorage.setItem(KEEP, (left = s)); } catch {} };
   const stashed = () => { try { const d = JSON.parse(sessionStorage.getItem(KEEP)); sessionStorage.removeItem(KEEP); return d; } catch { return null; } };
-  async function resume(d) {
-    if (!d?.at && !d?.talks) return;
-    M.ask.talks(d.talks);
-    if (d.at !== location.hash) return;
-    if (d.sheet) { carried = d.sheet; shown = null; await render(); }
-    const here = async (wait) => { for (let i = 0; i < 100 && d.at === location.hash && wait(); i++) await M.sleep(100); return d.at === location.hash; };
-    if (!(await here(() => app.querySelector(".loading")))) return;
-    scrollTo(0, d.y);
-    // Claude を使う欄は遅れて出るので、欄の数がそろうまで待つ
-    if (!(await here(() => typed().length < d.text.length))) return;
-    const now = typed();
-    if (now.length === d.text.length) now.forEach((e, i) => { if (e.value !== d.text[i]) { e.value = d.text[i]; e.dispatchEvent(new Event("input", { bubbles: true })); } });
-    if (d.draft != null && (await M.ask.ready)) { app.querySelector(".ask")?.click(); M.ask.draft(d.draft); }
+
+  /** 写しを受け取る。あとから届いたものが新しいので、前の写しの残りは捨てる */
+  function resume(got) {
+    if (!got || typeof got !== "object") return;
+    // 前の版の写しには、章ごとの打ちかけがない。開いていた欄の文を、その章のものとして渡す
+    const chapter = /^#l-([^-]+)/.exec(got.at)?.[1];
+    M.ask.give({ talks: got.talks, drafts: got.drafts ?? (chapter && typeof got.draft === "string" ? [[chapter, got.draft]] : null) });
+    if (typeof got.at !== "string") return; // 画面の写しは入っていない
+    const d = { at: got.at };
+    if (typeof got.y === "number") d.y = got.y;
+    if (Array.isArray(got.text) && got.text.every((t) => typeof t === "string")) d.text = got.text;
+    if (typeof got.sheet?.title === "string" && Array.isArray(got.sheet.marks) && Array.isArray(got.sheet.cards) && got.sheet.cards.every((c) => typeof c === "string")) d.sheet = got.sheet;
+    if (got.more && typeof got.more === "object") d.more = got.more;
+    if (typeof got.draft === "string") d.draft = got.draft;
+    pending = d.at === location.hash ? d : null; // ほかの画面の写しは使わない
+    restore();
+  }
+  /** 受け取った写しのうち、まだ戻していない分を、いまの画面に戻す。描き終えるたびと、写しが届くたびに呼ぶ */
+  async function restore() {
+    const d = pending;
+    if (!d || screen?.at !== d.at || restoring === d) return;
+    // 答案と画面ごとの追加は、組み立てるときに渡す。まだ渡していなくて、画面の中身とも違えば、描き直す (描き終えると、またここへ来る)
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (screen.kept !== d && ((d.sheet && !same(d.sheet, M.openSheet())) || (d.more && !same(d.more, screen.more?.())))) return void redraw();
+    restoring = d;
+    try {
+      const mine = () => pending === d; // 新しい写しが届くか、ほかの画面へ移るか、画面を作り直すと、ここで止まる
+      const until = async (ok, most = Infinity) => { for (let i = 0; mine() && !ok() && i < most; i++) await M.sleep(100); return mine(); };
+      const drawer = reopen(d, mine);
+      if (!(await until(() => !app.querySelector(".loading")))) return;
+      delete d.sheet; delete d.more; // 読み込みが済めば、画面が自分で持っている
+      if (d.y != null && !touched) scrollTo(0, d.y);
+      delete d.y;
+      // Claude を使う欄は遅れて出るので、欄の数がそろうまで待つ (10秒まで)
+      if (d.text && !(await until(() => typed().length >= d.text.length, 100))) return;
+      const now = typed();
+      if (d.text?.length === now.length) {
+        giving = true;
+        try { now.forEach((e, i) => { if (!edited.has(e) && e.value !== d.text[i]) { e.value = d.text[i]; e.dispatchEvent(new Event("input", { bubbles: true })); } }); } finally { giving = false; }
+      }
+      delete d.text;
+      await drawer;
+      if (mine()) pending = null;
+    } finally { if (restoring === d) restoring = null; }
+  }
+  /** 質問の引き出しを開いていた画面なら、もう一度開く。打ちかけの文は、ask.js が章ごとに覚えている */
+  async function reopen(d, mine) {
+    if (d.draft == null) return;
+    const ok = await M.ask.ready;
+    if (!mine()) return; // 待つあいだに、ほかの画面へ移った
+    if (ok && M.ask.take().draft == null) screen?.ask?.();
+    delete d.draft;
   }
   M.start = () => {
-    addEventListener("hashchange", render);
-    const ready = render();
+    addEventListener("hashchange", () => { if (pending?.at !== location.hash) pending = null; render(); });
+    resume(stashed()); // 最初に描く前に受け取る。答案は、初めから続きの形で組み立てられる
+    render();
     store.connect();
-    const kept = stashed();
-    ready.then(() => resume(kept));
     // 新しい版は、古い版が消える前に裏で開き始める。古い版があとから置いた写しも受け取る
-    addEventListener("storage", (e) => { if (e.key === KEEP && e.newValue && performance.now() < 3e4) ready.then(() => resume(stashed())); });
+    addEventListener("storage", (e) => { if (e.key === KEEP && e.newValue && performance.now() < 3e4) resume(stashed()); });
     addEventListener("pagehide", stash);
     document.addEventListener("visibilitychange", () => { if (document.hidden) stash(); });
     hot?.snapshot?.(snapshot);
-    hot?.ready?.((d) => ready.then(() => resume(d)));
+    hot?.ready?.(resume);
   };
-  M.rerender = () => { shown = null; render(); };
+  /** 学ぶ人の求めで、いまの画面を初めから作り直す。前の写しの残りは使わない */
+  M.rerender = () => { pending = null; redraw(); };
 })((globalThis.Mame ??= {}));

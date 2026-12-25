@@ -1,5 +1,5 @@
 // 使い方: node --test learn-llm/tests/lessons.test.mjs
-// 19章の教材が決まった形で書かれているかを確かめる (画面は開かない)。
+// 19章の教材が決まった形で書かれているかと、学習の記録の付け方・合わせ方を確かめる (画面は開かない)。
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,6 +15,7 @@ const M = globalThis.Mame, defs = {};
 M.lesson = (id, def) => { defs[id] = def; };
 M.css = () => {}; // 見た目は、ここでは確かめない
 const JA = "[\\u3041-\\u30ff\\u3400-\\u9fff]";
+const DONE = /\bdone\(\s*(["'`])([^"'`]+)\1/g; // 課題に丸を付ける呼び出し
 const strip = (t) => t.replace(/\[\[[\w-]+\|([^\]]+)\]\]/g, "$1").replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " ");
 
 /** その章で画面に出る固定の文を、場所の名前つきで集める (実験の中の文は含まない) */
@@ -74,7 +75,11 @@ for (const { id, title } of M.flat) {
       uniq(s.tasks.map((x) => x.id), `${s.id}: 課題の id `);
       const src = s.lab.toString(), all = readFileSync(join(js, "lessons", id + ".js"), "utf8");
       for (const x of s.tasks) assert.ok(new RegExp(`["'\`]${x.id}["'\`]`).test(src) || new RegExp(`done\\([^)]*${x.id}`).test(all) || new RegExp(`["'\`]${x.id}["'\`]`).test(all.replace(/tasks:\s*\[[\s\S]*?\n?\s*\]/g, "")), `${s.id}: 課題 ${x.id} に丸を付ける所が見当たらない`);
+      // 実験が丸を付ける番号は、その節の課題に実在する。打ち間違えると、丸が付かないまま気づけない
+      for (const [, , k] of src.matchAll(DONE)) assert.ok(s.tasks.some((x) => x.id === k), `${s.id}: done("${k}") の番号が、この節の課題にない`);
     }
+    // 節の外に置いた共通の部品が付ける番号も、どこかの節の課題に実在する
+    for (const [, , k] of readFileSync(join(js, "lessons", id + ".js"), "utf8").matchAll(DONE)) assert.ok(d.steps.some((s) => s.tasks.some((x) => x.id === k)), `done("${k}") の番号が、どの節の課題にもない`);
     assert.equal(d.quiz.length, 4, "確認テストは4問");
     uniq(d.quiz.map((q) => q.id), "問題の id");
     assert.ok(new Set(d.quiz.map((q) => q.type || "choice")).size >= 2, "問題の型が1種類しかない");
@@ -108,4 +113,105 @@ for (const { id, title } of M.flat) {
 test("用語集のどの言葉にも、本文で点線の札が付いている", () => {
   const seen = new Set(M.flat.flatMap(({ id }) => [...readFileSync(join(js, `lessons/${id}.js`), "utf8").matchAll(/\[\[([\w-]+)\|/g)].map((m) => m[1])));
   assert.deepEqual(Object.keys(M.terms).filter((k) => !seen.has(k)), []);
+});
+
+/* ------------------------------------------------ 学習の記録 (js/app/store.js) */
+
+const KEY = "sawatte-llm-v1", DAY = 864e5, storeSrc = readFileSync(join(js, "app/store.js"), "utf8");
+/** 端末を1台ぶん作り、その記録の道具を返す。disk=ブラウザーに残っている中身 / clock.now=その端末の時計 */
+function device(disk, clock) {
+  const ctx = vm.createContext({ clock, console, atob, btoa, escape, unescape, encodeURIComponent, decodeURIComponent, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, localStorage: { getItem: (k) => disk[k] ?? null, setItem: (k, v) => { disk[k] = v; } }, Mame: { flat: M.flat } });
+  vm.runInContext("Date.now = () => clock.now;" + storeSrc, ctx);
+  return ctx.Mame.store;
+}
+const plain = (x) => JSON.parse(JSON.stringify(x)); // 別の入れ物で作った値を、比べられる形にする
+const saved = (disk) => JSON.parse(disk[KEY]);
+
+test("記録: 正解すると次に出す日が延び、間違えると最初の間隔に戻る", () => {
+  const clock = { now: new Date(2026, 0, 10, 12).getTime() }, s = device({}, clock), card = () => plain(s.state.cards["next/a"]);
+  const days = () => Math.round((card().due - new Date(clock.now).setHours(0, 0, 0, 0)) / DAY); // 次に出すのは、きょうから何日後か
+  const look = () => { const c = card(); return [c.box, days(), c.seen, c.ok, c.miss]; };
+  s.answer("next/a", false);
+  assert.deepEqual(look(), [0, 1, 1, 0, 1], "間違えた問題は、あす出す");
+  assert.deepEqual(plain([s.due(), s.due(clock.now + 2 * DAY), s.missed(), s.next()]), [[], ["next/a"], ["next/a"], card().due]);
+  clock.now += 2 * DAY; s.answer("next/a", true);
+  assert.deepEqual(look(), [1, 3, 2, 1, 1], "1度の正解では、間違えた問題の印は消えない");
+  clock.now += 4 * DAY; s.answer("next/a", true);
+  assert.deepEqual(look(), [2, 7, 3, 2, 0], "続けて正解すると、間隔が延び、印が消える");
+  const due = card().due;
+  s.answer("next/a", true);
+  assert.deepEqual([card().box, card().due, card().seen], [2, due, 4], "出す日より前に正解しても、間隔は進めない");
+  clock.now += 8 * DAY; s.answer("next/a", true);
+  assert.deepEqual(look().slice(0, 2), [3, 14]);
+  clock.now += 15 * DAY; s.answer("next/a", false);
+  assert.deepEqual(look(), [0, 1, 6, 4, 1], "間違えたら、最初の間隔に戻る");
+  for (let i = 0; i < 9; i++) { clock.now += 61 * DAY; s.answer("next/a", true); }
+  assert.deepEqual(look().slice(0, 2), [5, 60], "間隔は60日まで");
+});
+
+test("記録: 文字列に書き出して、ほかの端末でも、消したあとでも取り込める", () => {
+  const clock = { now: 1.7e12 }, disk = {}, a = device(disk, clock), all = (s) => plain([s.state.lessons, s.state.cards]);
+  a.visit("next", 2); a.task("next", "guess.pick"); a.finish("next", 3, 4); a.answer("next/output", true); a.visit("token", 1);
+  const text = a.export(), before = all(a);
+  assert.match(text, /^[A-Za-z0-9+/=]+$/, "貼り付けやすい文字だけでできている");
+  const b = device({}, clock);
+  b.import(`  ${text}\n`);
+  assert.deepEqual(all(b), before);
+  assert.equal(b.done(), 1);
+  // 消したあとに同じ文字列を取り込んでも戻る。読み直しても残る
+  clock.now += 1000; a.reset();
+  assert.deepEqual([a.done(), all(a)], [0, [{}, {}]]);
+  clock.now += 1000; a.import(text);
+  const again = device(disk, clock);
+  assert.deepEqual([again.done(), plain(again.lesson("next").tasks), Object.keys(again.state.cards), again.lesson("token").at > 0], [1, { "guess.pick": 1 }, ["next/output"], true]);
+  for (const bad of ["", "こわれた文字列", btoa(JSON.stringify({ v: 2 }))]) assert.throws(() => a.import(bad), `「${bad}」は取り込まない`);
+  assert.equal(a.done(), 1, "取り込めなかったときは、記録を変えない");
+});
+
+test("記録: 「すべて消す」より前に始めた章は、ほかの端末で開いただけでは戻らない", () => {
+  // この端末は、前の版が付けた記録 (始めた時刻がない) を持ったまま閉じていた
+  const clock = { now: 1.7e12 }, was = clock.now - 3 * DAY, done = { step: 5, tasks: { "guess.pick": 1 }, done: was, score: 4, total: 4, now: 1, at: was };
+  const disk = { [KEY]: JSON.stringify({ v: 1, lessons: { next: done, token: done }, cards: { "next/output": { box: 1, seen: 1, ok: 1, run: 1, miss: 0, due: was + 3 * DAY, at: was } }, last: "next", at: was }) }, s = device(disk, clock);
+  assert.equal(s.done(), 2);
+  s.visit("next", 1); // 読んでいた章のまま、開き直す
+  assert.equal(saved(disk).lessons.next.from, was, "古い形の記録にも、始めた時刻が付く");
+  // そのあいだに、ほかの端末で「すべて消す」が押されていた
+  const wiped = { v: 1, lessons: {}, cards: {}, last: null, at: clock.now - DAY, reset: clock.now - DAY }, got = plain(s.merge(s.state, wiped));
+  assert.deepEqual([Object.keys(got.lessons), Object.keys(got.cards), got.last, got.reset], [[], [], null, wiped.reset]);
+  assert.deepEqual(plain(s.merge(wiped, s.state)), got, "合わせる順を入れかえても同じ");
+  // 消したあとに始めた章は残る。2つの記録を合わせると、進んでいる方と、早く始めた方の時刻が残る
+  const fresh = device({ [KEY]: JSON.stringify(wiped) }, clock);
+  fresh.visit("embed", 2); clock.now += 1000; fresh.finish("embed", 4, 4);
+  const other = { v: 1, lessons: { embed: { step: 3, tasks: { "a.b": 1 }, done: 0, score: -1, total: 0, now: 3, at: clock.now - 500, from: clock.now - 5000 } }, cards: {}, last: "embed", at: clock.now - 500, reset: wiped.reset };
+  const both = plain(fresh.merge(fresh.state, other)).lessons.embed;
+  assert.deepEqual([both.step, both.tasks, both.done > 0, both.score, both.from], [3, { "a.b": 1 }, true, 4, clock.now - 5000]);
+});
+
+test("記録: 時計がずれていても、消したものは消え、新しい記録は古い記録に負けない", () => {
+  const clock = { now: 1.7e12 }, disk = {}, s = device(disk, clock), reopen = () => device(disk, clock);
+  // 時計が2日進んでいるあいだに付いた記録も、時計を直してから消せる
+  clock.now += 2 * DAY; s.finish("next", 4, 4); s.answer("next/output", true);
+  clock.now -= 2 * DAY; s.reset();
+  assert.deepEqual([s.done(), Object.keys(s.state.cards), reopen().done()], [0, [], 0]);
+  assert.ok(s.state.reset > clock.now + DAY, "消した時刻は、残っていたどの記録よりも後");
+  // 進んだ時計で消したあと、時計を直してから進めた記録は残る
+  const t = device({}, clock), far = {};
+  clock.now += 2 * 36e5; t.reset(); clock.now -= 2 * 36e5;
+  t.finish("token", 3, 4); t.answer("token/count", true);
+  assert.deepEqual([t.done(), Object.keys(t.state.cards)], [1, ["token/count"]]);
+  // 進んだ時計で答えた問題に、時計を直してから答え直す。新しい答えのほうが残る。「続きから」の章も新しいほうになる
+  const u = device(far, clock);
+  clock.now += 2 * DAY; u.answer("next/loop", true); u.visit("next", 3);
+  clock.now -= 2 * DAY; u.answer("next/loop", false); u.visit("token", 1); u.visit("next", 1);
+  const v = device(far, clock);
+  assert.deepEqual([v.state.cards["next/loop"].seen, v.state.cards["next/loop"].miss, v.lesson("next").now, v.state.last], [2, 1, 1, "next"]);
+});
+
+test("記録: 項目の足りない記録や壊れた記録が残っていても、続けて使える", () => {
+  const broken = [{ v: 1 }, { v: 1, lessons: { next: {} }, cards: {} }, { v: 1, lessons: { next: { done: 5, score: 4, total: 4, at: 5 } }, cards: {}, last: "zzz" }, { v: 2, lessons: { next: { done: 1 } } }, "abc", 5, { v: 1, lessons: null, cards: null }, { v: 1, lessons: { next: null, token: 3 }, cards: { a: null, b: "x" } }, { v: 1, lessons: "abc", cards: 7 }];
+  for (const text of [...broken.map((x) => JSON.stringify(x)), "{こわれた"]) {
+    const disk = { [KEY]: text }, s = device(disk, { now: 1.7e12 });
+    s.visit("next", 1); s.task("next", "guess.pick"); s.answer("next/output", true); s.finish("token", 3, 4);
+    assert.deepEqual([s.state.last, plain(s.lesson("next").tasks), Object.keys(s.state.cards), !!s.lesson("token").done, saved(disk).v], ["next", { "guess.pick": 1 }, ["next/output"], true, 1], text);
+  }
 });
