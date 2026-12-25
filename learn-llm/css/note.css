@@ -176,6 +176,7 @@ button.f-bar:disabled .f-tk { border-color: var(--pencil2); color: var(--ink); }
 .f-vocab { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .f-vocab-grid { display: block; width: 100%; max-width: 460px; height: auto; justify-self: center; border-radius: 3px; touch-action: pan-y; cursor: crosshair; }
 .f-vocab-grid:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.f-vocab-grid:focus:not(:focus-visible) { outline: none; }
 .f-vocab-grid .bg { fill: var(--sheet); stroke: var(--pencil); stroke-width: 1.2; }
 .f-vocab-grid .c { fill: var(--shu); stroke: var(--sheet); stroke-width: 1; }
 .f-vocab-grid .at { fill: none; stroke: var(--ai); stroke-width: 2.6; }
