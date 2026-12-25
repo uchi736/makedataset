@@ -114,6 +114,8 @@
     due(now = Date.now()) { return Object.entries(st.cards).filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([k]) => k); },
     /** 教材から消えた問題の記録を捨てる */
     drop(card) { if (st.cards[card]) { delete st.cards[card]; write(); push(); } },
+    /** 正解を続けたときに、次に出すまでの日数。左の箱から右の箱へ移る */
+    gaps: GAP,
     missed: () => Object.entries(st.cards).filter(([, c]) => c.miss).sort((a, b) => b[1].at - a[1].at).map(([k]) => k),
     next(now = Date.now()) { const t = Object.values(st.cards).map((c) => c.due).filter((d) => d > now); return t.length ? Math.min(...t) : null; },
     done: () => M.flat.filter((l) => st.lessons[l.id]?.done).length,

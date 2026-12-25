@@ -109,6 +109,7 @@ for (const { id, title } of M.flat) {
     assert.ok(d.steps.length >= 3 && d.steps.length <= 6, `節の数 ${d.steps.length}`);
     const uniq = (a, what) => assert.equal(new Set(a).size, a.length, what + "が重なっている");
     uniq(d.steps.map((s) => s.id), "節の id");
+    assert.equal(d.steps.length, M.meta(id).n, "course.js の節の数 (n) と、章の節の数が違う");
     for (const s of d.steps) {
       assert.match(s.id, /^[a-z0-9]+$/, "節の id");
       if (s.cards) { newStep(s, whole); continue; }
@@ -124,6 +125,7 @@ for (const { id, title } of M.flat) {
     for (const [, , k] of readFileSync(join(js, "lessons", id + ".js"), "utf8").matchAll(DONE)) assert.ok(d.steps.some((s) => (s.tasks || s.cards.flatMap((c) => c.goals || [])).some((x) => x.id === k)), `done("${k}") の番号が、どの節の課題にもない`);
     if (fresh) { assert.equal(d.tomorrow?.length, 3, "「あす使うなら」は3行"); for (const t of d.tomorrow) assert.ok(len(t) <= 44, `あす使うなら ${len(t)}字 「${t}」`); }
     assert.equal(d.quiz.length, 4, "確認テストは4問");
+    if (fresh) assert.ok(d.quiz.some((q) => q.type === "tap" || q.fig), "図を見て答える問題 (type: \"tap\" か fig) が1問もない");
     uniq(d.quiz.map((q) => q.id), "問題の id");
     assert.ok(new Set(d.quiz.map((q) => q.type || "choice")).size >= 2, "問題の型が1種類しかない");
     for (const q of d.quiz) {
@@ -134,6 +136,9 @@ for (const { id, title } of M.flat) {
         const n = q.options.filter((o) => o.ok).length;
         assert.ok(type === "choice" ? n === 1 : n >= 1 && n < q.options.length, at + `正解の数 ${n}`);
         for (const o of q.options) assert.ok(o.t && o.why, at + `「${o.t}」に理由がない`);
+      } else if (type === "tap") {
+        assert.ok(q.parts.length >= 2 && q.parts.length <= 8 && q.parts.some((o) => o.ok) && q.parts.some((o) => !o.ok), at + "押せる所の数か、正解の数");
+        for (const o of q.parts) assert.ok((o.name || o.t) && (o.t || o.fig) && o.why, at + `「${o.name || o.t}」に、名前か図か理由がない`);
       } else if (type === "order") assert.ok(q.items.length >= 3 && q.why, at + "並べる項目か解説がない");
       else if (type === "sort") { assert.ok(q.bins.length >= 2); for (const i of q.items) assert.ok(q.bins[i.bin] && i.why, at + `「${i.t}」の行き先か理由がない`); }
       else if (type === "number") assert.ok(Number.isFinite(q.answer) && (q.tol ?? 0) >= 0 && q.unit && q.why, at + "答え・単位・解説のどれかがない、または許す幅がおかしい");

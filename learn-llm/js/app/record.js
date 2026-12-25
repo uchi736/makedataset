@@ -8,11 +8,12 @@
       const n = store.done(), cards = Object.values(store.state.cards), right = cards.reduce((a, c) => a + c.ok, 0), seen = cards.reduce((a, c) => a + c.seen, 0);
       const rows = M.flat.map((l, i) => {
         const r = store.lesson(l.id);
-        return [h("a", { href: M.linkTo(l.id) }, `${i + 1} ${l.title}`), r.done ? "終了" : r.at ? "途中" : "まだ", r.total ? `${r.score}/${r.total}` : "", r.at ? fmt.date(r.at) : ""];
-      });
-      return h("div.stack", { style: { gap: "28px" } }, M.pencil(n / M.flat.length, `${M.flat.length}章のうち${n}章が終わりました`),
+        return r.at || r.done ? [h("span", h("a", { href: M.linkTo(l.id) }, `${i + 1} ${l.title}`), h("small.rec-day", `${fmt.date(r.at)}に開いた`)), r.done ? "終了" : `${M.readSteps(l)}/${l.n}節`, r.total ? `${r.score}/${r.total}` : ""] : null;
+      }).filter(Boolean);
+      return h("div.stack", { style: { gap: "24px" } }, M.road(),
         h("div.stats", ui.stat("終えた章", `${n}/${M.flat.length}`).el, ui.stat("解いた問題", fmt.int(seen) + "問").el, ui.stat("正答率", seen ? Math.round((right / seen) * 100) + "%" : "―").el),
-        h("div.scroll", ui.table(["章", "進み具合", "テスト", "最後に開いた日"], rows)));
+        rows.length > 0 && ui.table(["章", "進み具合", "テスト"], rows),
+        n === M.flat.length && h("div.praise", M.hanamaru(132), h("p", "全部の章が終わりました")));
     };
     const where = () => h("p", store.synced ? "この記録は、あなただけが読める保存場所にも写しています。同じアカウントで開けば、ほかの端末でも続きから学べます。" : "この記録は、いま使っているブラウザーの中だけにあります。ほかの端末で続けるときは、文字列にして移してください。");
     const code = ui.text({ label: "記録の文字列", rows: 3, placeholder: "ほかの端末で作った文字列を、ここに貼り付けます" }), said = h("p.note", { role: "status" }, news);

@@ -1,4 +1,4 @@
-/* 画面の行き来と、表紙・章の画面。 */
+/* 画面の行き来。どの画面にも共通の上の帯と、読み直したときの引き継ぎ。表紙は home.js、章は deck.js、ほかの画面はそれぞれのファイルにある。 */
 (function (M) {
   "use strict";
   const { h, s, put, ui, store } = M;
@@ -31,116 +31,8 @@
   /** 章以外の画面の外枠 */
   M.frameOf = (here, title, lead, ...body) => h("div.page", M.topBar(here), h("main.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, title), lead && h("p", lead)), body));
 
-  /* ------------------------------------------------ 章の画面 (表紙は home.js) */
-
   const linkTo = (id) => { const r = store.lesson(id); return `#l-${id}` + (!r.done && r.now > 1 ? "-" + r.now : ""); };
   M.linkTo = linkTo;
-
-  const kept = new Map(); // 実験の途中の状態。画面を行き来しても残す
-
-  function labBox(def, meta, step, onTask, outer) {
-    const key = meta.id + "/" + step.id, root = h("div.lab");
-    let ctl;
-    const run = async () => {
-      ctl?.abort();
-      ctl = new AbortController();
-      outer.addEventListener("abort", () => ctl.abort(), { once: true });
-      const signal = ctl.signal;
-      if (!kept.has(key)) kept.set(key, {});
-      put(root);
-      const ctx = {
-        signal, state: kept.get(key), tok: M.tok,
-        done: (t) => !signal.aborted && onTask(t),
-        model: (name) => ui.wait(root, M.model(name)),
-        records: () => ui.wait(root, M.records(), "記録を読み込んでいます"),
-      };
-      try { await step.lab(root, ctx); } catch (e) {
-        if (signal.aborted) return;
-        console.error(key, e);
-        put(root, h("div.trouble", h("p", "この実験を始められませんでした。もう一度試すか、先へ進んでください。"), ui.button("もう一度試す", run, { kind: "sub" })));
-      }
-    };
-    run();
-    const paper = h("div.paper");
-    // 紙が伸びて画面に入りきらなくなると、貼り付く位置が上へずれて、押した所が隠れる。ずれた分だけ本文を送り、紙を同じ場所に見せる
-    let seen;
-    const top = () => paper.getBoundingClientRect().top, note = () => { seen = top(); };
-    addEventListener("scroll", note, { passive: true, signal: outer });
-    new ResizeObserver(() => {
-      const was = seen;
-      paper.style.setProperty("--paper-h", paper.offsetHeight + "px");
-      if (was >= 0 && top() < was - 1) {
-        paper.style.position = "static";
-        scrollBy({ top: top() - was, behavior: "instant" });
-        paper.style.position = "";
-      }
-      note();
-    }).observe(paper);
-    return h("section.desk", { "aria-label": "実験" }, M.put(paper, h("div.desk-head", h("h3", step.labTitle || "実験"), ui.button("やり直す", () => { kept.set(key, {}); run(); }, { kind: "ghost" })), root));
-  }
-
-  function taskList(meta, step, onAll) {
-    if (!step.tasks?.length) return null;
-    const key = (t) => step.id + "." + t, has = (t) => store.lesson(meta.id).tasks[key(t)];
-    const li = Object.fromEntries(step.tasks.map((t) => [t.id, h("li", { class: has(t.id) ? "done" : null }, s("svg", { class: "ring", viewBox: "0 0 34 34", "aria-hidden": "true" }, s("circle", { cx: 17, cy: 17, r: 11 }), s("path", { pathLength: 100, d: "M21 4.500C11 3 4 10 5 19c1 8 9 12 17 9 8-3 10-13 5-19-4-4-10-5-15-1" })), h("span", { html: M.rich(t.text) }, h("span.sr", has(t.id) ? "（できた）" : "")))]));
-    return {
-      el: h("section.tasks", h("h3", "やってみよう"), h("ul", Object.values(li))),
-      tick(t) {
-        if (!li[t]) { console.warn("知らない課題", step.id, t); return; }
-        if (!store.task(meta.id, key(t))) return;
-        li[t].classList.add("done");
-        li[t].querySelector(".sr").textContent = "（できた）";
-        if (step.tasks.every((x) => has(x.id))) onAll();
-      },
-      /** 届いた記録に合わせる。ほかの端末で済ませた課題には丸を付け、消された課題からは外す。開いた要点は閉じない */
-      sync() {
-        const news = step.tasks.filter((t) => !!has(t.id) !== li[t.id].classList.contains("done"));
-        news.forEach((t) => { li[t.id].classList.toggle("done", !!has(t.id)); li[t.id].querySelector(".sr").textContent = has(t.id) ? "（できた）" : ""; });
-        if (news.length && this.all) onAll();
-      },
-      get all() { return step.tasks.every((x) => has(x.id)); },
-    };
-  }
-
-  function pointBox(step, open) {
-    if (!step.point) return null;
-    const el = h("section.point"), show = () => { el.classList.remove("closed"); put(el, h("h3", "わかったこと"), h("div.prose", { html: M.rich(step.point) })); };
-    if (open) show();
-    else { el.classList.add("closed"); put(el, h("h3", "わかったこと"), h("p.note", "「やってみよう」を終えると、ここに要点が出ます。"), h("div", ui.button("先に読む", show, { kind: "ghost" }))); }
-    return { el, show };
-  }
-
-  M.moreBox = (more) => more && h("details.more", h("summary", h("b", M.phrase(more.title)), h("span", "もう一歩")), h("div.prose", { html: M.rich(more.html) }));
-
-  M.pages.lesson = async ({ id, at }, scr) => {
-    const { signal } = scr, meta = M.meta(id), no = M.flat.indexOf(M.flat.find((l) => l.id === id)) + 1, def = await M.lessonDef(id);
-    if (signal.aborted) return; // 待つあいだに、ほかの画面へ移った。記録にも画面にも触らない
-    const total = def.steps.length;
-    const test = at === "test" || +at > total, n = test ? total + 1 : Math.min(total, Math.max(1, +at || 1)), step = def.steps[n - 1];
-    store.visit(id, n);
-    const to = (k) => `#l-${id}-${k > total ? "test" : k}`, passed = (k) => (k > total ? store.lesson(id).done : store.lesson(id).step > k && (def.steps[k - 1].tasks || []).every((t) => store.lesson(id).tasks[def.steps[k - 1].id + "." + t.id]));
-    scr.ask = () => M.ask.open({ meta, def, step, no });
-    const ask = h("button.btn.sub.ask", { type: "button", hidden: true, onclick: scr.ask }, "質問する");
-    M.ask?.ready.then((ok) => (ask.hidden = !ok));
-    const bar = h("header.lesson-bar", h("a.back", { href: "#toc", "aria-label": "目次へ戻る" }, arrow(true), h("span", "目次")), h("p.name", `${no} ${meta.title}`), h("div.bar-tools", platform(), ask), M.pencil((n - 1) / total, `この章の${Math.round(((n - 1) / total) * 100)}%`));
-    const dots = () => h("nav.dots", { "aria-label": "この章の節" }, Array.from({ length: total + 1 }, (_, i) => i + 1).map((k) => h("a", { href: to(k), class: [passed(k) && "done", k > total && "test"].filter(Boolean).join(" ") || null, "aria-current": k === n ? "step" : null, "aria-label": k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}`, title: k > total ? "確認テスト" : def.steps[k - 1].title }, k > total ? "テスト" : k)));
-    const nav = h("footer.step-nav", { class: n === total ? "last" : null }, n > 1 ? h("a.btn.sub.prev", { href: to(n - 1), "aria-label": "前の節へ戻る" }, arrow(true), h("span", "戻る")) : h("a.btn.sub.prev", { href: "#toc" }, "目次"), store.live(dots, signal), n <= total ? h("a.btn.main", { href: to(n + 1) }, n === total ? "テストへ" : "次へ", arrow()) : h("a.btn.sub", { href: "#toc" }, "目次へ"));
-
-    let body;
-    if (test) body = M.exam(meta, def, no, scr.kept?.sheet);
-    else {
-      let point;
-      const tasks = taskList(meta, step, () => point?.show());
-      point = pointBox(step, !tasks || tasks.all);
-      store.on(() => tasks?.sync(), signal);
-      const head = n === 1 && h("div.chapter", M.icon(id), h("h1", { tabindex: "-1", "aria-label": meta.q }, M.phrase(meta.q)), h("div.goals", h("h2", "この章のめあて"), h("ul", def.goals.map((g) => h("li", g)))));
-      body = h("main.step", { class: step.lab ? null : "plain" },
-        h("div.step-main", head, h("h2", { tabindex: "-1", "aria-label": step.title }, M.phrase(step.title)), h("div.prose", { html: M.rich(step.text) }), tasks?.el),
-        step.lab && labBox(def, meta, step, (t) => tasks?.tick(t), signal),
-        h("div.step-after", point?.el, M.moreBox(step.more)));
-    }
-    return h("div.lesson", bar, body, nav);
-  };
 
   /* ------------------------------------------------ 行き来 */
 

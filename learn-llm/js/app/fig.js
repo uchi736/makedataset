@@ -117,6 +117,9 @@
     g.remove(); to.style.visibility = "";
   };
 
+  /** 動かない札の列。kind は札の種類 ("given" 渡した / "auto" モデルが書いた / "mine")。例: fig.strip(["ある日", "、", "太郎", "は"], "given") */
+  fig.strip = (list, kind) => h("div.f-tks", { role: "img", "aria-label": list.join("") }, list.map((t) => { const el = fig.tk(t); if (kind) el.classList.add(kind); return el; }));
+
   /* ------------------------------------------------ 豆LLMの箱と矢印 */
 
   /** 豆LLMの箱。鉛筆の枠に、鉛筆の斜線 (仕組みの中身)。
@@ -213,6 +216,9 @@
     };
     return { el, update, row: (id) => live.get(id), clear() { for (const r of live.values()) r.remove(); live.clear(); rest && rest.remove(); } };
   };
+
+  /** 決まった値の、確率の棒。確認テストの図や、もとの値を写した図に使う (計算はしない)。例: fig.rows([["川", 0.176], ["山", 0.152]]) */
+  fig.rows = (list) => h("div.f-bars.sm", { role: "list" }, list.map(([t, p]) => h("div.f-bar", { role: "listitem", "aria-label": `${t} ${fmt.pct(p)}` }, fig.tk(t, "sm"), h("span.f-bar-track", h("i", { style: { width: p * 100 + "%" } })), h("span.f-bar-val", fmt.pct(p)))));
 
   /* ------------------------------------------------ 語彙の方眼 */
 

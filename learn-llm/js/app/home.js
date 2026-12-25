@@ -59,7 +59,7 @@
 
   /* ------------------------------------------------ 章の札 */
 
-  const entry = (l) => {
+  M.entry = (l) => {
     const r = store.lesson(l.id), read = M.readSteps(l), here = M.openLesson()?.id === l.id && (store.done() > 0 || r.at);
     const full = r.done && r.total && r.score >= r.total;
     return h("li", h("a.entry", { href: M.linkTo(l.id), class: here ? "here" : null },
@@ -74,7 +74,7 @@
   };
   const toc = () => h("div.hm-toc", { id: "toc" }, M.course.map((p, i) => h("section.hm-part", { id: `toc-${i + 1}` },
     h("div.hm-part-head", h("h2", { tabindex: "-1" }, p.title), h("p.hm-who", p.who), h("p.hm-part-lead", p.lead), h("p.hm-part-min", `${p.lessons.length}章・約${span(sum(p.lessons))}`)),
-    h("ol.entries", p.lessons.map(entry)))));
+    h("ol.entries", p.lessons.map(M.entry)))));
 
   /* ------------------------------------------------ 画面 */
 

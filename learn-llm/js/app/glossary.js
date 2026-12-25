@@ -3,7 +3,7 @@
   "use strict";
   const { h, put } = M;
   const terms = () => M.load("lessons/terms.js").then(() => M.terms);
-  const chapter = (id) => { const i = M.flat.findIndex((l) => l.id === id); return i < 0 ? null : { no: i + 1, ...M.flat[i] }; };
+  const chapter = (id) => (M.no(id) ? { no: M.no(id), ...M.meta(id) } : null);
   const more = (all, x, onPick) => {
     const c = chapter(x.l), see = (x.see || []).filter((k) => all[k]);
     return [see.length > 0 && h("p.see", "関連：", see.map((k, i) => [i ? "、" : "", h("button.term", { type: "button", onclick: (e) => { e.stopPropagation(); onPick(k); } }, all[k].t)])), c && h("p.see", h("a", { href: "#l-" + c.id }, `${c.no}章 ${c.title}`))];
@@ -38,7 +38,7 @@
     const all = await terms(), list = h("dl.words"), count = h("p.note", { role: "status" });
     const rows = Object.entries(all).map(([k, x]) => {
       const c = chapter(x.l), row = h("div", { id: "w-" + k }, h("dt", x.t, h("small", x.en)), h("dd", h("p", x.d), more(all, x, go)));
-      return { k, x, row, part: c ? c.part : 0, hay: (x.t + " " + x.en + " " + x.d + " " + k).toLowerCase().normalize("NFKC") };
+      return { k, x, row, part: c ? c.part : 0, hay: [x.t, x.en, x.d, k, ...(x.as || [])].join(" ").toLowerCase().normalize("NFKC") };
     });
     let part = -1;
     const q = M.ui.text({ label: "言葉を探す", placeholder: "例：温度、token", onInput: () => paint() });
@@ -58,6 +58,6 @@
     }
     paint();
     if (key && all[key]) setTimeout(() => go(key), 60);
-    return M.frameOf("words", "用語集", "本文で点線が付いた言葉の説明です。どの章で詳しく扱うかも分かります。", M.ui.row(q, pick), count, list);
+    return M.frameOf("words", "用語集", "点線が付いた言葉の説明です。", M.ui.row(q, pick), count, list);
   };
 })((globalThis.Mame ??= {}));

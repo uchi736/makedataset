@@ -55,6 +55,7 @@
 @media (min-width: 900px), (max-width: 699px) and (min-height: 800px) { :root { --fs-say: var(--fs-lead); } }
 
 a.ch { color: var(--ai); text-underline-offset: 3px; }
+.ch-no { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- 鉛筆の線 */
 
@@ -494,13 +495,6 @@ dialog.leaf[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); anim
 .map-goals li { position: relative; padding-left: 1.3em; }
 .map-goals li::before { content: ""; position: absolute; left: .2em; top: .6em; width: 8px; height: 8px; border: 1.5px solid var(--pencil2); border-radius: 2px; }
 @media (min-width: 700px) { dialog.leaf { margin: auto; border: 1.6px solid var(--pencil); border-radius: var(--wob); } }
-
-/* 確認テストのあと: あす使うなら */
-.tomorrow { display: grid; gap: 8px; padding: 14px 16px 16px; border: 1.6px solid var(--pencil); border-radius: var(--wob); background: var(--sheet); }
-.tomorrow h2 { font-size: var(--fs-lead); }
-.tomorrow ol { display: grid; gap: 6px; counter-reset: n; }
-.tomorrow li { position: relative; padding-left: 2em; counter-increment: n; line-height: 1.7; }
-.tomorrow li::before { content: counter(n); position: absolute; left: 0; top: .15em; display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--ai); border-radius: 50%; color: var(--ai); font: 600 var(--fs-tick)/1 var(--head); }
 
 /* 舞台が広いとき (幅1100以上の画面) は、札と棒を少し大きくする */
 @container stage (min-width: 480px) {

@@ -11,7 +11,7 @@
     return cards.map((card) => {
       const [id, k] = card.split("/"), q = defs[id]?.quiz.find((x) => x.id === k), m = M.meta(id);
       if (!q && (defs[id] || !m)) store.drop(card); // 章は読めたのに問題がない: 教材から消えた問題
-      return q && { card, q, from: `${M.flat.findIndex((l) => l.id === id) + 1}章 ${m.title}` };
+      return q && { card, q, from: `${M.no(id)}章 ${m.title}` };
     }).filter(Boolean);
   }
 
@@ -28,25 +28,53 @@
       put(stage, M.sheet({ title, items, kept: before, onAnswer: (ok, i) => !ok && wrong.push(items[i].card), end: () => h("div.stack", reread(wrong), h("div", ui.button("復習の画面に戻る", () => M.rerender()))) }));
       stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
-    const row = (title, text, n, go) => h("div.menu-row", h("div", h("h2", title), h("p.note", text)), ui.button(n ? `${n}問を解く` : "いまはありません", go, { disabled: !n }));
+    const row = (title, text, n, go, unit = "問を解く") => h("div.menu-row", h("div", h("h2", title), text && h("p.note", text)), M.fig.push(n ? n + unit : "いまはありません", go, { fill: !!n, disabled: !n }));
+    /** 間隔の箱。続けて正解した問題ほど、右の箱へ移る。1枚の札が1問 */
+    const boxes = () => {
+      const at = store.gaps.map(() => 0);
+      for (const c of Object.values(store.state.cards)) at[Math.min(at.length - 1, c.box)]++;
+      return h("figure.rev", h("div.rev-boxes", { role: "img", "aria-label": `次に出すまでの間隔ごとの、問題の数。${store.gaps.map((d, i) => `${d}日後が${at[i]}問`).join("、")}` },
+        store.gaps.map((d, i) => h("div.rev-box", h("div.rev-cards", Array.from({ length: Math.min(at[i], 10) }, () => h("i"))), h("b", at[i]), h("span", `${d}日後`)))),
+        h("figcaption", M.phrase("正解するたびに、右の箱へ移ります。"), M.phrase("間違えると、左端に戻ります。")));
+    };
     const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id).catch(() => null))?.quiz || []) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
     const menu = () => {
-      if (!Object.keys(store.state.cards).length) return h("div.stack", h("p", "章の終わりの確認テストを解くと、問題がここにたまります。間違えた問題は翌日に、正解した問題は3日後、7日後、14日後と間をあけて、もう一度出します。"), h("div", h("a.btn.main", { href: "#l-next" }, "1章から始める")));
+      if (!Object.keys(store.state.cards).length) return h("div.stack", boxes(), h("p", "章の終わりの確認テストを解くと、問題がここにたまります。"), h("div", h("a.f-push.fill", { href: M.linkTo((M.openLesson() || M.flat[0]).id) }, h("span", store.lesson("next").at ? "章に戻る" : "1章から始める"), M.arrow())));
       const due = store.due(), miss = store.missed(), done = M.flat.filter((l) => store.lesson(l.id).done), next = store.next();
-      return h("div.menu",
+      return h("div.menu", boxes(),
         row("きょうの復習", due.length ? "忘れかけたころの問題です。" : next ? `次は${M.fmt.date(next)}に出ます。` : "", Math.min(due.length, 20), () => begin("きょうの復習", due.slice(0, 20))),
         row("間違えた問題", "続けて正解すると、ここから消えます。", Math.min(miss.length, 20), () => begin("間違えた問題", miss.slice(0, 20))),
-        row("ふりかえり", "終えた章から10問まで、ばらばらに出します。", done.length ? Math.min(10, done.reduce((n, l) => n + (store.lesson(l.id).total || 0), 0)) : 0, async () => begin("ふりかえり", await pool(done))));
+        row("ふりかえり", "終えた章から10問まで、ばらばらに出します。", done.length ? Math.min(10, done.reduce((n, l) => n + (store.lesson(l.id).total || 0), 0)) : 0, async () => begin("ふりかえり", await pool(done))),
+        row("言葉カード", "終えた章の言葉を、10枚めくります。", done.length ? 10 : 0, () => flip(done), "枚をめくる"));
+    };
+    /** 言葉カード。言葉を見て、意味を思い出してから、めくる。記録には残さない */
+    const flip = async (done) => {
+      try { await M.load("lessons/terms.js"); } catch { return put(stage, h("p", "言葉を読み込めませんでした。もう一度押してください。")); }
+      if (signal.aborted) return;
+      const deck = shuffle(Object.values(M.terms).filter((t) => done.some((l) => l.id === t.l))).slice(0, 10), all = deck.length, again = [];
+      const next = (focus) => {
+        const t = deck.shift();
+        if (!t) return put(stage, h("div.flip.end", { tabindex: "-1" }, h("p.flip-word", again.length ? `${all}枚のうち${all - again.length}枚が、すぐに分かりました` : `${all}枚とも分かりました`), again.length > 0 && h("p", "まだの言葉：", again.map((x, i) => [i ? "、" : "", h("a", { href: "#words-" + Object.keys(M.terms).find((k) => M.terms[k] === x) }, x.t)])), h("div.row", M.fig.push("もう10枚", () => flip(done), { quiet: true, icon: "replay" }))));
+        const back = h("div.flip-back"), acts = h("div.row", M.fig.push("めくる", () => {
+          put(back, h("p", t.d));
+          put(acts, M.fig.push("分かった", () => next(true), { fill: true }), M.fig.push("まだ", () => { again.push(t); next(true); }));
+          acts.querySelector("button").focus({ preventScroll: true });
+        }, { fill: true }));
+        const el = put(stage, h("section.flip", { "aria-label": "言葉カード" }, h("p.note", `あと${deck.length + 1}枚`), h("p.flip-word", { tabindex: "-1" }, t.t), back, acts));
+        if (focus) el.querySelector(".flip-word").focus({ preventScroll: true });
+      };
+      next();
+      stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
     const old = kept?.sheet;
     if (KINDS.includes(old?.title)) begin(old.title, old.cards, old);
-    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、覚えたことが長く残ります。解いた問題を、間隔をあけて出し直します。", store.live(menu, signal), stage);
+    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、長く残ります。", store.live(menu, signal), stage);
   };
 
   /** 間違えた問題が属する章への案内 */
   function reread(cards) {
     const ids = [...new Set(cards.map((c) => c.split("/")[0]))];
-    return ids.length > 0 && h("div.stack", h("p", "読み直すとよい章"), h("ul", ids.map((id) => h("li", h("a", { href: "#l-" + id + "-1" }, `${M.flat.findIndex((l) => l.id === id) + 1}章 ${M.meta(id).title}`)))));
+    return ids.length > 0 && h("div.stack", h("p", "読み直すとよい章"), h("ul", ids.map((id) => h("li", h("a", { href: "#l-" + id + "-1" }, `${M.no(id)}章 ${M.meta(id).title}`)))));
   }
 
   M.pages.test = (_, { signal, kept }) => {
@@ -75,8 +103,8 @@
       } }));
       stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
-    put(stage, h("div", ui.button("20問を始める", () => begin())));
+    put(stage, h("div", M.fig.push("20問を始める", () => begin(), { fill: true })));
     if (old) begin(old);
-    return M.frameOf("", "総合テスト", "19の章すべてから、20問をばらばらに出します。毎回違う問題になり、最後に、読み直すとよい章が分かります。", stage);
+    return M.frameOf("", "総合テスト", "どの章からも出る20問です。最後に、読み直すとよい章が分かります。", stage);
   };
 })((globalThis.Mame ??= {}));

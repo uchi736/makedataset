@@ -1,10 +1,12 @@
-/* 確認テスト。白い答案用紙に答えを書き、朱で丸つけをする。
+/* 確認テスト。1画面に1問ずつ出し、朱で丸つけをする。丸つけの結果は、いつも画面の下に見える。
    type: choice  1つ選ぶ          options: [{t, ok, why}]
+         tap     図の中を押す      parts: [{t 札の字 か fig: (fig) => 要素, name 読み上げの名前, cap 名札, p 確率 (付けると棒になる), ok, why}]
+                                  layout: "flow" 矢印でつなぐ / "bars" 確率の棒 / "row" 横に並べる / "col" 縦に並べる。並びは、書いた順のまま
          multi   すべて選ぶ        options: [{t, ok, why}]
          order   順に並べる        items: ["最初", "次", …] (正しい順で書く)
          sort    仕分ける          bins: ["A", "B"], items: [{t, bin: 0, why}]
          number  数を見積もる      answer, tol (許す比), unit
-   どの型も why (全体の解説) を持てる。 */
+   どの型も why (全体の解説) と、fig: (fig) => 要素 (問題文の下に置く図) を持てる。 */
 (function (M) {
   "use strict";
   const { h, s, put, ui } = M;
@@ -25,17 +27,32 @@
   /** 1問ぶんの答案。done(正否) を1度だけ呼ぶ */
   M.question = (q, { no, done }) => {
     const r = M.rng([...q.id, no || 0].reduce((a, c) => (Math.imul(a, 31) + String(c).charCodeAt(0)) | 0, Date.now() & 0xffff));
-    const verdict = h("div.verdict", { role: "status", "aria-live": "polite" }), num = h("span.q-no", no ? `問${no}` : "問");
-    let settled = false, born = performance.now();
+    const verdict = h("div.verdict", { role: "status", "aria-live": "polite", tabindex: "-1" }), num = h("span.q-no", no ? `問${no}` : "問");
+    let settled = false, el, born = performance.now();
     const settle = (ok, detail) => {
       if (settled) return;
       settled = true;
-      num.append(M.mark(ok));
-      put(verdict, h("p.verdict-head", { class: ok ? "ok" : "ng" }, ok ? "正解" : "不正解"), detail, q.why && h("p", { html: M.rich(q.why) }));
+      const mine = el.contains(document.activeElement); // 押した選択肢は押せなくなるので、読み上げと Tab の続きを、丸つけの所へ移す
+      put(verdict, h("p.verdict-head", { class: ok ? "ok" : "ng" }, M.mark(ok, 38), ok ? "正解" : "不正解"), detail, q.why && h("p", { html: M.rich(q.why) }));
       el.classList.add("settled");
       done(ok);
+      if (mine) verdict.focus({ preventScroll: true });
     };
+    const tag = (right, mine) => [right && h("span.option-tag.right", "正解"), mine && h("span.option-tag", "あなたの答え")];
     let body;
+    if (q.type === "tap") {
+      const F = M.fig, face = (p) => (p.fig ? p.fig(F) : F.tk(p.t));
+      const judge = (i) => {
+        if (settled) return;
+        btns.forEach((b, k) => { b.disabled = true; b.classList.toggle("right", !!q.parts[k].ok); b.classList.toggle("picked", k === i); if (q.parts[k].ok || k === i) b.append(h("span.q-part-tags", tag(q.parts[k].ok, k === i))); });
+        // 理由は、図の下ではなく丸つけの所に出す。図と理由が、同じ画面に見えるようにするため
+        settle(!!q.parts[i].ok, q.parts.map((p, k) => p.why && (k === i || (p.ok && !q.parts[i].ok)) && h("p.tap-why", h("b", p.name || p.cap || p.t), "：", h("span", { html: M.rich(p.why) }))));
+      };
+      const btns = q.parts.map((p, i) => h("button.q-part", { type: "button", "aria-label": p.name || null, onclick: (e) => { if (!(e.isTrusted && performance.now() - born < 400)) judge(i); } },
+        p.p != null ? [F.tk(p.t, "sm"), h("span.f-bar-track", h("i", { style: { width: p.p * 100 + "%" } })), h("span.f-bar-val", M.fmt.pct(p.p))] : face(p), p.cap && h("span.f-cap", p.cap)));
+      const flow = q.layout === "flow";
+      return finish([h("p.note", q.note || "図の中の1か所を押して、答えてください。"), h("div.q-parts", { class: q.layout || "row" }, btns.flatMap((b, i) => (flow && i ? [F.arrow({ seed: q.id + i }), b] : [b])))]);
+    }
     if (q.type === "multi" || !q.type || q.type === "choice") {
       const many = q.type === "multi", opts = shuffle(q.options, r), picked = new Set();
       const send = many && ui.button("答え合わせ", () => judge(), { disabled: true });
@@ -52,6 +69,7 @@
           b.disabled = true;
           b.classList.toggle("right", !!opts[i].ok);
           b.classList.toggle("picked", picked.has(i));
+          if (opts[i].ok || picked.has(i)) b.querySelector(".option-text").append(h("span.option-tags", tag(opts[i].ok, picked.has(i))));
           if (opts[i].why && (picked.has(i) || opts[i].ok || many)) b.after(h("p.option-why", { html: M.rich(opts[i].why) }));
         });
         send && send.remove();
@@ -104,8 +122,11 @@
       const hint = h("p.note", { role: "status" });
       body = [h("div.row.number", f, q.unit && h("span", q.unit), send), hint];
     }
-    const el = h("section.question", h("div.q-head", num, h("div.q-text", { tabindex: "-1", html: M.rich(q.q) })), body, verdict);
-    return el;
+    return finish(body);
+    function finish(kids) {
+      el = h("section.question", h("div.q-head", num, h("div.q-text", { tabindex: "-1", html: M.rich(q.q) })), q.fig && h("div.q-fig", q.fig(M.fig)), h("div.q-body", kids), h("div.q-foot", verdict));
+      return el;
+    }
   };
 
   let open = null;
@@ -124,10 +145,10 @@
       onAnswer(正否, 番号): 引き継いだ分も含めて、1問ごとに呼ぶ / onDone(正解数): 学ぶ人が最後の1問に答えたときに1度だけ呼ぶ */
   M.sheet = ({ title, items, end, onAnswer = () => {}, onDone = () => {}, kept }) => {
     const paper = h("div.sheet"), score = h("div.score", { "aria-hidden": "true" }), body = h("div.sheet-body"), marks = [];
-    const head = h("div.sheet-head", h("div", h("p.sheet-title", title), h("ol.sheet-dots", items.map(() => h("li")))), score);
+    const head = h("div.sheet-head", h("p.sheet-title", M.phrase(title)), h("ol.sheet-dots", { "aria-label": `全部で${items.length}問` }, items.map((_, i) => h("li", h("span.sr", `${i + 1}問目 まだ`)))), score);
     const next = ui.button("次の問題へ", () => (marks.length < items.length ? show(marks.length) : finish()));
     open = { paper, title, cards: items.map((x) => x.card), marks };
-    const mark = (i, ok) => { marks.push(ok); head.querySelectorAll("li")[i].className = ok ? "ok" : "ng"; onAnswer(ok, i); };
+    const mark = (i, ok) => { marks.push(ok); const li = head.querySelectorAll("li")[i]; li.className = ok ? "ok" : "ng"; li.firstChild.textContent = `${i + 1}問目 ${ok ? "正解" : "不正解"}`; onAnswer(ok, i); };
     const show = (i) => {
       const it = items[i];
       const el = M.question(it.q, { no: i + 1, done: (ok) => {
@@ -135,19 +156,18 @@
         M.store.answer(it.card, ok);
         if (marks.length === items.length) onDone(marks.filter(Boolean).length); // 「結果を見る」を押さずに離れても、解き終えたことは残す
         next.textContent = i + 1 < items.length ? "次の問題へ" : "結果を見る";
-        body.append(h("div.sheet-next", next));
-        const b = next.getBoundingClientRect();
-        if (b.bottom > innerHeight - 80) next.scrollIntoView({ block: "center", behavior: M.calm() ? "auto" : "smooth" });
+        el.querySelector(".q-foot").append(next); // 丸つけと「次へ」は、画面の下に貼り付く
       } });
       put(body, it.from && h("p.q-from", it.from), el);
-      if (paper.isConnected) { paper.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" }); el.querySelector(".q-text").focus({ preventScroll: true }); }
+      if (paper.isConnected) { paper.scrollIntoView({ block: "start", behavior: "instant" }); el.querySelector(".q-text").focus({ preventScroll: true }); }
     };
     const finish = () => {
       const n = marks.filter(Boolean).length;
       put(score, h("span", n), h("small", "/" + items.length));
       score.classList.add("on");
-      put(body, n === items.length && h("div.praise", M.hanamaru(132), h("p", "よくできました")), h("p.sheet-sum", n === items.length ? "全問正解です。" : `${items.length}問中${n}問が正解でした。間違えた問題は、あす以降の復習に出ます。`), end?.(n));
-      paper.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
+      const sum = h("p.sheet-sum", { tabindex: "-1" }, n === items.length ? "全問正解です。" : `${items.length}問中${n}問が正解でした。間違えた問題は、あす以降の復習に出ます。`), live = paper.isConnected;
+      put(body, n === items.length && h("div.praise", M.hanamaru(120), h("p", "よくできました")), sum, end?.(n));
+      if (live) { paper.scrollIntoView({ block: "start", behavior: "instant" }); sum.focus({ preventScroll: true }); }
     };
     paper.append(head, body);
     carried(kept, title, items).forEach((ok, i) => mark(i, ok));

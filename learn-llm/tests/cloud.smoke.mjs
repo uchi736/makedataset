@@ -46,11 +46,18 @@ function seed({ local, stash, SAVE, KEEP }) {
 /** いま出ている問題に答える (ページの中で動く)。答え合わせまで */
 function answer() {
   const box = document.querySelector(".question:not(.settled)"), all = (q) => [...box.querySelectorAll(q)], press = (t) => all("button").find((b) => b.textContent === t)?.click();
+  if (all(".q-part").length) return all(".q-part")[0].click();
   if (all(".option").length) all(".option")[0].click();
   else if (box.querySelector(".sort-row")) all(".sort-row").forEach((r) => r.querySelector(".seg button").click());
   else if (box.querySelector(".order-out")) all(".row .btn.sub").forEach((b) => b.click());
   else box.querySelector("input").value = "1";
   press("答え合わせ");
+}
+
+/** 1章の1節で「さわる」カードの番号と、そのカードのめあての鍵 (ページの中で動く) */
+async function goals() {
+  const s = (await globalThis.Mame.lessonDef("next")).steps[0], i = s.cards.findIndex((c) => c.goals);
+  return { at: i + 1, keys: s.cards[i].goals.map((g) => `${s.id}.${g.id}`) };
 }
 
 const { browser, url, stop } = await launch(), errors = [];
@@ -59,10 +66,10 @@ const box = (p) => p.getByLabel("質問", { exact: true });
 /** 画面が出て、読み込みも終わるまで待つ */
 const ready = (p) => p.waitForFunction(() => document.querySelector(".lesson, .page, .home") && !document.querySelector(".loading"));
 /** n問に答える。last が真なら、最後の問題のあとの「結果を見る」も押す */
-const solve = async (p, n, last = false) => { for (let i = 0; i < n; i++) { await p.evaluate(answer); if (i < n - 1 || last) await p.locator(".sheet-next .btn").click(); } };
+const solve = async (p, n, last = false) => { for (let i = 0; i < n; i++) { await p.evaluate(answer); if (i < n - 1 || last) await p.locator(".q-foot > .btn").click(); } };
 const marks = (p) => p.locator(".sheet-dots li:is(.ok, .ng)").count();
 const talk = (p) => p.locator(".drawer .talk p").allTextContents();
-const go = async (p, hash) => { await p.evaluate((x) => { location.hash = x; }, hash); await p.waitForFunction((x) => document.querySelector(x), hash.endsWith("-test") ? ".exam" : `.dots a[aria-current="step"][href="#${hash}"]`); };
+const go = async (p, hash) => { await p.evaluate((x) => { location.hash = x; }, hash); await p.waitForFunction((x) => document.querySelector(x), hash.endsWith("-test") ? ".exam" : `.deck-steps a[aria-current="step"][href="#${hash}"]`); };
 /** あるファイルを、開けるまで届かなくする。返る関数を呼ぶと届き、そのあとは止めない */
 const hold = async (p, files) => { let open; const gate = new Promise((ok) => (open = ok)); await p.route(files, async (r) => { await gate; r.continue().catch(() => {}); }); return open; };
 /** 時計を ms だけ進めて f を動かす (ページの中で動く) */
@@ -103,7 +110,7 @@ const TESTS = {
     const done = (at) => ({ step: 5, tasks: { "output.pick": 1 }, done: at, score: 4, total: 4, now: 1, at }), saved = { v: 1, at: 5, last: "token", lessons: { next: done(5), token: { step: 2, tasks: {}, done: 0, score: -1, total: 0, now: 2, at: 6 } }, cards: { "next/output": { box: 0, seen: 1, ok: 0, miss: 1, due: 1, at: 5 } } };
     const more = { ...saved, at: 9e15, lessons: { ...saved.lessons, token: done(9e15) } };
     await on("home", { saved }, async (p) => {
-      assert.match(await p.locator(".hero-copy .btn.light").textContent(), /続きから：文章を切り分ける/);
+      assert.match(await p.locator(".hm-go").textContent(), new RegExp("続きから：" + (await p.evaluate(() => Mame.no("token") + "章" + Mame.meta("token").title))));
       assert.match(await p.locator(".progress").textContent(), /1章を終えました/);
       await p.evaluate((d) => T.push(d), more);
       assert.match(await p.locator(".progress").textContent(), /2章を終えました/);
@@ -111,14 +118,14 @@ const TESTS = {
     });
     await on("record", { saved }, async (p) => {
       assert.match(await p.locator("main").textContent(), /保存場所にも写しています/);
-      assert.match(await p.locator(".stats").textContent(), /1\/19/);
+      assert.match(await p.locator(".stats").textContent(), new RegExp("1/" + (await p.evaluate(() => Mame.flat.length))));
     });
     await on("review", { saved }, async (p) => assert.ok(await p.getByRole("button", { name: "1問を解く" }).first().isEnabled()));
-    const task = await on("l-next-1", {}, (p) => p.evaluate(async () => { const s = (await Mame.lessonDef("next")).steps[0]; return `${s.id}.${s.tasks[0].id}`; }));
-    await on("l-next-1", {}, async (p) => {
-      assert.equal(await p.locator(".tasks li.done").count(), 0);
-      await p.evaluate(([d, t]) => T.push({ ...d, lessons: { next: { ...d.lessons.next, tasks: { [t]: 1 } } } }), [saved, task]);
-      assert.equal(await p.locator(".tasks li.done").count(), 1);
+    const { at, keys } = await on("l-next-1", {}, (p) => p.evaluate(goals));
+    await on("l-next-1-" + at, {}, async (p) => {
+      assert.equal(await p.locator(".card-goals li.done").count(), 0);
+      await p.evaluate(([d, t]) => T.push({ ...d, lessons: { next: { ...d.lessons.next, tasks: { [t]: 1 } } } }), [saved, keys[0]]);
+      assert.equal(await p.locator(".card-goals li.done").count(), 1);
     });
   },
   async "記録が届くと、上の帯の「復習」の数も変わる"() {
@@ -140,24 +147,24 @@ const TESTS = {
       await a.evaluate(() => Mame.store.task("embed", "x"));
       for (const p of [a, b]) { await p.reload(); await p.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home")); assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.lesson("embed").tasks, Mame.store.missed()]), [2, { x: 1 }, ["token/count"]]); }
       await b.evaluate(() => Mame.store.reset());
-      await a.waitForFunction(() => document.querySelector(".progress").textContent.includes("読み終えると"), null, { timeout: 5000 });
+      await a.waitForFunction(() => document.querySelector(".progress").textContent.includes("好きな道から"), null, { timeout: 5000 });
       await a.evaluate(() => Mame.store.task("attn", "y"));
       await b.reload(); await b.waitForFunction(() => globalThis.Mame?.store);
       assert.deepEqual(await b.evaluate(() => [Mame.store.done(), Object.keys(Mame.store.state.lessons)]), [0, ["attn"]]);
     });
   },
-  async "ほかのタブで記録を消すと、課題の丸も外れる。開いた要点は閉じない"() {
-    await on("l-next-1", null, async (a) => {
-      const keys = await a.evaluate(async () => { const s = (await Mame.lessonDef("next")).steps[0]; return s.tasks.map((t) => `${s.id}.${t.id}`); });
+  async "ほかのタブで記録を消すと、めあての丸も外れる"() {
+    const { at } = await on("l-next-1", null, (p) => p.evaluate(goals));
+    await on("l-next-1-" + at, null, async (a) => {
+      const { keys } = await a.evaluate(goals);
       await a.evaluate((k) => k.forEach((x) => Mame.store.task("next", x)), keys);
       await a.reload(); await ready(a);
-      assert.deepEqual([await a.locator(".tasks li.done").count(), await a.locator(".point.closed").count()], [keys.length, 0]);
+      assert.equal(await a.locator(".card-goals li.done").count(), keys.length);
       const b = await a.context().newPage();
       await b.goto(url + "#record");
       await b.waitForFunction(() => globalThis.Mame?.store);
       await b.evaluate(() => Mame.store.reset());
-      await a.waitForFunction(() => !document.querySelector(".tasks li.done"), null, { timeout: 5000 });
-      assert.equal(await a.locator(".point.closed").count(), 0);
+      await a.waitForFunction(() => !document.querySelector(".card-goals li.done"), null, { timeout: 5000 });
     });
   },
   async "保存場所に書けない人には、「写しています」と出さない。書ける人には、1度書けてから出す"() {
@@ -332,16 +339,17 @@ const TESTS = {
     assert.equal((await on("l-next-1", {}, (p) => p.evaluate(() => T.snapshot()))).draft, null);
   },
   async "読み直されても、解きかけの答案と打ちかけの文が残る"() {
+    const half = await on("l-next-test", {}, async (p) => { await solve(p, 1, true); return p.evaluate(() => T.snapshot()); });
+    assert.equal(half.sheet.marks.length, 1);
+    await on("l-next-test", { carried: half }, async (p) => assert.equal(await marks(p), 1));
     const carried = await on("l-next-test", {}, async (p) => {
-      await p.locator(".option").first().click();
-      await p.locator(".sheet-next .btn").click();
+      await solve(p, 4, true);
       await p.locator("textarea").first().fill("打ちかけの説明");
       return p.evaluate(() => T.snapshot());
     });
-    assert.equal(carried.sheet.marks.length, 1);
     await on("l-next-test", { carried }, async (p) => {
       assert.equal(await p.locator("textarea").first().inputValue(), "打ちかけの説明");
-      assert.equal(await marks(p), 1);
+      assert.equal(await marks(p), 4);
     });
     const exam = await on("test", {}, async (p) => { await press(p, "20問を始める"); await p.locator(".question").waitFor(); return p.evaluate(() => T.snapshot()); });
     exam.sheet.marks = [true, false];
@@ -349,8 +357,7 @@ const TESTS = {
   },
   async "ふつうの読み直しでも、解きかけの答案、打ちかけの文、質問のやり取りが残る"() {
     await on("l-next-test", {}, async (p) => {
-      await p.locator(".option").first().click();
-      await p.locator(".sheet-next .btn").click();
+      await solve(p, 4, true);
       await p.locator("textarea").first().fill("打ちかけの説明");
       await press(p, "質問する");
       await box(p).fill("一片とは何ですか");
@@ -360,22 +367,23 @@ const TESTS = {
       await p.reload();
       await box(p).waitFor();
       assert.deepEqual([await p.locator("textarea").first().inputValue(), await box(p).inputValue()], ["打ちかけの説明", "では、語彙とは"]);
-      assert.deepEqual([await marks(p), await p.locator(".talk p").count()], [1, 2]);
+      assert.deepEqual([await marks(p), await p.locator(".talk p").count()], [4, 2]);
     });
     // 新しい版が裏で開いたあとに、古い版が写しを置いて消える順番でも受け取る
-    const before = await on("l-next-test", {}, async (p) => { await p.locator("textarea").first().fill("古い版で書いた文"); return p.evaluate(() => T.snapshot()); });
+    const before = await on("l-next-test", {}, async (p) => { await solve(p, 4, true); await p.locator("textarea").first().fill("古い版で書いた文"); return p.evaluate(() => T.snapshot()); });
     await on("l-next-test", null, async (p) => {
       await p.evaluate(([k, d]) => { const f = document.body.appendChild(document.createElement("iframe")); f.contentWindow.sessionStorage.setItem(k, JSON.stringify(d)); }, [KEEP, before]);
       await p.waitForFunction(() => document.querySelector("textarea")?.value === "古い版で書いた文", null, { timeout: 5000 });
     });
     // 別の画面へ移ってから読み直したときは、前の画面のものを持ち込まない
     await on("l-next-test", null, async (p) => {
+      await solve(p, 4, true);
       await p.locator("textarea").first().fill("打ちかけの説明");
       await p.evaluate(() => { location.hash = "l-token-test"; });
-      await p.waitForFunction(() => document.title.startsWith("文章を切り分ける"));
-      await p.reload();
-      await p.locator("textarea").first().waitFor();
-      await p.waitForTimeout(500);
+      await p.waitForFunction(() => document.title.startsWith(Mame.meta("token").title));
+      await p.reload(); await ready(p);
+      await solve(p, 4, true);
+      await p.waitForTimeout(300);
       assert.equal(await p.locator("textarea").first().inputValue(), "");
     });
   },
@@ -418,7 +426,7 @@ const TESTS = {
       assert.deepEqual(await seen(), [1, 4], "最後の問題に答えた時点で、章は終了になる");
       await p.reload(); await ready(p);
       await p.locator(".score.on").waitFor();
-      assert.deepEqual([await marks(p), await seen(), await p.locator(".points").evaluate((e) => e.open)], [4, [1, 4], true]);
+      assert.deepEqual([await marks(p), await seen(), await p.locator(".end-points li").count() > 0], [4, [1, 4], true]);
       // 結果の画面で読み直しても同じ。答案を戻しただけでは記録に触らないので、消した記録は戻らない
       await p.evaluate(() => Mame.store.reset());
       await p.reload(); await ready(p);
@@ -436,18 +444,19 @@ const TESTS = {
       await p.locator(".question").waitFor();
       await solve(p, 20, true);
       const look = async () => [await p.locator(".score").textContent(), await p.locator(".bar-note").allTextContents()], before = await look();
-      assert.equal(before[1].length, 4);
+      assert.equal(before[1].length, await p.evaluate(() => Mame.course.length));
       await p.reload(); await ready(p);
       await p.locator(".score.on").waitFor();
       assert.deepEqual(await look(), before);
     });
   },
   async "読み直しが終わる前にもう一度読み直しても、答案と打ちかけの文が残る"() {
-    const look = async (p) => [await marks(p), await p.locator("textarea").first().inputValue()];
+    // 一度解き終えて説明を書き、「もう一度解く」で2問目まで進んだところ。答案と説明の両方が、途中のまま残っている
+    const half = async (p) => { await solve(p, 4, true); await p.locator("textarea").first().fill("打ちかけの説明"); await press(p, "もう一度解く"); await p.locator(".question").waitFor(); await solve(p, 2, true); };
+    const look = async (p) => { const n = await marks(p); await solve(p, 2, true); return [n, await p.locator("textarea").first().inputValue()]; };
     // 章のファイルが遅くて、画面が開ききる前に読み直す
     await on("l-next-test", null, async (p) => {
-      await solve(p, 2, true);
-      await p.locator("textarea").first().fill("打ちかけの説明");
+      await half(p);
       const open = await hold(p, /lessons\/next\.js/);
       await p.reload({ waitUntil: "commit" });
       await p.waitForFunction((k) => globalThis.Mame?.rerender && sessionStorage.getItem(k) === null, KEEP); // 写しは受け取ったが、まだ戻せていない
@@ -461,8 +470,7 @@ const TESTS = {
     for (const again of [(p) => p.reload(), (p) => press(p, "もう一度開く")])
       await on("l-next-test", null, async (p) => {
         let cut = true;
-        await solve(p, 2, true);
-        await p.locator("textarea").first().fill("打ちかけの説明");
+        await half(p);
         await p.route(/lessons\/next\.js/, (r) => (cut ? r.abort() : r.continue()));
         await p.reload();
         await p.getByText("読み込めませんでした").first().waitFor();
@@ -475,17 +483,17 @@ const TESTS = {
   },
   async "次の章を待つあいだに読み直しても、前の画面の文を次の章へ持ち込まない"() {
     await on("l-next-test", null, async (p) => {
+      await solve(p, 4, true);
       await p.locator("textarea").first().fill("1章で書いた説明");
       const open = await hold(p, /lessons\/token\.js/);
-      await p.locator("a.next-lesson").click();
+      await p.locator('.end-ways a[href="#l-token"]').click();
       await p.waitForFunction(() => location.hash === "#l-token"); // # は変わったが、画面はまだ1章のテスト
       assert.equal(await p.locator(".exam").count(), 1);
       await p.reload({ waitUntil: "commit" });
       open();
-      await p.locator(".lab .field").first().waitFor();
-      await ready(p);
+      await p.locator(".deck-stage[data-ready]").waitFor();
       await p.waitForTimeout(400);
-      assert.notEqual(await p.locator("#app textarea, #app .field input").first().inputValue(), "1章で書いた説明");
+      assert.ok(!(await p.locator("#app textarea, #app .field input").evaluateAll((l) => l.map((e) => e.value))).includes("1章で書いた説明"));
       assert.deepEqual(await p.evaluate(() => Mame.store.lesson("token").tasks), {});
     });
   },
@@ -549,19 +557,21 @@ const TESTS = {
   },
   async "読み直したあと、自分で画面を送ったら引き戻さない。触らなければ、読んでいた位置へ戻る"() {
     for (const touch of [true, false])
-      await on("l-token-2", null, async (p) => {
+      await on("words", null, async (p) => {
         await p.mouse.move(195, 400);
         await p.mouse.wheel(0, 600);
         await p.waitForFunction(() => scrollY > 500);
         await p.waitForTimeout(200);
-        const read = await p.evaluate(() => scrollY), open = await hold(p, /data\/w-/);
+        const read = await p.evaluate(() => scrollY);
+        // 読み込みの印を1つ置いて、「まだ読み込み中の画面」にする。印を外すと、位置を戻す処理が進む
+        await p.addInitScript(() => addEventListener("DOMContentLoaded", () => { const at = setInterval(() => { const page = document.querySelector("#app .page"); if (!page) return; clearInterval(at); page.append(Object.assign(document.createElement("i"), { className: "loading", id: "試験の印" })); }, 1); }));
+        const open = () => p.evaluate(() => document.getElementById("試験の印").remove());
         await p.reload({ waitUntil: "commit" });
-        await p.locator(".lab .loading").waitFor();
+        await p.locator("#試験の印").waitFor({ state: "attached" });
         await p.waitForTimeout(200);
         if (touch) { await p.mouse.wheel(0, 250); await p.waitForFunction(() => scrollY > 150); await p.waitForTimeout(300); }
         const sent = await p.evaluate(() => scrollY);
-        open();
-        await ready(p);
+        await open();
         await p.waitForTimeout(500);
         const now = await p.evaluate(() => scrollY);
         assert.ok(Math.abs(now - (touch ? sent : read)) < 120, `${touch ? "送った" : "触らない"}: 読み直す前 ${read}・読み込みの前 ${sent}・あと ${now}`);
@@ -607,19 +617,19 @@ const TESTS = {
     await on("l-next-test", null, async (p) => {
       await solve(p, 4, true);
       await p.locator("textarea").first().fill("自分の説明");
+      const again = async () => { await p.locator(".question").waitFor(); assert.equal(await marks(p), 0); await solve(p, 4, true); assert.equal(await p.locator("textarea").first().inputValue(), "自分の説明"); };
       await press(p, "もう一度解く");
-      await p.locator(".question").waitFor();
-      assert.deepEqual([await marks(p), await p.locator("textarea").first().inputValue()], [0, "自分の説明"]);
+      await again();
       await go(p, "l-next-1");
       await go(p, "l-next-test");
-      assert.equal(await p.locator("textarea").first().inputValue(), "自分の説明");
+      await again();
     });
   },
 
   /* ---------------------------------------------- そのほか */
   async "隠れている所を、見える所まで画面を送れる"() {
-    await on("l-next-1", null, async (p) => {
-      const [before, after, seen] = await p.evaluate(async () => { const el = document.querySelector(".point"), y = scrollY; await Mame.show(el); return [y, scrollY, el.getBoundingClientRect().bottom <= innerHeight + 1]; });
+    await on("words", null, async (p) => {
+      const [before, after, seen] = await p.evaluate(async () => { const el = document.querySelectorAll(".words > div")[9], y = scrollY; await Mame.show(el); return [y, scrollY, el.getBoundingClientRect().bottom <= innerHeight + 1]; });
       assert.ok(before === 0 && after > 0 && seen, `${before} → ${after}`);
     }, { view: { width: 390, height: 600 }, calm: true });
   },

@@ -24,7 +24,7 @@
   };
 
   M.pages.play = async (_, scr) => {
-    const { signal } = scr, tok = M.tok, desk = h("div.paper.play"), log = h("div.stack");
+    const { signal } = scr, tok = M.tok, desk = h("div.stage-sheet.play"), log = h("div.stack.play-log"), logs = h("section.page-body", { hidden: true }, h("h2", "これまでの結果"), log);
     // 選んだモデルは、読み直しても引き継ぐ。欄の文だけが戻ると、「続きを書く」ための書き出しが「質問」の欄に入ってしまう
     let kind = MODELS.find((m) => m.v === scr.kept?.more?.model) || MODELS[0], ctl = null;
     scr.more = () => ({ model: kind.v });
@@ -36,13 +36,13 @@
     const out = h("p.out", { "data-empty": "ここに、豆LLMの答えが出ます", "aria-live": "polite" }), go = ui.button("書かせる", () => (ctl ? ctl.abort() : write())), inside = h("div");
 
     const wrap = () => (kind.ask ? (doc.value.trim() ? "〔資料〕" + doc.value.trim() : "") + "〔問〕" + text.value.trim() + "〔答〕" : text.value);
-    /** 窓に入る分だけを、後ろから取る。答えを書く場所を ROOM 片あけておく */
+    /** コンテキストウィンドウに入る分だけを、後ろから取る。答えを書く場所を ROOM トークンあけておく */
     const fit = (src) => { const all = tok.encode(src), max = WINDOW - ROOM; return { ids: [tok.bos, ...all.slice(-max)], lost: Math.max(0, all.length - max) }; };
     const warn = () => {
       const bad = [...new Set([...tok.unknown(wrap())])], { lost } = fit(wrap());
       put(alert,
         bad.length > 0 && h("span", `豆LLMの語彙にない文字があります：${bad.slice(0, 12).join(" ")}。知らない字を表す印〔未知〕に置きかわります。`),
-        lost > 0 && h("span", `長すぎるので、はじめの${lost}片は窓に入りません。`));
+        lost > 0 && h("span", `長すぎるので、はじめの${lost}トークンは、コンテキストウィンドウに入りません。`));
     };
     /** 書きかけを止めて、画面を空にする。止められた側の書き手は、あとから画面に触らない */
     const clear = () => { ctl?.abort(); ctl = null; go.textContent = "書かせる"; put(out); put(inside); };
@@ -69,6 +69,7 @@
         if (signal.aborted || ctl !== me) return;
         log.prepend(h("div", h("p.note", `${used.t} / 温度${fmt.fixed(T, 1)} / top-p ${fmt.fixed(P, 2)}`), h("p", src.replace(/〔資料〕/, "資料：").replace(/〔問〕/, "\n問：").replace(/〔答〕/, "\n答：").trim() + " ", h("b", tok.decode(made.filter((i) => i !== tok.eos))))));
         while (log.children.length > 8) log.lastChild.remove();
+        logs.hidden = false;
         const all = [...ids, ...made].slice(0, WINDOW);
         if (all.length > 1) put(inside, peek(model, all));
       } catch (e) { console.error(e); if (ctl === me) put(out, "モデルを読み込めませんでした。もう一度押してください。"); }
@@ -90,13 +91,13 @@
         put(lens, ui.table(["", "1位", "2位", "3位"], run.resid.map((x, l) => { const q = M.top(M.softmax(m.unembed(x[at])), 3); return [l ? `${l}層目のあと` : "層に入る前", ...q.map(({ id, p: v }) => `${tok.vocab[id]} ${fmt.pct(v, 0)}`)]; })));
       };
       paint();
-      return h("section.stack", h("h3", "中をのぞく"), h("p.note", "調べたい一片を押してください。その位置での計算が、下に出ます。"), chips,
-        h("div.split", h("div.group", h("h4", "次の一片の予想"), bars.el, said), h("div.group", h("h4", "層ごとの途中の予想"), h("div.scroll", lens))),
-        h("div.group", h("h4", "前のどこを見ていたか（注意の重み）"), ui.row(ui.seg({ label: "層", options: Array.from({ length: m.cfg.layers }, (_, i) => ({ v: i, t: i + 1 })), value: layer, onChange: (v) => { layer = v; paint(); } }), ui.seg({ label: "頭（ヘッド）", options: Array.from({ length: m.cfg.heads }, (_, i) => ({ v: i, t: i + 1 })), value: head, onChange: (v) => { head = v; paint(); } })), seen));
+      return h("section.stack", h("h3", "中をのぞく"), h("p.note", "調べたいトークンを押すと、その位置での計算が出ます。"), h("div.play-chips", chips),
+        h("div.split", h("div.group", h("h4", "次のトークンの予想"), bars.el, said), h("div.group", h("h4", "層ごとの途中の予想"), h("div.scroll", lens))),
+        h("div.group", h("h4", "前のどこを見ていたか（注意の重み）"), ui.row(ui.seg({ label: "層", options: Array.from({ length: m.cfg.layers }, (_, i) => ({ v: i, t: i + 1 })), value: layer, onChange: (v) => { layer = v; paint(); } }), ui.seg({ label: "ヘッド", options: Array.from({ length: m.cfg.heads }, (_, i) => ({ v: i, t: i + 1 })), value: head, onChange: (v) => { head = v; paint(); } })), seen));
     }
 
-    put(desk, h("div.lab", h("div.play-top", h("div.stack", pick.el, doc.el, text.el, alert, tries), h("div.stack", out, ui.row(temp, topP), h("div.row", go))), inside));
+    put(desk, h("div.lab", h("div.play-top", h("div.stack", pick.el, text.el, alert, h("div.row", go), out), h("div.stack", h("p.note", "たとえば"), tries, doc.el, ui.row(temp, topP))), inside));
     setup();
-    return h("div.page", M.topBar("play"), h("main", h("div.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, "実験台"), h("p", "豆LLMに自由に書かせてみる場所です。知っているのは「豆の村」の16人（太郎、花子、健太、美咲、大輔、直子、五郎、千代、次郎、和子、一郎、幸子、正男、洋子、勇太、静香）と、短いお話だけです。"))), h("div.page-desk", desk), h("div.page-body", h("h2", "これまでの結果"), log)));
+    return h("div.page", M.topBar("play"), h("main", h("div.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, "実験台"), h("p", "豆LLMに、自由に書かせる場所です。知っているのは「豆の村」の16人と、短いお話だけです。"), h("details.more", h("summary", h("b", "豆の村の16人")), h("p", "太郎、花子、健太、美咲、大輔、直子、五郎、千代、次郎、和子、一郎、幸子、正男、洋子、勇太、静香。それぞれに、仕事・飼っている動物・好きな食べ物・住んでいる所などが決まっています。")))), h("div.page-desk", desk), logs));
   };
 })((globalThis.Mame ??= {}));

@@ -1,6 +1,7 @@
 // 使い方: node learn-llm/tests/ui.smoke.mjs [章のid,章のid…]
 // Playwright があるときに、全章の全画面を本物のブラウザーで開き、誤りと横はみ出しがないことを確かめる。
-// 節では、予想の選択肢、実験の主なボタン、用語を1つずつ押し、押したあとに誤りが出ないかも見る。復習の画面では、答案を出してみる。
+// 節では、用語の印と、もとの形の実験のボタンを押し、押したあとに誤りが出ないかも見る。復習の画面では、答案を出してみる。
+// 新しい形の節のカードとめあては、walk.mjs が1枚ずつ確かめる。
 // 確認テストは、広い画面では全問正解、狭い画面では全問不正解になるように解き、点数が合うかも見る。
 import { launch } from "./page.mjs";
 
@@ -13,7 +14,8 @@ async function solve({ id, right }) {
   const press = (r, t) => all("button", r).find((b) => b.textContent === t)?.click();
   for (const q of def.quiz) {
     const box = document.querySelector(".question");
-    if (q.type === "order") {
+    if (q.type === "tap") all(".q-part", box)[q.parts.findIndex((o) => !!o.ok === right)].click();
+    else if (q.type === "order") {
       for (const t of right ? q.items : [...q.items].reverse()) press(box, t);
     } else if (q.type === "sort") {
       for (const row of all(".sort-row", box)) {
@@ -30,18 +32,20 @@ async function solve({ id, right }) {
       for (const b of q.type === "multi" ? hit : hit.slice(0, 1)) b.click();
     }
     press(box, "答え合わせ");
-    document.querySelector(".sheet-next .btn")?.click();
+    document.querySelector(".q-foot > .btn")?.click();
   }
   return { got: +document.querySelector(".score span")?.textContent, want: right ? def.quiz.length : 0 };
 }
 
-/** 開いている節で、予想の選択肢、実験の主なボタン、用語を1つずつ押す (ページの中で動く)。押せたかどうかを返す */
+/** 開いている節で、押せるものを1つずつ押す (ページの中で動く)。もとの形の節では、実験の予想とボタン。どの節でも、用語の印。
+    新しい形の節のカードとめあては、walk.mjs が1枚ずつ確かめる */
 async function poke() {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), live = (q) => [...document.querySelectorAll(q)].find((b) => !b.disabled && b.offsetParent && (q.includes("guess") || !b.closest(".guess")));
-  const guess = live(".lab .guess .btn"), main = live(".lab .btn.main") || live(".lab button"), term = live("[data-term]");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = (b) => !b.disabled && b.offsetParent;
+  const lab = document.querySelector("#app .lab"), guess = lab && [...lab.querySelectorAll(".guess .btn")].find(shown);
   guess?.click();
-  main?.click();
-  await wait(120);
+  // 実験のボタンは、出ているものを全部押す。押すと消えるものもあるので、毎回確かめる
+  for (const b of lab ? [...lab.querySelectorAll("button")].filter((x) => !x.closest(".guess, .term")).slice(0, 12) : []) if (b.isConnected && shown(b)) { b.click(); await wait(30); }
+  const term = [...document.querySelectorAll("#app [data-term]")].find(shown);
   let pop = true;
   if (term) {
     term.click();
@@ -70,14 +74,15 @@ try {
   await probe.goto(url);
   const ids = process.argv[2] ? process.argv[2].split(",") : ["home", "play", "words", "review", "record", "test", ...(await probe.evaluate(() => Mame.flat.map((l) => l.id)))];
   await probe.close();
-  await Promise.all(VIEWS.map(async ({ scheme, ...viewport }) => {
+  // 1つの大きさにつき、窓を2つ開いて手分けする
+  await Promise.all(VIEWS.flatMap((v) => { const rest = ids.slice(); return [[v, rest], [v, rest]]; }).map(async ([{ scheme, ...viewport }, rest]) => {
     const ctx = await browser.newContext({ viewport, colorScheme: scheme }), p = await ctx.newPage();
     let at = "";
     const say = (t) => bad.push(`${at} ${viewport.width}px: ${t}`);
     p.on("pageerror", (e) => say("例外 " + e.message));
     p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) say(`${m.type()} ${m.text().slice(0, 200)}`); });
     await p.goto(url);
-    for (const id of ids) {
+    for (let id; (id = rest.shift()); ) {
       const lesson = await p.evaluate((x) => (Mame.meta(x) ? Mame.lessonDef(x).then((d) => d?.steps.length ?? 0, () => 0) : -1), id);
       if (lesson === 0) { at = id; say("章のファイルを読み込めない"); continue; }
       for (const k of lesson < 0 ? [id === "home" ? "" : id] : [...Array.from({ length: lesson }, (_, i) => `l-${id}-${i + 1}`), `l-${id}-test`]) {
