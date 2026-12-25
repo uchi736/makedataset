@@ -37,6 +37,15 @@
       el.classList.add("settled");
       done(ok);
       if (mine) verdict.focus({ preventScroll: true });
+      reveal();
+    };
+    /** 正解と自分の答えを、貼り付いた帯の上へ送り出す。入りきらないときは、上のほうを見せる */
+    const reveal = async () => {
+      await M.frame(); // 帯に「次へ」が付いて、高さが決まってから測る
+      const foot = el.querySelector(".q-foot"), at = [...el.querySelectorAll(".right, .picked, .wrong")].map((e) => e.getBoundingClientRect());
+      if (!at.length || getComputedStyle(foot).position !== "sticky") return;
+      const under = Math.max(...at.map((b) => b.bottom)) - foot.getBoundingClientRect().top + 12, room = Math.min(...at.map((b) => b.top)) - (document.querySelector(".deck-top")?.getBoundingClientRect().bottom || 0) - 14;
+      if (under > 0 && room > 0) scrollBy({ top: Math.min(under, room), behavior: M.calm() ? "auto" : "smooth" });
     };
     const tag = (right, mine) => [right && h("span.option-tag.right", "正解"), mine && h("span.option-tag", "あなたの答え")];
     let body;

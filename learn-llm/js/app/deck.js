@@ -245,7 +245,7 @@
         step.old && h("div.prose", { html: M.rich(step.point) }),
         c.big && h("p.got-row", h("b", "大きなモデルでは", h("span.got-tag", { class: c.big.as }, h("i"), BIG[c.big.as])), h("span", { html: M.rich(c.big.t) })),
         c.work && h("p.got-row", h("b", "仕事では"), h("span", { html: M.rich(c.work) })),
-        step.more && h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf("もう一歩：" + step.more.title, h("div.prose", { html: M.rich(step.more.html) })) }, "もう一歩：" + step.more.title),
+        step.more && h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf("もう一歩：" + step.more.title, h("div.prose", { html: M.rich(/^\s*<(p|ul|ol|table|div)\b/.test(step.more.html) ? step.more.html : `<p>${step.more.html}</p>`) })) }, "もう一歩：" + step.more.title),
       ]);
     };
 

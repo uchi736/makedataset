@@ -335,6 +335,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-kind .deep { padding: 0 7px; border: 1.3px solid var(--pencil2); border-radius: var(--wob-s); font: 600 var(--fs-tick)/1.5 var(--head); }
 .deck[data-kind="got"] .card-kind { color: var(--shu-ink); }
 .deck[data-kind="got"] .card-kind .f-icon { stroke: var(--shu); stroke-width: 2.6; }
+.card-kind > :not(.card-mine) { flex: none; white-space: nowrap; }
 .card-mine:empty { display: none; }
 .card-mine { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .card-mine i { font-style: normal; font-weight: 700; color: var(--ai); }
@@ -355,7 +356,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-goals li.done { color: var(--ink); }
 .card-goals li.done path { stroke-dashoffset: 0; transition: stroke-dashoffset .55s var(--ease); }
 .card-goals li.done circle { opacity: 0; }
-.card-goals b { margin-left: .2em; font: 700 var(--fs-tick)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.card-goals b { margin-left: .2em; white-space: nowrap; font: 700 var(--fs-tick)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .card-goals b:empty { display: none; }
 /* 結果の一文: 本物の値を入れる。b はモデルが返した値 (朱)、i は学ぶ人が動かしたもの (藍) */
 .card-result { display: grid; gap: 4px; padding: 1px 0 1px 11px; border-left: 3px solid var(--pencil2); font-size: var(--fs-body); line-height: 1.66; }
