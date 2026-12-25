@@ -74,7 +74,10 @@
   /** 間違えた問題が属する章への案内 */
   function reread(cards) {
     const ids = [...new Set(cards.map((c) => c.split("/")[0]))];
-    return ids.length > 0 && h("div.stack", h("p", "読み直すとよい章"), h("ul", ids.map((id) => h("li", h("a", { href: "#l-" + id + "-1" }, `${M.no(id)}章 ${M.meta(id).title}`)))));
+    // 間違いの多い章から。札で出すのは4章まで
+    const n = (id) => cards.filter((c) => c.startsWith(id + "/")).length, link = (id) => h("a", { href: "#l-" + id + "-1" }, `${M.no(id)}章 ${M.meta(id).title}`);
+    ids.sort((a, b) => n(b) - n(a) || M.no(a) - M.no(b));
+    return ids.length > 0 && h("section.home.again", h("h2", "読み直すとよい章"), h("ol.entries", ids.slice(0, 4).map((id) => M.entry(M.meta(id)))), ids.length > 4 && h("p.note", "ほかに、", ids.slice(4).map((id, i) => [i ? "、" : "", link(id)])));
   }
 
   M.pages.test = (_, { signal, kept }) => {
@@ -94,17 +97,13 @@
       if (!items.length) items = await collect(await choose());
       if (signal.aborted) return; // 待つあいだに、ほかの画面へ移った
       if (!items.length) return put(stage, h("p", "出せる問題がありませんでした。"));
-      const good = M.course.map(() => [0, 0]), wrong = [];
-      put(stage, M.sheet({ title: "総合テスト", items, kept: before, onAnswer: (ok, i) => { const id = items[i].card.split("/")[0], p = M.flat.find((l) => l.id === id).part; good[p][1]++; if (ok) good[p][0]++; else wrong.push(items[i].card); }, end: () => {
-        const bars = ui.bars({ color: "ai", show: (v) => Math.round(v * 100) + "%", label: "部ごとの正答率" });
-        bars.el.classList.add("wide-names");
-        bars.update(M.course.map((p, i) => ({ label: p.title, value: good[i][1] ? good[i][0] / good[i][1] : 0, note: `${good[i][1]}問中${good[i][0]}問` })), { max: 1 });
-        return h("div.stack", bars.el, reread(wrong), h("div", ui.button("別の20問に挑む", () => M.rerender(), { kind: "sub" })));
-      } }));
+      const got = {}, wrong = []; // got: 章の id → 正否の並び
+      put(stage, M.sheet({ title: "総合テスト", items, kept: before, onAnswer: (ok, i) => { (got[items[i].card.split("/")[0]] ??= []).push(ok); if (!ok) wrong.push(items[i].card); },
+        end: () => h("div.stack", M.roadMap(got), reread(wrong), h("div", M.fig.push("別の20問に挑む", () => M.rerender(), { quiet: true, icon: "replay" }))) }));
       stage.scrollIntoView({ block: "start", behavior: M.calm() ? "auto" : "smooth" });
     };
-    put(stage, h("div", M.fig.push("20問を始める", () => begin(), { fill: true })));
+    put(stage, M.roadMap(), h("div", M.fig.push("20問を始める", () => begin(), { fill: true })));
     if (old) begin(old);
-    return M.frameOf("", "総合テスト", "どの章からも出る20問です。最後に、読み直すとよい章が分かります。", stage);
+    return M.frameOf("", "総合テスト", "どの章からも出る20問です。解き終えると、読み直すとよい章が分かります。", stage);
   };
 })((globalThis.Mame ??= {}));

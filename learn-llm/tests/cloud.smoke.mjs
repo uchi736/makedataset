@@ -438,12 +438,12 @@ const TESTS = {
       assert.equal(await marks(p), 0);
     });
   },
-  async "総合テストを解き終えてから読み直しても、点と部ごとの正答率が残る"() {
+  async "総合テストを解き終えてから読み直しても、点と部ごとの正答が残る"() {
     await on("test", null, async (p) => {
       await press(p, "20問を始める");
       await p.locator(".question").waitFor();
       await solve(p, 20, true);
-      const look = async () => [await p.locator(".score").textContent(), await p.locator(".bar-note").allTextContents()], before = await look();
+      const look = async () => [await p.locator(".score").textContent(), await p.locator(".road.marks small").allTextContents()], before = await look();
       assert.equal(before[1].length, await p.evaluate(() => Mame.course.length));
       await p.reload(); await ready(p);
       await p.locator(".score.on").waitFor();

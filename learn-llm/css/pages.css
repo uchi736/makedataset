@@ -30,7 +30,7 @@
 .road { display: grid; grid-template-columns: minmax(0, 1fr); container: road / inline-size; }
 .road-line { display: grid; grid-template-columns: 6.1em minmax(0, 1fr); align-items: center; gap: 4px; min-height: 46px; color: inherit; text-decoration: none; }
 .road-line b { font: 600 17px/1.3 var(--head); }
-.road-line:hover b { color: var(--ai); }
+a.road-line:hover > b { color: var(--ai); }
 .road-stops { position: relative; display: flex; gap: clamp(3px, 1.2vw, 14px); align-items: center; align-self: stretch; padding-left: 38px; }
 /* 幹と枝。1行目の1章から下へ伸び、行ごとに右へ折れる */
 .road-stops::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 50%; width: 24px; border: solid var(--pencil2); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
@@ -43,6 +43,13 @@
 .road-stops i + i::before { content: ""; position: absolute; right: 100%; width: clamp(3px, 1.2vw, 14px); border-top: 2px solid var(--pencil2); }
 .road-stops .done b { background: var(--shu); border-color: var(--shu); color: var(--on-ai); }
 .road-stops .now b { border: 2px dashed var(--shu); }
+/* 総合テストの成績。間違えた章には、鉛筆で斜めの線 */
+.road.marks { max-width: 760px; }
+.road-line b small { display: block; font: 400 var(--fs-tick)/1.3 var(--text); color: var(--ink2); }
+.road-stops .ng b { border: 2.4px solid var(--pencil); background: linear-gradient(-45deg, transparent 46%, var(--pencil2) 46% 54%, transparent 54%) var(--sheet); font-weight: 700; }
+.again { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.again h2 { font: 600 var(--fs-lead)/1.4 var(--head); }
+@media (min-width: 1000px) { .again .entries { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .road-stops .here b { border: 3px solid var(--ai); color: var(--ai); font-weight: 700; }
 
 /* 章の札 */
@@ -95,6 +102,13 @@
   .home .entry-q { font-size: var(--fs-note); line-height: 1.6; }
   .entry-foot { justify-content: space-between; }
   .entry-words { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; color: var(--ink2); }
+  /* 1枚だけの部は、横に広い札にする */
+  .hm-toc .entries li:only-child { grid-column: span 2; }
+  .hm-toc .entries li:only-child .entry { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 4px 8px; padding: 0; align-content: start; }
+  .hm-toc .entries li:only-child .entry-fig { grid-row: 1 / -1; border-bottom: 0; border-right: 1.2px solid var(--line); }
+  .hm-toc .entries li:only-child h3 { font-size: 22px; padding-top: 14px; }
+  .hm-toc .entries li:only-child h3 b { line-height: 1.85; }
+  .hm-toc .entries li:only-child .entry-foot { padding-bottom: 12px; }
   .hm-links { grid-template-columns: 1fr 1fr; }
   .road-line { grid-template-columns: 7.4em minmax(0, 1fr); }
   .road-stops i, .road-stops i b { flex-basis: 34px; }
@@ -145,6 +159,9 @@
 .sheet-head { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1.6px solid var(--pencil); }
 .sheet-title { font: 600 var(--fs-lead)/1.4 var(--head); margin-right: auto; }
 .sheet-dots { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
+/* 問題が多いときは、丸つけの列を、題の下の1行にする */
+.sheet-head.many { flex-wrap: wrap; row-gap: 6px; padding-bottom: 8px; }
+.sheet-head.many .sheet-dots { order: 3; flex: 1 0 100%; justify-content: start; }
 .sheet-dots li { width: 18px; height: 18px; border: 1.5px solid var(--pencil2); border-radius: 50%; }
 .sheet-dots .ok { border: 4px solid var(--shu); }
 .sheet-dots .ng { border: 0; border-radius: 0; background: linear-gradient(45deg, transparent 43%, var(--pencil) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--pencil) 43% 57%, transparent 57%); }

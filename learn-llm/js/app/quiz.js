@@ -145,7 +145,7 @@
       onAnswer(正否, 番号): 引き継いだ分も含めて、1問ごとに呼ぶ / onDone(正解数): 学ぶ人が最後の1問に答えたときに1度だけ呼ぶ */
   M.sheet = ({ title, items, end, onAnswer = () => {}, onDone = () => {}, kept }) => {
     const paper = h("div.sheet"), score = h("div.score", { "aria-hidden": "true" }), body = h("div.sheet-body"), marks = [];
-    const head = h("div.sheet-head", h("p.sheet-title", M.phrase(title)), h("ol.sheet-dots", { "aria-label": `全部で${items.length}問` }, items.map((_, i) => h("li", h("span.sr", `${i + 1}問目 まだ`)))), score);
+    const head = h("div.sheet-head", { class: items.length > 8 ? "many" : null }, h("p.sheet-title", M.phrase(title)), h("ol.sheet-dots", { "aria-label": `全部で${items.length}問` }, items.map((_, i) => h("li", h("span.sr", `${i + 1}問目 まだ`)))), score);
     const next = ui.button("次の問題へ", () => (marks.length < items.length ? show(marks.length) : finish()));
     open = { paper, title, cards: items.map((x) => x.card), marks };
     const mark = (i, ok) => { marks.push(ok); const li = head.querySelectorAll("li")[i]; li.className = ok ? "ok" : "ng"; li.firstChild.textContent = `${i + 1}問目 ${ok ? "正解" : "不正解"}`; onAnswer(ok, i); };

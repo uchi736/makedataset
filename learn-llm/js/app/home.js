@@ -41,15 +41,22 @@
 
   /* ------------------------------------------------ 道すじ (進み具合も兼ねる) */
 
+  const stops = (p, stop) => h("span.road-stops", { style: { "--n": p.lessons.length } }, p.lessons.map(stop));
   /** 1章から、3つの道に分かれる図。止まるところが章。終えた章は朱で塗る */
   M.road = () => {
     const here = M.openLesson()?.id;
     const stop = (l) => { const r = store.lesson(l.id); return h("i", { class: r.done ? "done" : l.id === here ? "here" : r.at ? "now" : null }, h("b", M.no(l.id)), h("span", l.words[0])); };
     return h("nav.road", { "aria-label": "道すじ" }, M.course.map((p, i) => {
       const done = p.lessons.filter((l) => store.lesson(l.id).done).length;
-      return h("a.road-line", { href: `#toc-${i + 1}`, "aria-label": `${p.title}。${p.lessons.length}章のうち${done}章が終わりました` }, h("b", p.title), h("span.road-stops", { style: { "--n": p.lessons.length } }, p.lessons.map(stop)));
+      return h("a.road-line", { href: `#toc-${i + 1}`, "aria-label": `${p.title}。${p.lessons.length}章のうち${done}章が終わりました` }, h("b", p.title), stops(p, stop));
     }));
   };
+  /** 総合テストの見取り図。marks: 章の id → 正否の並び。正解の章は朱で塗り、間違えた章には斜めの線を引く。まだの章は、白い丸のまま */
+  M.roadMap = (marks = {}) => h("div.road.marks", M.course.map((p) => {
+    const all = p.lessons.flatMap((l) => marks[l.id] || []), ok = all.filter(Boolean).length, ng = p.lessons.filter((l) => marks[l.id]?.includes(false));
+    return h("div.road-line", h("b", p.title, all.length > 0 && h("small", `${all.length}問中${ok}問`), ng.length > 0 && h("span.sr", `間違えた章は${ng.map((l) => M.no(l.id) + "章").join("、")}`)),
+      stops(p, (l) => h("i", { "aria-hidden": "true", class: marks[l.id] ? (ng.includes(l) ? "ng" : "done") : null }, h("b", M.no(l.id)), h("span", l.words[0]))));
+  }));
   const progress = () => {
     const n = store.done(), all = M.flat.length, rest = M.flat.filter((l) => !store.lesson(l.id).done);
     return h("section.hm-road", { "aria-label": "進み具合" },
