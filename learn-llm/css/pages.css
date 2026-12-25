@@ -219,6 +219,8 @@ a.road-line:hover > b { color: var(--ai); }
 /* 丸つけと「次へ」は、画面の下に貼り付く。答えたところと、結果が、同じ画面に見える */
 .q-foot { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .question.settled .q-foot { position: sticky; bottom: 0; z-index: 12; margin: 0 -16px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1.6px solid var(--pencil); border-radius: 14px 11px 0 0 / 11px 14px 0 0; background: var(--sheet); box-shadow: 0 -10px 22px rgb(40 36 20 / .07); }
+/* Tab で移った先（解説の中の言葉など）が、貼り付いた帯の下に隠れないようにする */
+:root:has(.question.settled) { scroll-padding-bottom: 170px; }
 .q-foot > .btn, .q-foot > .f-push { min-height: 50px; justify-content: center; }
 .verdict { display: grid; gap: 3px; font-size: var(--fs-note); line-height: 1.7; max-height: 38vh; overflow-y: auto; }
 .verdict:empty { display: none; }
