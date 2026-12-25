@@ -26,7 +26,7 @@ python3 -m http.server 8000 --directory learn-llm   # http://localhost:8000/
 - 2章で「GPT-4oなどの切れ方」を試すときの切り分け部品（jsDelivr の `gpt-tokenizer`。版と中身の照合つき）
 
 学習の記録は、見ている人のブラウザーの中（`localStorage`）だけに残る。
-打ちかけの文と解きかけの答案も、そのタブを閉じるまで覚えておく（`sessionStorage`）ので、読み直しても続きから解ける。
+打ちかけの文と解きかけの答案も、そのタブを閉じるまで覚えておく（`sessionStorage`）ので、読み直しても続きから解ける。解きかけの答案は、ほかの画面へ移ると初めからになる。
 
 claude.ai のアーティファクトとして公開すると、次の4つが加わる（ほかの場所では、部品ごと表示されない）。
 
@@ -76,17 +76,29 @@ claude.ai のアーティファクトとして公開すると、次の4つが加
 - `model/` … 学習データづくりと訓練のプログラム（Python・JAX）
 - `tests/` … 試験
 
+## 読み直したときの引き継ぎ
+
+読み直しても、新しい版が公開されても、打ちかけの文・解きかけの答案・質問のやり取り・読んでいた位置を、続きから使えるようにしている。
+仕組みは `js/app/shell.js` の終わりにまとめてある。画面を作り変えるときは、次の約束を守れば、引き継ぎはそのまま働く。
+
+- 離れるときに「写し」を置き、開いたときに受け取る。写すのは描き終えた画面のものだけ。受け取った写しは、画面に戻し終えるまで持っておく
+- ページ（`M.pages.*`）は、2つ目の引数で写しを受け取る。答案は `kept.sheet`、その画面だけのものは `kept.more` に入っている。その画面だけのものを引き継ぐには、取り出す関数を `more` に置く。質問の引き出しを開く関数は `ask` に置く
+- ページが待つ処理（`await`）のあとでは、`signal.aborted` を確かめてから、記録や画面に触る
+- 欄の文（`textarea` と `.field input`）は、画面の上からの順番で戻す。読み込みの途中は `.loading` の印で見分ける
+- 質問のやり取り・打ちかけの質問・待っている答えは、章ごとに `js/app/ask.js` が持つ。学習の記録は `js/app/store.js` が持つ
+
 ## 試験
 
 ```bash
 node --test learn-llm/tests/engine.test.mjs learn-llm/tests/lessons.test.mjs
-node learn-llm/tests/ui.smoke.mjs        # 全章の全画面を3つの幅で開き、確認テストも解く
-node learn-llm/tests/cloud.smoke.mjs     # claude.ai で公開したときだけ働く部分を、まがい物の上で確かめる
+node learn-llm/tests/ui.smoke.mjs        # 全章の全画面を3つの幅で開き、ボタンを押し、確認テストも解く
+node learn-llm/tests/cloud.smoke.mjs     # 読み直したときの引き継ぎと、claude.ai で公開したときだけ働く部分を、まがい物の上で確かめる
 ```
 
 `engine.test.mjs` は、JavaScript の計算が訓練に使った JAX の計算と一致することを確かめる（得点・注意の重み・勾配）。
-`lessons.test.mjs` は、19章が決まった形で書かれているかを確かめる。
+`lessons.test.mjs` は、19章が決まった形で書かれているかと、学習の記録の付け方・合わせ方を確かめる。
 `*.smoke.mjs` は本物のブラウザーを使う。Playwright がなければ何もせずに終わる。
+時間がかかるときは、`ui.smoke.mjs next,token` のように章を、`cloud.smoke.mjs 読み直し` のように試験の名前の一部を渡して絞れる。
 
 ## モデルを作り直すとき
 

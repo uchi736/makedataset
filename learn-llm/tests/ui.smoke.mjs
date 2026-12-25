@@ -1,5 +1,6 @@
 // 使い方: node learn-llm/tests/ui.smoke.mjs [章のid,章のid…]
 // Playwright があるときに、全章の全画面を本物のブラウザーで開き、誤りと横はみ出しがないことを確かめる。
+// 節では、予想の選択肢、実験の主なボタン、用語を1つずつ押し、押したあとに誤りが出ないかも見る。復習の画面では、答案を出してみる。
 // 確認テストは、広い画面では全問正解、狭い画面では全問不正解になるように解き、点数が合うかも見る。
 import { launch } from "./page.mjs";
 
@@ -20,7 +21,9 @@ async function solve({ id, right }) {
         all(".seg button", row)[right ? it.bin : (it.bin + 1) % q.bins.length].click();
       }
     } else if (q.type === "number") {
-      box.querySelector("input").value = right ? q.answer : q.answer * 10 + 7;
+      // 許される幅の、内側ぎりぎりと外側ぎりぎりを入れる。幅を取り違えていれば、点が合わなくなる
+      const tol = q.tol ?? 0;
+      box.querySelector("input").value = right ? q.answer * (1 + tol * 0.9) : q.answer * (1 + tol * 1.1) + (tol ? 0 : 1);
     } else {
       const good = new Set(q.options.filter((o) => o.ok).map((o) => plain(o.t)));
       const hit = all(".option", box).filter((b) => good.has(b.querySelector(".option-text").textContent) === right);
@@ -30,6 +33,33 @@ async function solve({ id, right }) {
     document.querySelector(".sheet-next .btn")?.click();
   }
   return { got: +document.querySelector(".score span")?.textContent, want: right ? def.quiz.length : 0 };
+}
+
+/** 開いている節で、予想の選択肢、実験の主なボタン、用語を1つずつ押す (ページの中で動く)。押せたかどうかを返す */
+async function poke() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), live = (q) => [...document.querySelectorAll(q)].find((b) => !b.disabled && b.offsetParent && (q.includes("guess") || !b.closest(".guess")));
+  const guess = live(".lab .guess .btn"), main = live(".lab .btn.main") || live(".lab button"), term = live("[data-term]");
+  guess?.click();
+  main?.click();
+  await wait(120);
+  let pop = true;
+  if (term) {
+    term.click();
+    for (let i = 0; i < 60 && !document.querySelector(".pop"); i++) await wait(50);
+    pop = !!document.querySelector(".pop");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  }
+  // 選んだあとは、選択肢が押せなくなるか、予想ごと片づけられる
+  return { guessed: !guess || guess.disabled || !guess.isConnected, pop, trouble: !!document.querySelector(".trouble") };
+}
+/** 復習の画面で、答案を出してみる (ページの中で動く)。解いた問題がまだなければ、1問を間違えたことにしておく */
+async function review() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), M = globalThis.Mame, button = () => [...document.querySelectorAll(".menu-row button")].find((b) => !b.disabled);
+  if (!button()) { M.store.answer("next/" + (await M.lessonDef("next")).quiz[0].id, false); M.rerender(); }
+  for (let i = 0; i < 40 && !button(); i++) await wait(50);
+  button()?.click();
+  for (let i = 0; i < 100 && !document.querySelector(".question"); i++) await wait(50);
+  return !!document.querySelector(".question");
 }
 
 const VIEWS = [{ width: 1280, height: 860, scheme: "light" }, { width: 390, height: 844, scheme: "dark" }, { width: 360, height: 740, scheme: "light" }];
@@ -60,6 +90,14 @@ try {
         if (r.trouble) say("実験が始まらない");
         if (r.empty) say("実験が空のまま");
         if (!r.title) say("見出しがない");
+        if (lesson > 0 && !k.endsWith("-test")) {
+          const did = await p.evaluate(poke);
+          await p.waitForTimeout(150);
+          if (!did.guessed) say("予想の選択肢を押しても、何も起きない");
+          if (!did.pop) say("用語を押しても、説明の紙が開かない");
+          if (did.trouble) say("ボタンを押したら、実験が止まった");
+        }
+        if (k === "review" && !(await p.evaluate(review))) say("復習の「解く」を押しても、問題が出ない");
         if (k.endsWith("-test")) {
           const { got, want } = await p.evaluate(solve, { id, right: viewport.width > 1000 });
           if (got !== want) say(`確認テストの点が${want}点にならない(${got}点)`);

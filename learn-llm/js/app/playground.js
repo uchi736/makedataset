@@ -23,10 +23,12 @@
     return (M._samurai ??= sft.withLora(lora, 1));
   };
 
-  M.pages.play = async (_, { signal }) => {
-    const tok = M.tok, desk = h("div.paper.play"), log = h("div.stack");
-    let kind = MODELS[0], ctl = null;
-    const pick = ui.select({ label: "モデル", options: MODELS, value: "sft", onChange: (v) => { kind = MODELS.find((m) => m.v === v); setup(); } });
+  M.pages.play = async (_, scr) => {
+    const { signal } = scr, tok = M.tok, desk = h("div.paper.play"), log = h("div.stack");
+    // 選んだモデルは、読み直しても引き継ぐ。欄の文だけが戻ると、「続きを書く」ための書き出しが「質問」の欄に入ってしまう
+    let kind = MODELS.find((m) => m.v === scr.kept?.more?.model) || MODELS[0], ctl = null;
+    scr.more = () => ({ model: kind.v });
+    const pick = ui.select({ label: "モデル", options: MODELS, value: kind.v, onChange: (v) => { kind = MODELS.find((m) => m.v === v); setup(); } });
     const text = ui.text({ label: "", rows: 2, onInput: () => warn() }), doc = ui.text({ label: "渡す資料（なくてもよい）", rows: 2, placeholder: "例：" + DOC, onInput: () => warn() });
     const label = text.el.querySelector("label"), tries = h("div.row"), alert = h("p.note", { role: "status" });
     const temp = ui.slider({ label: "温度", min: 0, max: 2, step: 0.1, value: 0.7, show: (v) => (v ? fmt.fixed(v, 1) : "0（いつも1位）") });

@@ -99,4 +99,7 @@
     return out;
   };
   M.calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** 隠れている所を、見える所まで画面を送る。1回描いてから送るので、出したばかりの要素にも使える。動きを減らす設定なら、すぐ移る
+      block: "nearest"=見えていれば動かさない "start"=上端へ "center"=中ほどへ */
+  M.show = async (el, block = "nearest") => { await M.frame(); el.scrollIntoView({ block, behavior: M.calm() ? "auto" : "smooth" }); };
 })((globalThis.Mame ??= {}));
