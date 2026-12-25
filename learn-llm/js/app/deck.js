@@ -46,9 +46,9 @@
 
   /* ------------------------------------------------ 文の中の印 */
 
-  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる */
+  /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。「豆LLM」は、途中で行を折らない */
   const rich0 = M.rich;
-  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）")));
+  M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(/豆LLM(?![^<]*>)/g, '<span class="keep">豆LLM</span>');
 
   /** 新しい形の節に、もとの画面 (確認テストの「この章の要点」と、Claude への質問) が読む欄を足す */
   const adapt = (def) => {
