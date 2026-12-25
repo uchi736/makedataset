@@ -127,6 +127,8 @@
     on(f, signal) { if (signal?.aborted) return; subs.add(f); signal?.addEventListener("abort", () => subs.delete(f), { once: true }); },
     /** 記録を映す部品。よそで進めた記録が届くたびに、その部品だけを作り直す */
     live(make, signal) { let el = make(); this.on(() => { const next = make(); el.replaceWith(next); el = next; }, signal); return el; },
+    /** 記録を映す部品 (メニューの数字、復習の一覧など) を、いまの記録で描き直す。問題を解き終えたときに使う */
+    refresh: () => tell(),
     merge, connect,
   };
   addEventListener("pagehide", flush);

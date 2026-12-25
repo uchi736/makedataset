@@ -306,14 +306,56 @@
 .rec-day { display: block; font-size: var(--fs-tick); color: var(--ink2); }
 .page .stats { display: flex; flex-wrap: wrap; gap: 8px 34px; }
 
-.page-desk { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 var(--gap); }
-.page-desk .play { padding: 16px; }
-.play-top { display: grid; gap: 18px clamp(24px, 4vw, 48px); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .play-top { grid-template-columns: 1fr 1fr; } .play .out { min-height: 11em; } }
-.play .group, .play section.stack { background: none; }
-.play h3 { font-size: var(--fs-lead); }
-.play section.stack { margin-top: 26px; padding-top: 20px; border-top: 1.4px dashed var(--pencil2); }
-.play-chips { max-height: 210px; overflow-y: auto; }
-@media (max-width: 900px) { .play .split { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .play td { white-space: normal; padding-inline: 4px; } }
+/* 実験台: 渡す → 豆LLM → 返る の1枚の図。広い画面では、左が渡す側、右が返る側 */
+.pl-bench { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.pl-bench > .stage-sheet { gap: 10px; padding: 14px 12px 16px; }
+.pl-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font: 600 var(--fs-note)/1.5 var(--head); color: var(--ink); }
+.pl-label small { font: 400 var(--fs-tick)/1.5 var(--text); color: var(--ink2); }
+.pl-in .field textarea { min-height: 46px; field-sizing: content; max-height: 9em; border-color: var(--ai); border-radius: var(--wob-s); }
+.pl-label .field-label { font-size: inherit; color: inherit; }
+.pl-label .f-push { margin-left: auto; font-size: var(--fs-tick); }
+.pl-label:has(.f-push) { align-items: center; }
+.pl-try { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 6px; margin: 0 -12px 0 -2px; scrollbar-width: thin; }
+.pl-eg { flex: none; scroll-snap-align: start; min-height: 44px; padding: 0 12px; border: 1.4px solid var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); color: var(--ink); font-size: var(--fs-tick); white-space: nowrap; cursor: pointer; }
+.pl-eg:hover { border-color: var(--ai); color: var(--ai); }
+.pl-in > .note:empty { display: none; }
+.pl-in > .note { display: grid; gap: 4px; }
+.pl-down { display: grid; justify-items: center; height: 20px; overflow: hidden; }
+.pl-box { display: grid; gap: 8px 14px; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 12px; border: 1.8px solid var(--pencil); border-radius: 4px; background: var(--hatch-ink), var(--sheet); }
+.pl-name { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 4px; background: var(--sheet); font: 600 var(--fs-body)/1.5 var(--head); white-space: nowrap; }
+.pl-box .field { grid-template-columns: minmax(0, 1fr); }
+.pl-box .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pl-dials { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding: 4px 12px 0; border-radius: 4px; background: var(--sheet); }
+.pl-out { align-content: start; }
+.pl-paper { max-height: 262px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
+.pl-paper .chip { min-height: 44px; min-width: 32px; }
+.pl-wait { display: flex; align-items: center; gap: 10px; min-height: 56px; color: var(--ink2); font-size: var(--fs-note); }
+.pl-hint { grid-column: 1 / -1; color: var(--ink2); font-size: var(--fs-tick); line-height: 1.6; }
+.pl-att { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 14px; }
+.pl-att .field { grid-template-columns: 3.4em minmax(0, 1fr); align-items: center; gap: 6px; }
+.pl-att .field-label { font: 600 var(--fs-tick)/1.4 var(--head); }
+.pl-att .seg { flex-wrap: nowrap; }
+.pl-att .seg button { min-width: 44px; padding: .3em .6em; white-space: nowrap; }
+.pl-inside { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.pl-inside:empty { display: none; }
+.pl-said { padding-top: 12px; border-top: 1.4px dashed var(--pencil2); line-height: 1.7; }
+.pl-said b { font: 600 var(--fs-lead)/1.4 var(--head); color: var(--shu-ink); }
+.pl-two { display: grid; gap: 16px 26px; grid-template-columns: minmax(0, 1fr); }
+.pl-part { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
+.pl-lens { display: grid; grid-template-columns: max-content minmax(3.2em, max-content) minmax(40px, 1fr) minmax(3.2em, max-content); gap: 4px 8px; }
+.pl-lens > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 36px; }
+.pl-lens > div > span:first-child { font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
+.pl-lens .f-tk { justify-self: start; }
+.pl-lens .hot .f-bar-track i { background: var(--shu); }
+.pl-lens .hot .f-bar-val { font-weight: 700; }
+.pl-log { display: grid; gap: 10px; }
+.pl-log[hidden] { display: none; }
+@media (min-width: 900px) {
+  .pl-bench { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px; }
+  .pl-bench > .stage-sheet { padding: 20px 22px 24px; gap: 14px; }
+  .pl-try { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+  .pl-paper { max-height: 320px; }
+}
+@media (min-width: 620px) { .pl-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 560px) { .pl-att { grid-template-columns: auto minmax(0, 1fr); } .pl-att .field { grid-template-columns: auto minmax(0, 1fr); } }
 

@@ -21,8 +21,9 @@
     return { el, get value() { return +input.value; }, set(v, fire = false) { input.value = v; paint(); if (fire) onInput(v); } };
   };
 
-  /** いくつかの中から1つ選ぶ。options: [{v, t}] か文字列の並び。none: 真なら、はじめは何も選ばない */
-  ui.seg = ({ label, options, value, none, onChange = () => {} }) => {
+  /** いくつかの中から1つ選ぶ。options: [{v, t}] か文字列の並び。none: 真なら、はじめは何も選ばない
+      once: 真なら、矢印キーは選ぶ場所だけを動かし、Space か Enter で決める (選んだとたんに丸つけが出る所で使う) */
+  ui.seg = ({ label, options, value, none, once, onChange = () => {} }) => {
     const opts = options.map((o) => (typeof o === "object" ? o : { v: o, t: String(o) }));
     let cur = none ? null : value ?? opts[0].v;
     const btns = opts.map((o) => h("button", { type: "button", role: "radio", onclick: () => pick(o.v, true) }, o.t));
@@ -32,8 +33,9 @@
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
       if (!d) return;
       e.preventDefault();
-      const i = (opts.findIndex((o) => o.v === cur) + d + opts.length) % opts.length;
-      pick(opts[i].v, true); btns[i].focus();
+      const at = once ? btns.indexOf(document.activeElement) : opts.findIndex((o) => o.v === cur), i = at < 0 ? (d > 0 ? 0 : opts.length - 1) : (at + d + opts.length) % opts.length;
+      if (!once) pick(opts[i].v, true);
+      btns[i].focus();
     } }, btns);
     paint();
     return { el: h("div.field", label && h("span.field-label", label), group), get value() { return cur; }, set: (v, fire = false) => pick(v, fire) };
@@ -403,7 +405,7 @@
     const paint = () => { count.hidden = cases.length < 2; count.textContent = right.size === cases.length ? "すべて選べました。" : `${cases.length}つのうち${right.size}つに丸が付きました。`; };
     const rows = cases.map((c, i) => {
       const opts = c.options || options, oks = [c.ok].flat(), mark = h("span.case-mark"), why = h("p.case-why", { "aria-live": "polite", hidden: true });
-      const pick = ui.seg({ label: c.t, none: true, options: opts.map((t, v) => ({ v, t })), onChange: (v) => {
+      const pick = ui.seg({ label: c.t, none: true, once: true, options: opts.map((t, v) => ({ v, t })), onChange: (v) => {
         const ok = oks.includes(v), was = right.size;
         put(mark, M.mark(ok, 34));
         why.textContent = (Array.isArray(c.why) ? c.why[v] : c.why) || ""; why.hidden = !why.textContent;

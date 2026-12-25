@@ -580,7 +580,7 @@ const TESTS = {
   },
   async "実験台で選んだモデルと書き出しは、読み直してもそろって戻る"() {
     const look = async (p) => [await p.getByLabel("モデル").evaluate((e) => e.selectedOptions[0].textContent), await p.getByLabel("書き出し").inputValue(), await p.getByLabel("渡す資料").isVisible()];
-    const want = ["事前学習だけ（続きを書く）", "むかし、山のふもとに", false];
+    const want = ["事前学習だけ", "むかし、山のふもとに", false];
     const carried = await on("play", {}, async (p) => {
       await p.getByLabel("モデル").selectOption({ label: want[0] });
       await p.getByLabel("書き出し").fill(want[1]);

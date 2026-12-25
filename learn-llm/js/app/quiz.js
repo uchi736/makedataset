@@ -167,7 +167,7 @@
       score.classList.add("on");
       const sum = h("p.sheet-sum", { tabindex: "-1" }, n === items.length ? "全問正解です。" : `${items.length}問中${n}問が正解でした。間違えた問題は、あす以降の復習に出ます。`), live = paper.isConnected;
       put(body, n === items.length && h("div.praise", M.hanamaru(120), h("p", "よくできました")), sum, end?.(n));
-      if (live) { paper.scrollIntoView({ block: "start", behavior: "instant" }); sum.focus({ preventScroll: true }); }
+      if (live) { M.store.refresh(); paper.scrollIntoView({ block: "start", behavior: "instant" }); sum.focus({ preventScroll: true }); }
     };
     paper.append(head, body);
     carried(kept, title, items).forEach((ok, i) => mark(i, ok));

@@ -69,9 +69,9 @@
   };
 
   /** 語の説明を開く印。教材の文では [[token|トークン]] と書く */
-  M.rich = (html) => html.replace(/\[\[([\w-]+)\|([^\]]+)\]\]([\u3001\u3002\u300d\uff09\u300f\u30fb]?)/g, (_, k, t, end) => { // 直後の句読点だけが次の行へ送られないよう、ひとまとまりにする
+  M.rich = (html) => html.replace(/([\uff08\u300c\u300e\u3014]?)\[\[([\w-]+)\|([^\]]+)\]\]([\u3001\u3002\u300d\uff09\u300f\u30fb]?)/g, (_, open, k, t, end) => { // 直前の開きかっこや、直後の句読点だけが別の行へ離れないよう、ひとまとまりにする
     const b = `<button type="button" class="term" data-term="${k}">${t}</button>`;
-    return end ? `<span class="keep">${b}${end}</span>` : b;
+    return open || end ? `<span class="keep">${open}${b}${end}</span>` : b;
   });
   /** 章だけで使う見た目を1度だけ足す。クラス名は l-<章>- で始める */
   M.css = (id, text) => { if (!document.getElementById("css-" + id)) document.head.append(M.h("style", { id: "css-" + id }, text)); };
