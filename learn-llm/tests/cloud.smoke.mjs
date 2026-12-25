@@ -76,6 +76,23 @@ const TESTS = {
       assert.equal(await p.locator(".tasks li.done").count(), 1);
     });
   },
+  async "タブを2つ開いて進めても、どちらの記録も残る"() {
+    await on("home", null, async (a) => {
+      const b = await a.context().newPage();
+      await b.goto(url + "#home");
+      await b.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home"));
+      await a.evaluate(() => Mame.store.finish("next", 4, 4));
+      await b.waitForFunction(() => document.querySelector(".progress").textContent.includes("1章を終えました"), null, { timeout: 5000 });
+      await b.evaluate(() => { Mame.store.finish("token", 3, 4); Mame.store.answer("token/count", false); });
+      await a.evaluate(() => Mame.store.task("embed", "x"));
+      for (const p of [a, b]) { await p.reload(); await p.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home")); assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.lesson("embed").tasks, Mame.store.missed()]), [2, { x: 1 }, ["token/count"]]); }
+      await b.evaluate(() => Mame.store.reset());
+      await a.waitForFunction(() => document.querySelector(".progress").textContent.includes("読み終えると"), null, { timeout: 5000 });
+      await a.evaluate(() => Mame.store.task("attn", "y"));
+      await b.reload(); await b.waitForFunction(() => globalThis.Mame?.store);
+      assert.deepEqual(await b.evaluate(() => [Mame.store.done(), Object.keys(Mame.store.state.lessons)]), [0, ["attn"]]);
+    });
+  },
   async "質問の答えは文字として出し、待っている間も日本語で示す"() {
     await on("l-next-1", {}, async (p) => {
       await press(p, "質問する");

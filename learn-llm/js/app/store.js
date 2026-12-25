@@ -6,7 +6,9 @@
   const blank = () => ({ v: 1, lessons: {}, cards: {}, last: null, at: 0 });
   let st = blank(), remote = null, busy = false, dirty = false;
   const subs = new Set();
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) st = { ...blank(), ...s }; } catch {}
+  const read = (text) => { try { const s = JSON.parse(text ?? localStorage.getItem(KEY)); return s?.v === 1 ? s : null; } catch { return null; } };
+  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  st = { ...st, ...read() };
 
   /** 2つの記録を合わせる。進んでいる方、新しい方を残す */
   function merge(a, b) {
@@ -16,7 +18,7 @@
         if ((x.at || 0) < out.reset) continue;
         const y = out.lessons[k];
         // db から読んだ記録は書きかえられないので、中の tasks まで写しを取る
-        out.lessons[k] = !y ? { ...x, tasks: { ...x.tasks } } : { step: Math.max(x.step || 0, y.step || 0), tasks: { ...y.tasks, ...x.tasks }, done: x.done || y.done || 0, score: Math.max(x.score ?? -1, y.score ?? -1), total: x.total || y.total || 0, now: ((x.at || 0) >= (y.at || 0) ? x : y).now, at: Math.max(x.at || 0, y.at || 0) };
+        out.lessons[k] = !y ? { ...x, tasks: { ...x.tasks } } : { step: Math.max(x.step || 0, y.step || 0), tasks: { ...y.tasks, ...x.tasks }, done: Math.min(x.done || y.done || 0, y.done || x.done || 0), score: Math.max(x.score ?? -1, y.score ?? -1), total: Math.max(x.total || 0, y.total || 0), now: ((x.at || 0) > (y.at || 0) ? x : y).now, at: Math.max(x.at || 0, y.at || 0) };
       }
       for (const [k, x] of Object.entries(src.cards || {})) if ((x.at || 0) >= out.reset && (!out.cards[k] || x.at > out.cards[k].at)) out.cards[k] = { ...x };
     }
@@ -24,11 +26,21 @@
   }
   /** 並び順だけの違いを無視して比べるための文字列 */
   const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+  /** よそで進めた記録を合わせる。新しいことがあれば true */
+  function take(theirs) {
+    if (!theirs) return false;
+    const before = canon(st);
+    st = merge(st, theirs);
+    return canon(st) !== before;
+  }
+  const tell = () => subs.forEach((f) => f());
   function save() {
     st.at = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+    take(read()); // 別のタブで進めた分を消さないように、合わせてから書く
+    write();
     push();
   }
+  addEventListener("storage", (e) => { if (e.key === KEY && take(read(e.newValue))) tell(); });
   let timer;
   function push() { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 1500); }
   async function flush() {
@@ -48,13 +60,10 @@
       const doc = db.doc(`data/users/${uid}/progress`);
       const stop = doc.onSnapshot((snap) => {
         if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-        const theirs = snap.exists ? snap.data() : null, first = !remote;
+        const theirs = snap.exists ? snap.data() : null, first = !remote, news = take(theirs);
         remote = doc;
-        const before = canon(st);
-        if (theirs) st = merge(st, theirs);
-        const news = canon(st) !== before;
-        if (news) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
-        if (news || first) subs.forEach((f) => f());
+        if (news) write();
+        if (news || first) tell();
         if (first && Object.keys(st.lessons).length + Object.keys(st.cards).length && canon([st.lessons, st.cards]) !== canon([theirs?.lessons, theirs?.cards])) push();
       }, () => { remote = null; stop?.(); });
     } catch {}
@@ -82,9 +91,9 @@
     reset() { st = { ...blank(), reset: Date.now() }; save(); },
     export: () => btoa(unescape(encodeURIComponent(JSON.stringify(st)))),
     import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); st = merge(st, { ...s, reset: 0 }); save(); },
-    /** 保存場所とつながったときと、ほかの端末の記録が届いたときに f を呼ぶ。signal で止める */
+    /** 保存場所とつながったときと、ほかの端末やタブの記録が届いたときに f を呼ぶ。signal で止める */
     on(f, signal) { subs.add(f); signal?.addEventListener("abort", () => subs.delete(f), { once: true }); },
-    /** 記録を映す部品。ほかの端末の記録が届くたびに、その部品だけを作り直す */
+    /** 記録を映す部品。よそで進めた記録が届くたびに、その部品だけを作り直す */
     live(make, signal) { let el = make(); this.on(() => { const next = make(); el.replaceWith(next); el = next; }, signal); return el; },
     merge, connect,
   };
