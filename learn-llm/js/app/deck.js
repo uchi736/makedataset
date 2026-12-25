@@ -31,7 +31,7 @@
      ctx.at / ctx.card                             いまのカードの番号と、その定義
      ctx.guess(key)                                その予想で選んだ番号 (まだなら undefined)
      ctx.done(id)                                  めあてを1つ達成した (記録の鍵は「節の id.めあての id」)
-     ctx.count(id, "3/5")                          めあての横に、進み具合を書く
+     ctx.count(id, "3/5")                          めあての横に、進み具合を書く (済んだあとは減らない)
      ctx.result(…中身)                             結果の一文を書く (44字まで。本物の値を2つ入れるときだけ60字)。h("b", …) は朱 = モデルが返した値、h("i", …) は藍 = 学ぶ人が動かしたもの。引数なしで消す
      ctx.tools(…ボタン)                            図のどこにも付かない押すボタンを、カードの中 (親指の届く所) に置く
      ctx.reveal(el)                                狭い画面で、el がカードに隠れていたら、見える所まで図を送る (画面を送るのは、この仕組みだけにする)
@@ -213,7 +213,11 @@
         if (store.task(id, goalKey(g))) syncGoals();
       },
       alive() { const me = turn; return () => me === turn && !signal.aborted; },
-      count(g, t) { st.count[g] = t; const el = goalsEl.querySelector(`[data-goal="${g}"] b`); if (el) el.textContent = t; },
+      count(g, t) {
+        if (has(g) && !/^(\d+)\/\1(?!\d)/.test(t)) return; // 済んだめあての数は、続けてさわっても減らさない (「3/3」のような、そろった数だけ受け取る)
+        st.count[g] = t;
+        const el = goalsEl.querySelector(`[data-goal="${g}"] b`); if (el) el.textContent = t;
+      },
       result(...kids) { put(result, kids.length ? h("p", kids) : null); card.toggleAttribute("data-said", kids.length > 0); },
       tools(...kids) { put(tools, kids); },
       guess: (k) => st.guess[k],

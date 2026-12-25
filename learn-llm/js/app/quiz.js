@@ -55,7 +55,7 @@
         if (settled) return;
         btns.forEach((b, k) => { b.disabled = true; b.classList.toggle("right", !!q.parts[k].ok); b.classList.toggle("picked", k === i); if (q.parts[k].ok || k === i) b.append(h("span.q-part-tags", tag(q.parts[k].ok, k === i))); });
         // 理由は、図の下ではなく丸つけの所に出す。図と理由が、同じ画面に見えるようにするため
-        settle(!!q.parts[i].ok, q.parts.map((p, k) => p.why && (k === i || (p.ok && !q.parts[i].ok)) && h("p.tap-why", h("b", p.name || p.cap || p.t), "：", h("span", { html: M.rich(p.why) }))));
+        settle(!!q.parts[i].ok, q.parts.map((p, k) => p.why && (k === i || (p.ok && !q.parts[i].ok)) && h("p.tap-why", h("b", (p.name || p.cap || p.t).replace(/。$/, "")), "：", h("span", { html: M.rich(p.why) }))));
       };
       const btns = q.parts.map((p, i) => h("button.q-part", { type: "button", "aria-label": p.name || null, onclick: (e) => { if (!(e.isTrusted && performance.now() - born < 400)) judge(i); } },
         p.p != null ? [F.tk(p.t, "sm"), h("span.f-bar-track", h("i", { style: { width: p.p * 100 + "%" } })), h("span.f-bar-val", M.fmt.pct(p.p))] : face(p), p.cap && h("span.f-cap", p.cap)));
