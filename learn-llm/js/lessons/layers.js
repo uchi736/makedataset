@@ -28,8 +28,10 @@
 .l-layers-node { grid-column: 2; grid-row: 1; align-self: stretch; min-height: 54px; display: grid; place-items: center; background: linear-gradient(var(--edge), var(--edge)) 50% 0 / 3px 100% no-repeat, linear-gradient(var(--edge), var(--edge)) var(--side) 50% / 50% 3px no-repeat; }
 .l-layers-node b { width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: 50%; background: var(--panel); font: 700 17px/1 var(--mono); }
 .l-layers-part.mlp > .btn { grid-column: 3; grid-row: 1; }
-.l-layers-part > .btn { padding-inline: .3em; font-size: 15.5px; }
-.l-layers-part > .btn[aria-pressed="true"], .l-layers-part > .btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--ai); border-color: var(--ai); color: var(--on-ai); font-weight: 700; }
+.l-layers-part > .btn { flex-direction: column; gap: 0; padding: 1px .3em; font-size: 15.5px; line-height: 1.3; }
+.l-layers-part > .btn small { display: none; font-size: 14px; color: var(--ink2); }
+.l-layers-part > .btn[aria-pressed="true"], .l-layers-part > .btn[aria-pressed="true"]:hover:not(:disabled) { background: repeating-linear-gradient(-45deg, var(--wash) 0 5px, var(--line) 5px 7px); border-color: var(--ai); box-shadow: inset 0 0 0 1.5px var(--ai); color: var(--ink); }
+.l-layers-part > .btn[aria-pressed="true"] small { display: block; }
 .l-layers-part.off .l-layers-node { background: linear-gradient(var(--edge), var(--edge)) 50% 0 / 3px 100% no-repeat; }
 .l-layers-part.off .l-layers-node b { visibility: hidden; }
 .l-layers-story { min-height: 13.2em; }
@@ -107,8 +109,11 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
     { label: "そのほか", value: (2 * layers + 1) * d },
   ];
   const total = (c) => count(c).reduce((t, p) => t + p.value, 0);
-  /** 387,744 / 1,439万 / 1億2,434万 / 1,746億 */
-  const long = (n) => { const man = Math.round(n / 1e4); return n < 1e6 ? fmt.int(n) : man < 1e4 ? fmt.int(man) + "万" : man < 1e6 ? `${Math.floor(man / 1e4)}億${man % 1e4 ? fmt.int(man % 1e4) + "万" : ""}` : fmt.int(n / 1e8) + "億"; };
+  /** 387,744 / 1,439万 / 1億2,434万 / 1,746億 / 1兆3,916億 */
+  const long = (n) => {
+    const join = (v, big, small) => (v >= 1e4 ? fmt.int(Math.floor(v / 1e4)) + big : "") + (v % 1e4 ? fmt.int(v % 1e4) + small : "");
+    return n < 1e6 ? fmt.int(n) : n < 1e10 ? join(Math.round(n / 1e4), "億", "万") : join(Math.round(n / 1e8), "兆", "億");
+  };
 
   /* ------------------------------------------------ 1節: 途中の階の予想 */
 
@@ -270,7 +275,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           const PARTS = [0, 1, 2].flatMap((l) => [{ k: "att" + l, t: `${l + 1}層目の注意` }, { k: "mlp" + l, t: `${l + 1}層目のMLP`, mlp: true }]);
           let off = null;
           const head = h("h4"), out = h("p.out.l-layers-story"), say = line(), rows = PARTS.map((p) => {
-            const b = ui.button(p.t, () => { off = off === p ? null : p; show(); if (off) ctx.done("read"); }, { kind: "sub", "aria-pressed": "false" });
+            const b = ui.button([h("span", p.t), h("small", "停止中")], () => { off = off === p ? null : p; show(); if (off) ctx.done("read"); }, { kind: "sub", "aria-pressed": "false" });
             return { p, b, el: h("div.l-layers-part", { class: p.mlp ? "mlp" : null }, b, h("span.l-layers-node", { style: { "--side": p.mlp ? "100%" : "0%" }, "aria-hidden": "true" }, h("b", "+"))) };
           });
           const show = () => {
@@ -282,7 +287,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
             say.textContent = !off ? "6つの部品が、すべて働いています。"
               : fish ? `文の形は整っていますが、畑で魚をほっています。前の節で見た、3層目での「大根」への入れかわりが起きていません。`
               : odd.size / n >= 0.2 ? "言葉の並びそのものが崩れました。" : odd.size / n >= 0.1 ? "文にはなっていますが、書き出しとつながらない話です。" : "文の形は整っています。書き出しやその前の文と、つじつまが合っているでしょうか。";
-            mark.textContent = `赤い線は、ふだんの豆LLMなら1%未満の確率しか付けない一片です。書いた${n}片のうち${odd.size}片ありました。`;
+            mark.textContent = `赤い線は、ふだんの豆LLMなら1%未満の確率しか付けない一片です。` + (odd.size ? `書いた${n}片のうち${odd.size}片ありました。` : `書いた${n}片の中に、1つもありません。`);
             if (fish) ctx.done("fish");
           };
           const mark = h("p.note");
@@ -369,7 +374,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
             if (r.kind === "share") return `${r.who.join("か")}のことを聞かれると開きます。1つの棚を、${r.who.length}人ぶんの事実が使っています。`;
             if (r.kind === "what") { const mine = hits(W.values[r.what.a]); return `だれのことでも、${r.what.t}を聞かれると開く棚です。` + (mine.length > 2 ? `後押しするのも、${mine.slice(0, 4).join("・")}のような${r.what.t}の言葉です。` : mine.length ? `ただし、後押しする言葉のうち、${r.what.t}にあたるのは${mine.map((t) => `「${t}」`).join("と")}だけです。` : `ただし、後押しする言葉は、${r.what.t}とは関係がなさそうです。`); }
             if (r.kind === "none") return "この16の問いでは、ほとんど開かない棚です。濃い赤のマスか、上の8つの棚を押してください。";
-            return r.kind === "one" ? "16の問いのうち、1つでだけ開きます。" : `16の問いのうち${r.some}つで開きます。だれのことか、何のことかでは、きれいに説明できません。`;
+            return r.kind === "one" ? "16の問いのうち、1問でだけ開きます。" : `16の問いのうち${r.some}問で開きます。だれのことか、何のことかでは、きれいに説明できません。`;
           };
 
           const FIRST = 74, first = pushes(FIRST).slice(0, 4).map((w) => `「${w.t}」`).join("");
@@ -420,7 +425,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
 <p>表の赤い色と数字は、正しい答えに付いた確率です。「農家」のマスだけ赤みが消え、ほかの15マスが赤いままなら、成功です。</p>`,
         tasks: [
           { id: "one", text: "予想してから、75番の棚を空にする" },
-          { id: "gone", text: "棚を空にする数を増やし、「農家」を1割未満にする" },
+          { id: "gone", text: "「農家」が1割未満になるまで、棚を空にする" },
           { id: "story", text: "そのままお話を書かせて、ふだんの話と比べる" },
         ],
         async lab(root, ctx) {
@@ -438,7 +443,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
             table.paint({ at, on: !!st.free, w: (i) => now[i], sub: (i) => pct(now[i]) + (base[i] - now[i] >= 0.2 ? "↓" : "") });
             const fell = qs.map((q, i) => ({ q, i, by: base[i] - now[i] })).filter((x) => x.i !== at && x.by >= 0.2).sort((a, b) => b.by - a.by), me = `${qs[at].name}「${qs[at].ans}」`;
             say.textContent = !k ? `${me}の確率は${pct(base[at])}です。` : `${k}個の棚を空にすると、${me}は${pct(base[at])}から${pct(now[at])}になりました。`
-              + (fell.length ? `いっしょに、${fell.slice(0, 4).map((x) => x.q.name).join("、")}${fell.length > 4 ? `など${fell.length}つ` : ""}も、20ポイント以上下がりました（表の↓）。` : "ほかの15の事実に、20ポイント以上下がったものはありません。");
+              + (fell.length ? `いっしょに、${fell.slice(0, 4).map((x) => x.q.name).join("、")}${fell.length > 4 ? `など${fell.length}${fell.length < 10 ? "つ" : ""}の事実` : ""}も、20ポイント以上下がりました（表の↓）。` : "ほかの15の事実に、20ポイント以上下がったものはありません。");
             if (now[at] < 0.1 && k) { if (at === 0) ctx.done("gone"); again.hidden = false; }
           };
 
@@ -454,9 +459,9 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           const slider = ui.slider({ label: "空にする棚の数（効いた順）", min: 0, max: 30, step: 1, value: 1, show: (v) => v + "個", onInput: move });
           const again = h("div", { hidden: true }, ui.button("この状態でお話を書かせる", () => {
             const made = write(work, tok, START), text = tok.decode(made.ids.slice(1)), usual = tok.decode(write(model, tok, START).ids.slice(1)), clean = (t) => t.replace("〔終〕", ""), odd = oddOnes(model, made).length;
-            put(story, h("p.out", clean(text)), h("p", clean(text) === clean(usual) ? "ふだん書く話と、一字も違いませんでした。話を読むだけでは、事実が抜け落ちたことに気づけません。" : `ふだんの話とは違いますが、ふだんの豆LLMが1%未満しか付けない一片は${odd}か所です。話を読むだけでは、事実が抜け落ちたことに気づきにくいままです。`));
+            put(story, h("p.out", clean(text)), h("p", clean(text) === clean(usual) ? "ふだん書く話と、一字も違いませんでした。話を読むだけでは、事実が抜け落ちたことに気づけません。" : `ふだんの話とは違いますが、ふだんの豆LLMが1%未満しか付けない一片は${odd ? odd + "か所です" : "1つもありません"}。話を読むだけでは、事実が抜け落ちたことに気づきにくいままです。`));
             story.hidden = false;
-            if (now[0] < 0.1 && at === 0) ctx.done("story");
+            if (now[at] < 0.1) ctx.done("story");
           }));
 
           /** 開いた棚を1つずつ空にして、答えがどれだけ下がるかを測り、効いた順に並べる */
@@ -513,18 +518,20 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           const KINDS = [{ t: "豆LLM", vocab: 448, ctx: 128, d: 96, layers: 3 }, { t: "GPT-2", vocab: 50257, ctx: 1024, d: 768, layers: 12, said: 1.24e8, note: "GPT-2のいちばん小さい型（2019年）" }, { t: "GPT-3", vocab: 50257, ctx: 2048, d: 12288, layers: 96, said: 1.75e11, note: "GPT-3のいちばん大きい型（2020年）" }];
           let c = { ...KINDS[0] };
           const sum = ui.stat("重みの数", ""), shape = h("p.note"), parts = ui.parts({ show: long, label: "重みの内訳" }), say = line();
+          const words = h("span"), places = h("span"), tables = h("p.note", "言葉の表は、3章で見た、一片の番号で1行を引く表です（", words, "）。位置の表には、", h("span", { html: M.rich("[[position|文の何番目かを表す数]]") }), "が、文脈の長さの分だけ並んでいます（", places, "）。");
           const paint = () => {
             const said = c.said && c.d === c.d0 && c.layers === c.l0 ? c.said : 0;
             sum.set((c.t === "豆LLM" && total(c) === model.params ? "" : "約") + long(total(c)) + "個");
             shape.textContent = `語彙${fmt.int(c.vocab)}・文脈${fmt.int(c.ctx)}片・${fmt.int(c.d)}次元・${c.layers}層`;
             parts.update({ parts: count(c), refs: said ? [{ value: said, label: `公表された数 ${long(said)}` }] : [], max: undefined });
+            words.textContent = `${fmt.int(c.vocab)}行×${fmt.int(c.d)}個`; places.textContent = `${fmt.int(c.ctx)}片×${fmt.int(c.d)}個`;
           };
           const change = (key, v, name) => {
             const before = c[key], old = total(c);
             if (v === before) return;
             c[key] = v; paint();
             const by = v / before, times = total(c) / old;
-            say.textContent = by >= 1 ? `${name}を${fmt.num(by, 1)}倍にすると、重みは約${fmt.num(times, 1)}倍になりました。` : `${name}を${fmt.num(1 / by, 1)}分の1にすると、重みは${pct(times)}に減りました。`;
+            say.textContent = by >= 1 ? `${name}を${fmt.num(by, 1)}倍にすると、重みは約${fmt.num(times, times < 100 ? 1 : 0)}倍になりました。` : `${name}を${fmt.num(1 / by, 1)}分の1にすると、重みは${pct(times)}に減りました。`;
             if (by >= 2) { st[key] = true; if (st.d && st.layers) ctx.done("both"); }
           };
           const ls = ui.slider({ label: "層の数", min: 0, max: LAYERS.length - 1, step: 1, value: 0, show: (i) => LAYERS[i] + "層", onInput: (i) => change("layers", LAYERS[i], "層の数") });
@@ -547,7 +554,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
           const begin = () => { st.free = true; why.hidden = rest.hidden = false; };
           paint();
           const quiz = !st.free && ui.guess({ q: "層を2倍にした豆LLMと、次元を2倍にした豆LLM。重みが多いのはどちらでしょう。", options: ["層を2倍にしたほう", "次元を2倍にしたほう", "どちらも同じ"], reveal: (i) => { begin(); ctx.done("guess"); return (i === 1 ? "そのとおりです。" : "次元のほうです。") + `層を2倍にすると重みは${fmt.num(twice("layers"), 1)}倍、次元を2倍にすると${fmt.num(twice("d"), 1)}倍になります。`; } });
-          root.append(...[quiz, why, h("div.group", sum.el, shape), parts.el, rest].filter(Boolean));
+          root.append(...[quiz, why, h("div.group", sum.el, shape), h("div.group", parts.el, tables), rest].filter(Boolean));
           if (st.free) begin();
         },
         point: `<p>層を2倍にすると、表の枚数が2倍になります。次元を2倍にすると、表の縦も横も2倍になります。<mark>大きなモデルほど、重みは層の数にほぼ比例し、次元を2倍にするたびに約4倍になります</mark>。</p>
@@ -571,7 +578,7 @@ button.l-layers-cell:hover:not(:disabled) { border-color: var(--ai); }
         { t: "3層目が、それまでの値を捨てて、はじめから計算し直した", why: "もとの値に足すつなぎ方（残差接続）なので、捨てて置きかえることはしません。" },
         { t: "3層目の重みが、読んだ文に合わせて書きかわった", why: "使っているあいだ、重みは変わりません。変わったのは、層を流れる値です。" },
       ] },
-      { id: "double", type: "number", q: "重みが1,750億個のGPT-3と同じ作りで、層の数はそのまま、次元だけを2倍にします。重みはおよそ何億個になるでしょうか。", answer: 7000, tol: 0.15, unit: "億個", why: "表の縦も横も2倍になるので、1,750億の約4倍です。言葉の表だけは2倍にとどまるため、正確には4倍より少しだけ小さくなります。" },
+      { id: "double", type: "number", q: "重みが1,750億個のGPT-3と同じ作りで、層の数はそのまま、次元だけを2倍にします。重みはおよそ何億個になるでしょうか。", answer: 7000, tol: 0.15, unit: "億個", why: "正方形の表は、縦も横も2倍になるので、1,750億の約4倍です。言葉の表と位置の表は、横だけが2倍になります。そのため、正確には4倍より少しだけ小さくなります。" },
       { id: "erase", q: "社内で使うAIについて、「ある取引先の情報だけを、モデルの中から消してほしい」と頼まれました。この章の実験をもとにした返事として、いちばん適切なものはどれですか。", options: [
         { t: "ねらった情報だけを消すのは難しいので、ほかの答えへの影響も確かめる必要があります", ok: true, why: "豆LLMでは、1つの事実を消そうとすると、同じ人のほかの事実なども薄れました。" },
         { t: "その情報が入っている棚を1つ見つけて空にすれば、ほかに影響を出さずに消せます", why: "いちばん効く棚を空にしても、「農家」の確率は1割ほどしか下がりませんでした。" },

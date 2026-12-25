@@ -205,9 +205,12 @@
       const mapper = (a, lo, hi) => { const f = a.log ? Math.log10 : (v) => v, p = f(a.min), q = f(a.max) - p || 1; return (v) => lo + ((f(a.log ? Math.max(v, a.min / 10) : v) - p) / q) * (hi - lo); };
       const px = mapper(X, L, W - R), py = mapper(Y, H - B, T);
       const g = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": o.alt || o.title || "図" });
-      for (const v of yt) g.append(s("line.grid", { x1: L, x2: W - R, y1: py(v), y2: py(v) }), s("text.tick", { x: L - 8, y: py(v) + 4, "text-anchor": "end" }, yf(v)));
+      const once = (list) => list.map((t, i) => (i === list.length - 1 || (t !== list[list.length - 1] && list.indexOf(t) === i) ? t : "")); // 同じ文字の目盛りは1つだけ書く
+      const yn = once(yt.map(yf));
+      yt.forEach((v, i) => g.append(s("line.grid", { x1: L, x2: W - R, y1: py(v), y2: py(v) }), s("text.tick", { x: L - 8, y: py(v) + 4, "text-anchor": "end" }, yn[i])));
       // 横軸の目盛り。重なるときは途中を省き、右端は必ず残す
-      const xt = axis(X, Math.max(2, Math.floor(W / 110))).map((v) => { const t = xf(v), w = textWidth(t) + 10; return { t, w, c: Math.max(L, Math.min(W - R - w / 2 + 8, px(v))) }; }), end = xt[xt.length - 1];
+      const xv = axis(X, Math.max(2, Math.floor(W / 110))), xn = once(xv.map(xf));
+      const xt = xv.map((v, i) => { const t = xn[i], w = textWidth(t) + 10; return { t, w, c: Math.max(L, Math.min(W - R - w / 2 + 8, px(v))) }; }).filter((k) => k.t), end = xt[xt.length - 1];
       let edge = -1e9;
       for (const k of xt) {
         if (k.c - k.w / 2 < edge || (k !== end && k.c + k.w / 2 > end.c - end.w / 2)) continue;
@@ -322,23 +325,23 @@
 
   /** くり返し実行する「続ける／止める」ボタン。step() が false を返すか、画面から外れると止まる */
   ui.player = ({ start = "続けて動かす", stop = "止める", step, delay = 250, kind = "main", onState = () => {} }) => {
-    let on = false, run = 0;
+    let on = false, run = 0, last = Promise.resolve();
+    const once = (f = step) => (last = last.catch(() => {}).then(f)); // 前の回が終わってから次を始める。止めてすぐ動かしても、2つが重ならない
     const btn = ui.button(start, () => (on ? halt() : go()), { kind });
     const paint = () => { btn.textContent = on ? stop : start; btn.setAttribute("aria-pressed", on); onState(on); };
     const halt = () => { on = false; run++; paint(); };
     const go = async () => {
       const me = ++run;
       on = true; paint();
-      while (on && me === run && btn.isConnected) {
-        const r = await step();
-        if (me !== run) return;
-        if (r === false) break;
-        const d = typeof delay === "function" ? delay() : delay;
-        await (d ? M.sleep(d) : M.frame());
-      }
-      if (me === run) { on = false; paint(); }
+      try {
+        while (on && me === run && btn.isConnected) {
+          if ((await once(() => me === run && step())) === false || me !== run) break;
+          const d = typeof delay === "function" ? delay() : delay;
+          await (d ? M.sleep(d) : M.frame());
+        }
+      } finally { if (me === run) { on = false; paint(); } }
     };
-    return { el: btn, go, halt, get on() { return on; } };
+    return { el: btn, go, halt, once, get on() { return on; } };
   };
 
   /** 予想してから確かめる。選ぶまで reveal は出ない */

@@ -304,7 +304,7 @@
           const doc = ui.slider({ label: "最初の資料", min: 0, max: 20000, step: 1000, value: st.doc, show: (v) => (v ? fmt.int(v) + "片" : "なし"), onInput: (v) => { st.doc = v; draw(); } });
           const mode = ui.seg({ label: "渡し方", options: [{ v: "plain", t: "そのまま" }, { v: "cache", t: "キャッシュ" }, { v: "sum", t: "要約する" }], value: st.mode, onChange: (v) => { st.mode = v; draw(); } });
           const stamp = ui.toggle({ label: "指示の先頭に、いまの時刻を書く", value: st.stamp, onChange: (v) => { st.stamp = v; draw(); } });
-          const rate = ui.note("キャッシュに保存する分は通常の1.25倍、読み出す分は0.05倍で計算しています（2026年12月時点、Claude Opus 5.6とSonnet 5.6の、5分間の保存）。短すぎる文章には効かない、などの条件は省いています。");
+          const rate = ui.note("キャッシュに保存する分は通常の1.25倍、読み出す分は0.05倍で計算しています（2026年12月時点、Claude Sonnet 5.6の、5分間の保存）。短すぎる文章には効かない、などの条件は省いています。");
           const tools = h("div.l-window-tools", { hidden: !st.open, tabindex: "-1", role: "group", "aria-label": "条件を変える" }, h("div.l-window-knobs", turns.el, doc.el), ui.row(mode, stamp));
           const grow = async () => {
             while (st.n < 10) { await M.sleep(M.calm() ? 0 : 240); if (ctx.signal.aborted) return; st.n++; turns.set(st.n); draw(); }
@@ -466,7 +466,7 @@
         point: `<p>使い道を知らないと、何を残せばよいかは決められません。要約を頼むときは、<mark>次に何をするのかを伝え、落としては困る数字や決まりを名指しします</mark>。</p>
 <p>話題が変わったら、新しい会話を始めます。同じ仕事が長く続くなら、要約して移ります。短い会話の続きなら、そのままで構いません。</p>`,
         more: { title: "窓の大きさは、会社によって数え方が違う", html: `<p>2026年12月時点の例です。数か月で変わるので、使う前に公式の文書を見てください。</p>
-<table><thead><tr><th>モデル</th><th>窓</th><th>数え方</th></tr></thead><tbody><tr><th>Claude Opus 5.6</th><td class="l-window-size">100万</td><td>入力と出力の合計。出力は最大12万8千</td></tr><tr><th>GPT-6.3 Astra</th><td class="l-window-size">105万</td><td>入力に使えるのは92万2千まで</td></tr><tr><th>Gemini 4</th><td class="l-window-size">約105万</td><td>入力、内部の思考、出力で分け合う</td></tr><tr><th>Claude Haiku 4.5</th><td class="l-window-size">20万</td><td>入力と出力の合計</td></tr></tbody></table>
+<table><thead><tr><th>モデル</th><th>窓</th><th>数え方</th></tr></thead><tbody><tr><th>Claude Sonnet 5.6</th><td class="l-window-size">100万</td><td>入力と出力の合計。出力は最大12万8千</td></tr><tr><th>GPT-6.3 Astra</th><td class="l-window-size">105万</td><td>入力に使えるのは92万2千まで</td></tr><tr><th>Gemini 4</th><td class="l-window-size">約105万</td><td>入力、内部の思考、出力で分け合う</td></tr><tr><th>Claude Haiku 4.5</th><td class="l-window-size">20万</td><td>入力と出力の合計</td></tr></tbody></table>
 <p>単位はトークンです。プログラムからClaudeを使うときは、履歴の圧縮を任せることもできます（同じ時点で、試験中の機能）。初めの設定では、入力が15万トークンに達すると要約が始まります。</p>` },
       },
     ],

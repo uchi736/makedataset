@@ -63,12 +63,20 @@ def pack(p: dict, cfg: dict) -> tuple[dict, dict]:
     return {"cfg": cfg, "b64": base64.b64encode(b"".join(buf)).decode()}, out
 
 
-def pack_lora(lo: list[dict], r: int, d: int) -> dict:
-    buf = []
+def pack_lora(lo: list[dict], r: int, d: int, rows=None, ids: list[int] | None = None) -> tuple[dict, list[dict], np.ndarray | None]:
+    """差分を詰める。rows は、ids の一片の座標に足す直し。(JavaScript に渡す形, 丸めたあとの差分, 丸めたあとの直し)"""
+    buf, out = [], []
+
+    def mat(m):
+        raw, q = quant(m)
+        buf.append(raw)
+        return q
+
     for b in lo:
-        for k in net.LORA_KEYS:
-            buf += [quant(b[k]["a"])[0], quant(b[k]["b"])[0]]
-    return {"cfg": {"r": r, "d": d, "layers": len(lo)}, "b64": base64.b64encode(b"".join(buf)).decode()}
+        out.append({k: {x: mat(b[k][x]) for x in "ab"} for k in net.LORA_KEYS})
+    move = None if rows is None else mat(rows)
+    obj = {"cfg": {"r": r, "d": d, "layers": len(lo)}, "b64": base64.b64encode(b"".join(buf)).decode()}
+    return obj if ids is None else {**obj, "ids": ids}, out, move
 
 
 def embeds(work: Path, tok: bpe.Tokenizer) -> dict:
@@ -103,7 +111,7 @@ def fixtures(work: Path, packed: dict, tok: bpe.Tokenizer) -> dict:
     for t in texts + ["二人は友だちになりました。めでたし、めでたし。", "侍の花子は市場へ行ったでござる。", "今日は晴れです。"]:
         out["tokenize"].append({"text": t, "ids": tok.encode(t)})
     for name, p in packed.items():
-        if name == "calc":
+        if name in ("calc", "tool"):
             continue
         for t in texts:
             ids = [tok.id["〔始〕"]] + tok.encode(t)
@@ -115,6 +123,10 @@ def fixtures(work: Path, packed: dict, tok: bpe.Tokenizer) -> dict:
         ids = [0] + [calc.ID[c] for c in "347+586→7+6=13、4+"]
         lg = net.forward(jax.tree.map(jnp.asarray, packed["calc"]), jnp.array([ids]), calc.CFG["heads"])
         out["calc"] = {"ids": ids, "last": [round(float(x), 5) for x in lg[0, -1]]}
+    if "tool" in packed:  # 差分と座標の直しを足したあとの答え
+        ids = [tok.id["〔始〕"]] + tok.encode("〔資料〕正男の家は川の近くにあります。〔問〕正男に薬を送ってください。〔答〕送る、")
+        lg = net.forward(jax.tree.map(jnp.asarray, packed["tool"]), jnp.array([ids]), BASE["heads"])
+        out["tool"] = {"ids": ids, "last": [round(float(x), 5) for x in lg[0, -1]]}
     # 逆伝播の答え合わせ: ごく小さなモデルで、JAX の自動微分と比べる
     cfg = {"vocab": 20, "ctx": 12, "d": 8, "layers": 2, "heads": 2}
     p = net.init(jax.random.PRNGKey(3), cfg["vocab"], cfg["ctx"], cfg["d"], cfg["layers"], cfg["heads"])
@@ -131,7 +143,7 @@ def main():
     ap.add_argument("--work", default="work")
     ap.add_argument("--out", default="../js/data")
     ap.add_argument("--fixtures", default="../tests/fixtures.json")
-    ap.add_argument("--only", default="base,sft,lora,ckpt,scale,calc,embeds,finder,records")
+    ap.add_argument("--only", default="base,sft,lora,tool,ckpt,scale,calc,embeds,finder,records")
     a = ap.parse_args()
     work, out, only = Path(a.work), Path(a.out), a.only.split(",")
     out.mkdir(parents=True, exist_ok=True)
@@ -149,7 +161,16 @@ def main():
             obj, packed[name] = pack(load(work, f"{name}.pkl"), BASE)
             js(out / f"w-{name}.js", f"w-{name}", obj)
     if "lora" in only and (work / "lora.pkl").exists():
-        js(out / "w-samurai.js", "w-samurai", pack_lora(load(work, "lora.pkl"), 4, BASE["d"]))
+        js(out / "w-samurai.js", "w-samurai", pack_lora(load(work, "lora.pkl"), 4, BASE["d"])[0])
+    if "tool" in only and (work / "tool.pkl").exists():
+        lo = load(work, "tool.pkl")
+        ids = [tok.id[w] for w in lo["words"]]
+        obj, q, move = pack_lora(lo["lora"], 4, BASE["d"], lo["rows"], ids)
+        js(out / "w-tool.js", "w-tool", obj)
+        if "sft" in packed:  # 答え合わせ用に、足したあとの重みも作る
+            wte = packed["sft"]["wte"].copy()
+            wte[ids] += move
+            packed["tool"] = {**net.lora_apply(packed["sft"], q), "wte": wte}
     if "ckpt" in only:
         for n in CKPTS:
             obj, _ = pack(load(work, f"base_{n}.pkl"), BASE)

@@ -154,7 +154,7 @@
       m.bytes = size + (nf.length * (1 + 2 * blocks.length)) * 4;
       return m;
     }
-    /** 差分 (LoRA) を scale 倍して足した写しを作る。元の重みは変えない */
+    /** 差分 (LoRA) を scale 倍して足した写しを作る。ids があれば、その一片の座標も直す。元の重みは変えない */
     withLora(lora, scale = 1) {
       const { d } = this.cfg, r = lora.r;
       const blocks = this.w.blocks.map((b, l) => {
@@ -169,7 +169,9 @@
         }
         return nb;
       });
-      return new TinyLM(this.cfg, { ...this.w, blocks });
+      const wte = lora.ids ? this.w.wte.slice() : this.w.wte;
+      lora.ids?.forEach((id, k) => { for (let j = 0; j < d; j++) wte[id * d + j] += scale * lora.rows[k * d + j]; });
+      return new TinyLM(this.cfg, { ...this.w, wte, blocks });
     }
   }
 
@@ -188,7 +190,8 @@
     const { vocab, ctx, d, layers, r } = pack.cfg;
     if (r) {
       const io = { q: [d, d], k: [d, d], v: [d, d], o: [d, d], up: [d, 4 * d], down: [4 * d, d] };
-      return { r, blocks: Array.from({ length: layers }, () => Object.fromEntries(MATS.map((n) => [n, { a: mat(io[n][0], r), b: mat(r, io[n][1]) }]))) };
+      const blocks = Array.from({ length: layers }, () => Object.fromEntries(MATS.map((n) => [n, { a: mat(io[n][0], r), b: mat(r, io[n][1]) }])));
+      return pack.ids ? { r, blocks, ids: pack.ids, rows: mat(pack.ids.length, d) } : { r, blocks };
     }
     const wte = mat(vocab, d), wpe = mat(ctx, d), nf = f32(d);
     const blocks = Array.from({ length: layers }, () => ({ n1: f32(d), q: mat(d, d), k: mat(d, d), v: mat(d, d), o: mat(d, d), n2: f32(d), up: mat(d, 4 * d), down: mat(4 * d, d) }));

@@ -11,7 +11,7 @@
 
   /** 赤鉛筆の丸と、間違いの印 */
   M.mark = (ok, size = 56) => s("svg", { class: "mark " + (ok ? "ok" : "ng"), viewBox: "0 0 60 60", width: size, height: size, "aria-hidden": "true" },
-    s("path", { d: ok ? "M36 7C18 4 6 17 8 33c2 15 18 22 32 16 13-6 17-24 8-35C41 6 28 5 19 11" : "M13 31c5 5 8 9 11 16C29 32 38 18 51 9" }));
+    s("path", { d: ok ? "M36 7C18 4 6 17 8 33c2 15 18 22 32 16 13-6 17-24 8-35C41 6 28 5 19 11" : "M13 12C22 22 35 36 48 48M47 11C37 21 24 36 12 49" }));
   /** 花丸 */
   M.hanamaru = (size = 120) => {
     const petals = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 2 * Math.PI - 1.6, b = a + 0.785, p = (r, t) => `${(60 + r * Math.cos(t)).toFixed(1)} ${(60 + r * Math.sin(t)).toFixed(1)}`; return `${i ? "" : "M" + p(36, a)}C${p(60, a + 0.02)} ${p(60, b - 0.02)} ${p(36, b)}`; }).join("");

@@ -281,7 +281,7 @@
             const mine = now.rows.filter((r, k) => r.v !== own[k]).length, flip = !last && carried(old.rows[i + 1]) !== carried(now.rows[i + 1]);
             const trust = String(+now.rows.map((r, k) => (k === n - 1 ? r.v : r.v % 10)).reverse().join("")), sound = now.end === trust && now.rows.every((r, k) => k <= i || sum(r.exp.split("+").map(Number)) === r.v);
             if (!mine) say.textContent = `モデルが書いた途中に戻りました。答えも${now.end}に戻っています。`;
-            else if (now.end === "10000" && a === 4827 && mine === 1) { say.textContent = `${place(i)}を10にしただけで、「+1」が上の位まで次々に伝わり、答えが9999から10000に変わりました。1段ずつ、すぐ上の段を読んでいるからです。`; ctx.done("chain"); }
+            else if (now.end === "10000" && a === 4827 && mine === 1) { say.textContent = `${place(i)}を10にしただけで、「+1」が上の位まで次々に伝わり、答えが9999から10000に変わりました。どの段も、直前に書いた段を読んでから書かれているためです。`; ctx.done("chain"); }
             else say.textContent = `${place(i)}を${v}にすると、` + (flip ? `次の段の「+1」が${carried(now.rows[i + 1]) ? "付き" : "消え"}、` : "") + `答えは${now.end}になりました。` + (!sound ? "この続きには、計算の間違いもあります。見慣れない途中を入れると、読み違えることがあるためです。" : now.end === base ? "もとの答えと同じです。" : `正しい答えは${a + b}です。モデルは、書いてある数のまま先へ進みました。`);
             if (flip && !carried(now.rows[i + 1])) ctx.done("carry");
           };

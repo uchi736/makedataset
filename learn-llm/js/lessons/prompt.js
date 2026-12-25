@@ -390,7 +390,7 @@
 <p>実験には、頼み方に足せる部品が6つあります。同僚が聞き返しそうなことに先に答えて、ねらった返事だけを残してください。</p>`,
         tasks: [
           { id: "goal", text: "部品を足して、2通とも、ねらった返事だけにする" },
-          { id: "idle", text: "足しても、返事が1つも減らない部品を見つける" },
+          { id: "idle", text: "足しても、返事が何も変わらない部品を見つける" },
           { id: "off", text: "全部そろえてから部品を1つ外し、どの返事が戻るかを見る" },
         ],
         async lab(root, ctx) {
@@ -416,8 +416,8 @@
             add ? on.add(p.id) : on.delete(p.id);
             const now = every(on), gone = was.filter((x) => !now.some((y) => y.r === x.r)), born = now.filter((x) => !was.some((y) => y.r === x.r));
             const left = MAILS.map((m) => m.replies.filter((r) => alive(r))), trap = left.every((l) => l.length === 1) && left.some((l) => !l[0].goal);
-            say.textContent = p.id === "push" ? (add ? "「絶対に間違えないで」と書いても、返事は1つも減りません。何が間違いなのかを、書いていないからです。" : "念押しを外しても、ありうる返事は変わりません。")
-              : add ? (gone.length ? `${quote(gone)}が消えました。` : "消えた返事はありません。") + (born.length ? `代わりに、${quote(born)}が出てきました。` : "")
+            say.textContent = p.id === "push" ? (add ? "「絶対に間違えないで」と書いても、返事は何も変わりません。何が間違いなのかを、書いていないからです。" : "念押しを外しても、ありうる返事は変わりません。")
+              : add ? (gone.length ? `${quote(gone)}が消えました。` : "消えた返事はありません。") + (born.length ? `${gone.length ? "代わりに" : "新しく"}、${quote(born)}が出てきました。` : "")
               : (born.length ? `「${p.name}」を外すと、${quote(born)}が戻ってきました。` : "") + (gone.length ? `${quote(gone)}は、なくなりました。` : "");
             if (goal()) { say.textContent += "2通とも、ねらった返事だけが残りました。"; ctx.done("goal"); }
             else if (trap) say.textContent += "返事は1つずつに決まりましたが、求人のメールが、商品の担当へ回ってしまいます。";
@@ -445,7 +445,7 @@
           });
           root.append(h("hr"), h("div.group", h("h4", "本物のClaudeで試す"), ui.note("部品がないときと、そろえたときで、返事を見比べてください。"), h("div", go)), runs);
         },
-        point: `<p>聞き返しに1つ答えるたびに、ありうる返事が減りました。<mark>効いたのは強い言葉ではなく、足りなかった情報です</mark>。「絶対に間違えないで」と書いても、何が間違いなのかは伝わりません。</p>
+        point: `<p>聞き返されそうなことに先に答えていくと、ねらいと違う返事が消えていきました。<mark>効いたのは強い言葉ではなく、足りなかった情報です</mark>。「絶対に間違えないで」と書いても、何が間違いなのかは伝わりません。</p>
 <p>分け方を3つに決めると、求人のメールが「商品」に押し込まれました。どれにも当てはまらないときの扱いも、忘れずに書いておきます。</p>`,
         more: { title: "資料と指示は、どちらを先に書くのか", html: `<p>置く順番の助言は、会社によって違います。OpenAIの公式文書は、役割、指示、例、背景の資料に区切って書く形を示し、資料は終わり近くがよいとしています。Anthropicの文書は、2万トークンを超えるような長い資料は先頭近くに置き、質問を最後に書くよう勧めています。</p><p>助言が分かれているので、大事な仕事では両方の順番を試し、成績のよい方を選びます。</p>` },
       },
@@ -494,7 +494,7 @@
         },
         point: `<p>困ったときは、条件、形、知識のどれが足りないのかを先に考えます。<mark>足りないものを書き足すのが、頼み方の直し方です</mark>。</p>
 <p>前に効いた書き方が、いまのモデルにも効くとは限りません。外したものとも比べて、成績で選びます。</p>`,
-        more: { title: "区切り方や順番だけで、成績が動く", html: `<p>区切りの記号や空白のように、意味を変えない書き方の違いだけでも、成績は動きます。2023年の研究は、いちばんよい書式と悪い書式で、正答率の差を測りました。差が最も大きかったのは、LLaMA-2-13Bというモデルの76ポイントです。50以上の課題と複数のモデルで平均すると、約10ポイントでした。</p><p>例の順番も効きます。2021年の実験では、GPT-3の小さい版（重みは27億個）に、文章の感情を判定させました。同じ4つの例を並べ替えるだけで、正答率は54.3%から93.4%まで動きました。例を選び直したときのばらつきは、大きい版（重みは1,750億個）では、ずっと小さくなっています。</p>` },
+        more: { title: "区切り方や順番だけで、成績が動く", html: `<p>区切りの記号や空白のように、意味を変えない書き方の違いだけでも、成績は動きます。2023年の研究は、いちばんよい書式と悪い書式で、正答率の差を測りました。LLaMA-2-13Bというモデルでは、差が最大で76ポイントもありました。50以上の課題と複数のモデルで平均すると、約10ポイントでした。</p><p>例の順番も効きます。2021年の実験では、GPT-3の小さい版（重みは27億個）に、文章の感情を判定させました。同じ4つの例を並べ替えるだけで、正答率は54.3%から93.4%まで動きました。この課題では、例を選び直したときのばらつきは、大きい版（重みは1,750億個）のほうがずっと小さくなりました。ただし、大きい版のほうがばらついた課題もあります。</p>` },
       },
     ],
 
@@ -508,8 +508,8 @@
       { id: "schema", type: "multi", q: "注文のメールから、品名・個数・届け先を取り出し、型を守らせる機能を使ってアプリに渡します。この機能だけでは守れないものは、どれですか。", options: [
         { t: "個数が、メールに書かれた数と同じであること", ok: true, why: "型が合っていても、値は間違うことがあります。もとのメールと照らして確かめます。" },
         { t: "書かれていない届け先を、作り話で埋めないこと", ok: true, why: "名簿の実験では、知らない人の値も、きれいな形で埋まっていました。" },
-        { t: "個数の欄に、文章ではなく数が入ること", why: "欄に入れてよい形は、この機能が守る部分です。" },
-        { t: "品名・個数・届け先という欄の名前が、決めたとおりであること", why: "欄の名前も、決めた型の一部です。最後まで書かれれば、仕組みが守ります。" },
+        { t: "個数の欄に、文章ではなく数が入ること", why: "欄の名前や、欄に入れてよい形は、この機能が守る部分です。" },
+        { t: "注文ではないメールから、注文を作り出さないこと", ok: true, why: "型を守る機能は、決めた欄を埋めようとします。当てはまらないメールの扱いは、頼み方に書いておきます。" },
       ] },
       { id: "blank", q: "会議の記録から「やること」と担当者を抜き出させたら、担当が決まっていない仕事にも、だれかの名前が入っていました。頼み方をどう直しますか。", options: [
         { t: "「担当が書かれていなければ、未定と書く」と足す", ok: true, why: "当てはまらないときの書き方がないと、もっともらしい名前で埋められることがあります。" },
@@ -536,7 +536,7 @@
       { t: "Anthropic, Prompting best practices", u: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices" },
       { t: "Google, Prompt design strategies", u: "https://aistudio.google.com/docs/prompting-strategies" },
       { t: "OpenAI, Prompt engineering", u: "https://developers.openai.com/api/docs/guides/prompt-engineering" },
-      { t: "OpenAI, Reasoning best practices", u: "https://platform.openai.com/docs/guides/reasoning-best-practices" },
+      { t: "OpenAI, Reasoning best practices", u: "https://developers.openai.com/api/docs/guides/reasoning-best-practices" },
       { t: "OpenAI（2024）, Introducing Structured Outputs in the API", u: "https://openai.com/index/introducing-structured-outputs-in-the-api/" },
       { t: "OpenAI, Structured model outputs（値の間違いへの注意）", u: "https://developers.openai.com/api/docs/guides/structured-outputs" },
       { t: "vLLM, Structured Outputs", u: "https://docs.vllm.ai/en/stable/features/structured_outputs/" },

@@ -25,7 +25,7 @@
   const NAV = [["", "目次"], ["review", "復習"], ["play", "実験台"], ["words", "用語集"], ["record", "記録"]];
   M.topBar = (here) => {
     const due = store.due().length;
-    return h("header.top", h("a.brand", { href: "#" }, "さわってわかるLLM"), h("nav", { "aria-label": "画面" }, NAV.map(([k, t]) => h("a", { href: "#" + (k || "toc"), "aria-current": k === here ? "page" : null }, t, k === "review" && due > 0 && h("span.count", { "aria-label": `${due}問` }, due)))), platform());
+    return h("header.site-top", h("a.brand", { href: "#" }, "さわってわかるLLM"), h("nav", { "aria-label": "画面" }, NAV.map(([k, t]) => h("a", { href: "#" + (k || "toc"), "aria-current": k === here ? "page" : null }, t, k === "review" && due > 0 && h("span.count", { "aria-label": `${due}問` }, due)))), platform());
   };
   /** 章以外の画面の外枠 */
   M.frameOf = (here, title, lead, ...body) => h("div.page", M.topBar(here), h("main.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, title), lead && h("p", lead)), body));

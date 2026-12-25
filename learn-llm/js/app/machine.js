@@ -1,5 +1,6 @@
-/* 次の一片を選びながら文章を作る装置。表紙・1章・実験台で使う。
-   選んだ人によって下線の色を変える: 藍 = 自分が選んだ / 朱 = モデルの確率で選ばれた */
+/* 次の一片を選びながら文章を作る装置。表紙と1章で使う。
+   選んだ人によって下線の色を変える: 藍 = 自分が選んだ / 朱 = モデルの確率で選ばれた
+   onPick({id, p, top, who, count}): 1つ選ばれるたびに呼ぶ。p と top は、選ぶ直前の確率と1位 */
 (function (M) {
   "use strict";
   const { h, put, ui } = M;
@@ -24,12 +25,12 @@
     };
     const pick = (id, who) => {
       if (ended() || full()) return false;
-      const p = api.probs[id], key = document.activeElement !== document.body;
+      const probs = api.probs, p = probs[id], top = M.argmax(probs), key = document.activeElement !== document.body;
       ids.push(id); how.push(who);
       if (id !== tok.eos) past.push(model.step(cache, id)); else past.push(past[past.length - 1]);
       paint();
       if (who === "mine" && key && document.activeElement === document.body) (bars.el.querySelector("button") || again).focus({ preventScroll: true });
-      onPick({ id, p, who, count: how.filter((w) => w !== "given").length });
+      onPick({ id, p, top, who, count: how.filter((w) => w !== "given").length });
       if (ended() || full()) { onEnd({ text: api.text }); return false; }
       return true;
     };

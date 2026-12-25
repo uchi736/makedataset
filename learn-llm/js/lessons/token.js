@@ -143,9 +143,9 @@
       },
       {
         id: "same",
-        title: "切り方が変わると、別の文になる",
+        title: "文字が同じなら、同じ文なのか",
         labTitle: "切り方だけを変えて渡す",
-        text: `<p>番号の列しか受け取らない、とはどういうことでしょうか。豆LLMに「太郎の家には」の続きを当てさせて確かめます。豆の村の太郎は、小鳥を飼っています。</p>
+        text: `<p>番号の列しか受け取らない、とはどういうことでしょうか。豆LLMに「太郎の家には」の続きを当てさせて確かめます。豆LLMが読んで育った「豆の村」の文章では、太郎は小鳥を飼っています。</p>
 <p>いつもの切り方では、「太郎」が1片です。これを、<mark>文字は1つも変えずに、1文字ずつに切って渡します</mark>。「太郎」は、「太」と「郎」の2つの番号に変わります。</p>`,
         tasks: [
           { id: "guess", text: "1文字ずつに切って渡すと答えがどうなるかを、予想して確かめる" },
@@ -224,7 +224,7 @@
             }));
             if (pair) return;
             const next = t.pairs().filter((p) => p.n > 1);
-            bars.update(next.slice(0, 5).map((p, i) => ({ key: p.a + "\n" + p.b, label: `${p.a} + ${p.b}`, value: p.n, hot: !i, onClick: () => merge(p, 380) })), { max: from.top });
+            bars.update(next.slice(0, 5).map((p, i) => ({ key: p.a + "\n" + p.b, label: `${p.a} + ${p.b}`, value: p.n, hot: !i, onClick: () => !busy && once(p) })), { max: from.top });
             len.set(t.tokens + "片", `はじめは${from.n}片`); kinds.set(t.vocab.length + "種類", `はじめは${from.v}種類`);
             put(made, t.merges.length ? ui.chips(t.merges.map(([a, b]) => a + b), { sub: (i) => i + 1 + "回目" }) : h("p.note", "まとめるたびに、ここに増えていきます。"));
             lock();
@@ -232,7 +232,7 @@
           const lock = () => { const end = !ready || !(t.pairs()[0]?.n > 1); one.disabled = end || play.on; play.el.disabled = end; };
           const merge = async (p, wait) => {
             p ??= t.pairs()[0];
-            if (busy || !p || p.n < 2) return false;
+            if (!p || p.n < 2) return false;
             busy = true;
             if (rest.hidden) still(text, () => { put(side, counts); rest.hidden = false; });
             const me = t, before = t.tokens, neu = p.a + p.b;
@@ -252,12 +252,17 @@
             if (which !== "story" && (t.merges.length > 3 || !left)) ctx.done("other");
             return left;
           };
-          const one = ui.button("いちばん多い組をまとめる", () => merge(null, 380));
+          // 押した分も「続けてまとめる」と同じ列に並べる (play.once)。まとめ終わる前に次を始めない。待つあいだに文章が替わったら、やめる
+          const once = (p) => { const me = t; play.once(() => me === t && merge(p, 380)); };
+          const one = ui.button("いちばん多い組をまとめる", () => once());
           const play = ui.player({ start: "続けてまとめる", kind: "sub", delay: 260, step: () => merge(null, 260), onState: () => lock() });
-          const own = ui.text({ label: "同じ言い回しが何度か出る文章を入れてください", rows: 4, max: 400, value: "すもももももももものうち。\n赤巻紙、青巻紙、黄巻紙。" });
-          const ownBox = h("div.group.l-token-own", { hidden: true }, own.el, ui.row(ui.button("この文章で始める", () => { play.halt(); load(own.value.trim() || TEXTS.story); show(); }, { kind: "sub" })));
+          const blank = h("p.l-token-say", { role: "status" });
+          const own = ui.text({ label: "同じ言い回しが何度か出る文章を入れてください", rows: 4, max: 400, value: "すもももももももものうち。\n赤巻紙、青巻紙、黄巻紙。", onInput: () => (blank.textContent = "") });
+          /** 自分の文章で始める。空なら、いまの文章を残したまま知らせる */
+          const mine = () => { const v = own.value.trim(); blank.textContent = v ? "" : "文章を入れてください。"; if (v) load(v); return !!v; };
+          const ownBox = h("div.group.l-token-own", { hidden: true }, own.el, blank, ui.row(ui.button("この文章で始める", () => { play.halt(); mine() ? show() : own.input.focus(); }, { kind: "sub" })));
           const work = h("div.l-token-work", h("div.l-token-grid", text, h("div.stack.l-token-ctrl", ui.row(one, play), say), side)), glide = M.calm() ? "auto" : "smooth", show = () => back(text, 90, glide);
-          const src = ui.seg({ label: "文章", options: [{ v: "story", t: "村のお話" }, { v: "mail", t: "仕事のメール" }, { v: "own", t: "自分で書く" }], onChange: (v) => { which = v; play.halt(); ownBox.hidden = v !== "own"; load(TEXTS[v] || own.value); v === "own" ? ownBox.scrollIntoView({ block: "nearest", behavior: glide }) : show(); } });
+          const src = ui.seg({ label: "文章", options: [{ v: "story", t: "村のお話" }, { v: "mail", t: "仕事のメール" }, { v: "own", t: "自分で書く" }], onChange: (v) => { which = v; play.halt(); ownBox.hidden = v !== "own"; if (v === "own") { mine(); ownBox.scrollIntoView({ block: "nearest", behavior: glide }); } else { load(TEXTS[v]); show(); } } });
           const counts = ui.group(null, h("div.row", h("h4", "隣り合う組"), h("span.note", "押すとまとめます")), bars), rest = h("div.stack", { hidden: true }, h("div.stats", len.el, kinds.el), ui.group("作った一片", made), src.el, ownBox);
           load(TEXTS.story);
           const all = Object.fromEntries(t.pairs().map((p) => [p.a + p.b, p.n])), top = t.pairs()[0], opts = ["太郎", "まし", "市場"];
@@ -268,8 +273,9 @@
           root.append(work, rest);
         },
         point: `<p>辞書も文法も教えていないのに、「ました」「市場」「行きました」のような、言葉らしい一片ができました。<mark>よく出る並びほど、長い一片にまとまります</mark>。めったに出ない言葉は、細かい一片のまま残ります。</p>
-<p>豆LLMの一覧も、いちばん多い組をまとめることを241回くり返して作りました。ただし、単語の切れ目をまたぐ組は、まとめないことにしています。7回目にできたのが「行きました」です。GPT-2の一覧は、5万回くり返して作られています。</p>`,
+<p>豆LLMの一覧も、いちばん多い組をまとめることを241回くり返して作りました。7回目にできたのが「行きました」です。GPT-2の一覧は、5万回くり返して作られています。</p>`,
         more: { title: "単語の間に空白がない日本語でも切れるのは、なぜか", html: `<p>数えるのは、隣り合う文字の回数だけです。単語の切れ目を知らなくても進められるので、日本語のように空白で区切らない言語でも、集めた文章からそのまま切り分け方を学べます。この用途でよく使われる道具に、GoogleのSentencePieceがあります。</p>
+<p>豆LLMの一覧を作るときは、決まりを1つ足しました。豆の村の文章は言葉を並べて作ったので、単語の切れ目が初めから分かっています。そこで、切れ目をまたぐ組は数えませんでした。</p>
 <p>まとめる回数を増やすほど、文章は短い番号の列になります。その代わりに一覧が大きくなり、確率を付ける候補も増えます。どこでやめるかは、モデルを作る人が決めます。</p>` },
       },
       {
@@ -366,6 +372,7 @@
         async lab(root, ctx) {
           const tok = ctx.tok, line = "花子は帽子を落としました。太郎が見つけて返しました。", list = tok.split(line), chars = Array.from(line), want = chars.filter((c) => c === "し").length, no = tok.id.get("し");
           const say = h("p.l-token-say", { "aria-live": "polite" }), later = h("div.stack", { hidden: true }), last = h("div.stack", { hidden: true });
+          const hide = list.filter((t) => t.includes("し"));
           let open = 0;
           const card = (t, onOpen) => {
             const id = tok.id.get(t), el = h("button.chip.l-token-card", { type: "button", disabled: true, "aria-label": `${id}番の札`, onclick: () => {
@@ -376,10 +383,9 @@
             } }, String(id));
             return el;
           };
-          const cards = list.map((t) => card(t, () => { if (++open === cards.length) shown(); }));
+          const cards = list.map((t) => card(t, () => { if (hide.includes(t) && ++open === hide.length) shown(); })); // 残りの札は、めくらなくてもよい
           const flipAll = ui.button("全部めくる", async () => { flipAll.disabled = true; for (const c of cards) { if (!c.classList.contains("open")) { c.click(); await M.sleep(M.calm() ? 0 : 70); if (ctx.signal.aborted) return; } } });
           const shown = () => {
-            const hide = list.filter((t) => t.includes("し"));
             still(root, () => { put(later, h("p", `「し」は${want}回です。${[...new Set(hide)].map((t) => `${tok.id.get(t)}番の「${t}」`).join("と")}に、${size(hide[0].replace(/[^し]/g, ""))}つずつ隠れていました。`)); last.hidden = false; });
             ctx.done("flip");
           };

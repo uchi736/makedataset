@@ -13,7 +13,7 @@
         labTitle: "続きを予想する",
         text: `<p>LLM（大規模言語モデル）の仕事は、見かけよりずっと単純です。<mark>ここまでの文章を読み、次に来る一片の候補すべてに確率を付ける</mark>。1回の計算でしているのは、これだけです。</p>
 <p>この「一片」を[[token|トークン]]と呼びます。単語くらいの長さのことが多いのですが、1文字や記号のこともあります。</p>
-<p>紙の上では、小さいけれど本物の言語モデル「豆LLM」が待っています。まず自分で続きを当ててから、モデルの答えと見比べてください。</p>`,
+<p>紙の上では、小さいけれど本物の言語モデル「豆LLM」が待っています。読んで育ったのは、架空の「豆の村」について書いた文章だけです。ほとんどは短いお話で、16人の住人を紹介する文も混じっています。まず自分で続きを当ててから、モデルの答えと見比べてください。</p>`,
         tasks: [
           { id: "pick", text: "続きを予想して、モデルの確率と見比べる" },
           { id: "grow", text: "棒を押して、文章を5片のばす" },
@@ -35,15 +35,10 @@
               return "";
             },
           });
-          const free = () => {
-            const m = M.machine({ tok, model, start: "ある日、花子は", n: 6, onPick: ({ id, count }) => {
-              if (count >= 5) ctx.done("grow");
-              if (id !== first) ctx.done("odd");
-              first = m.ended ? -1 : M.argmax(m.probs);
-            } });
-            let first = M.argmax(m.probs);
-            return m.el;
-          };
+          const free = () => M.machine({ tok, model, start: "ある日、花子は", n: 6, onPick: ({ id, top, count }) => {
+            if (count >= 5) ctx.done("grow");
+            if (id !== top) ctx.done("odd");
+          } }).el;
           root.append(h("p.machine-text", { style: { "min-height": "0" } }, tok.encode(text).map((i) => h("span", tok.vocab[i])), h("span.caret")), guess, next);
         },
         point: `<p>LLMの出力は1つの答えではなく、<mark>候補すべてに付いた確率の一覧</mark>です。豆LLMなら448個、2019年のGPT-2なら50,257個の確率が、1回の計算で出ます。</p>
@@ -68,7 +63,7 @@
           const flow = ui.phases(["文章を読む", "確率を出す", "1つ選ぶ", "後ろに付ける"], { loop: true });
           const text = h("p.machine-text", { "aria-live": "off" }), bars = ui.nextBars({ tok, n: 5 });
           const turns = ui.stat("計算した回数", "0"), size = ui.stat("いまの長さ", "0"), past = h("div.stack");
-          const pick = M.sampler({ temp: 0.9 });
+          const pick = M.sampler(); // 棒に出した確率のまま選ぶ
           let ids, made, cache, logits, stories = 0;
           const paint = (last) => put(text, ids.slice(1).map((id, i) => h("span", { class: i >= ids.length - 1 - made ? (last && i === ids.length - 2 ? "auto last" : "auto") : null }, tok.vocab[id])));
           const begin = () => {
@@ -78,16 +73,17 @@
             bars.update(M.softmax(logits));
           };
           const over = () => ids[ids.length - 1] === tok.eos || ids.length > 120;
-          const turn = async (wait) => {
+          /** 1回ぶん進める。pace() は1段階の長さ (ミリ秒) */
+          const turn = async (pace) => {
             if (over()) begin();
-            flow.set(0); await M.sleep(wait); if (ctx.signal.aborted) return false;
+            flow.set(0); await M.sleep(pace()); if (ctx.signal.aborted) return false;
             const { id, probs } = pick(logits);
-            flow.set(1); bars.update(probs); await M.sleep(wait); if (ctx.signal.aborted) return false;
-            flow.set(2); bars.update(probs, { hot: id, dim: (i) => i !== id }); await M.sleep(wait); if (ctx.signal.aborted) return false;
+            flow.set(1); bars.update(probs); await M.sleep(pace()); if (ctx.signal.aborted) return false;
+            flow.set(2); bars.update(probs, { hot: id, dim: (i) => i !== id }); await M.sleep(pace()); if (ctx.signal.aborted) return false;
             flow.set(3); ids.push(id); made++; paint(true);
             turns.set(fmt.int(made)); size.set(ids.length - 1 + "片");
             if (!over()) logits = model.step(cache, id);
-            await M.sleep(wait);
+            await M.sleep(pace());
             if (over()) {
               flow.set(-1);
               ctx.done("end");
@@ -96,15 +92,17 @@
               return false;
             }
           };
+          const fast = () => [420, 160, 45, 4][speed.value];
           let busy = false;
-          const one = ui.button("1回だけ進める", async () => { if (busy || play.on) return; busy = true; await turn(550); busy = false; ctx.done("one"); }, { kind: "sub" });
+          // 「続けて動かす」と同じ列に並べる (play.once)。前の回が終わる前に次を始めると、古い予想で選んだ一片が文の途中に入る
+          const one = ui.button("1回だけ進める", async () => { if (busy || play.on) return; busy = true; await play.once(() => turn(() => (play.on ? fast() : 550))); busy = false; ctx.done("one"); }, { kind: "sub" });
           const speed = ui.slider({ label: "速さ", min: 0, max: 3, step: 1, value: 2, show: (v) => ["ゆっくり", "ふつう", "速い", "とても速い"][v] });
-          const play = ui.player({ step: () => turn([420, 160, 45, 4][speed.value]), delay: 0, onState: (on) => (one.disabled = on) });
+          const play = ui.player({ step: () => turn(fast), delay: 0, onState: (on) => (one.disabled = on) });
           begin();
           root.append(flow.el, text, bars.el, h("div.stats", turns.el, size.el), ui.row(play.el, one, speed), past);
         },
         point: `<p>長い文章も、<mark>「読む → 確率を出す → 1つ選ぶ → 付け足す」のくり返し</mark>で書かれます。返事が一片ずつ画面に出てくるのは、演出ではなく、この順に作られているからです。</p>
-<p>確率に従って選ぶので、同じ書き出しでも毎回違う話になります。選び方は6章で詳しく試します。</p>`,
+<p>確率に従って選ぶので、同じ書き出しでも毎回違う話になります。まれに確率の低い一片が選ばれ、そこから文が乱れることもあります。選び方は6章で詳しく試します。</p>`,
         more: { title: "先のことは何も考えていないのか", html: `<p>出力が一片ずつだからといって、先を見ていないとは限りません。Anthropicの2025年の研究では、Claude 3.5 Haikuが韻を踏む詩を書くとき、2行目を書き始める前に、行末に置く語の候補を用意していた証拠が見つかりました。</p><p>つまり「一片ずつ出す」ことと「内部で先を見込んで計算する」ことは両立します。</p>` },
       },
       {
@@ -112,7 +110,7 @@
         title: "文脈を変えると、予想も変わる",
         labTitle: "文の一部だけを変える",
         text: `<p>同じ「大きな」の続きでも、川の話か畑の話かで、来そうな言葉は違います。モデルはそれまでの文章全体を手がかりにします。この手がかりの部分を[[context|文脈]]と呼びます。</p>
-<p>2つの文を並べて、どの言葉を変えると予想が動くかを調べてください。棒に付いた青い縦線は、もう一方の文での確率です。</p>`,
+<p>2つの文を並べて、どの言葉を変えると予想が動くかを調べてください。もう一方の文でも来そうな言葉には、そちらでの確率の位置に青い縦線が付きます。</p>`,
         tasks: [
           { id: "place", text: "場所を変えて、確率の一覧がどう変わるかを見る" },
           { id: "name", text: "名前だけを変えて、ほとんど変わらないことを確かめる" },
@@ -153,29 +151,37 @@
           { id: "zoom", text: "つまみを動かして、いちばん大きな正方形が見えるまで離れる" },
         ],
         lab(root, ctx) {
-          const models = [["豆LLM", 387744], ["GPT-2（2019年、最大の版）", 1.542e9], ["GPT-3（2020年）", 1.75e11], ["Llama 3.1（2024年、最大の版）", 4.05e11]];
+          const models = [["豆LLM", "", 387744], ["GPT-2", "（2019年、最大の版）", 1.542e9], ["GPT-3", "（2020年）", 1.75e11], ["Llama 3.1", "（2024年、最大の版）", 4.05e11]];
           const side = (n) => Math.sqrt(n) / 1000; // メートル
           const len = (m) => (m < 1 ? Math.round(m * 100) + "センチ" : fmt.int(m) + "メートル");
-          const H = 340, box = h("div"), cap = h("p.note", { "aria-live": "polite" });
-          let view = 0.9;
-          const things = [["教室（約8メートル四方）", 8, 8], ["サッカー場（105×68メートル）", 105, 68]];
+          const at = (v) => 0.9 * 10 ** ((v / 100) * 2.9); // つまみの位置から、図の縦の長さ (メートル)
+          const box = h("div"), cap = h("p.note", { "aria-live": "polite" });
+          const mame = { fill: "var(--shu)", rx: 1 }, big = { fill: "var(--ai-wash)", stroke: "var(--ai)", "stroke-width": 1.5 }, line = { fill: "none", stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" };
+          // 図に描くもの。あとのものほど手前に出る。年と版は下の表にあるので、札には名前と長さだけを書く
+          const shapes = [
+            ...models.map(([name, , n], i) => ({ w: side(n), h: side(n), look: i ? big : mame, bold: true, t: `${name} ${len(side(n))}` })).reverse(),
+            { w: 8, h: 8, look: line, t: "教室（約8メートル四方）" }, { w: 105, h: 68, look: line, t: "サッカー場（105×68メートル）" },
+          ];
           const draw = () => {
-            const W = box.clientWidth;
+            const W = box.clientWidth, H = Math.min(340, W), view = at(zoom.value), k = H / view;
             if (!W) return;
-            const k = (H - 10) / view, g = M.s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "重みの数を正方形の広さで比べた図", style: { display: "block" } });
-            const put1 = (w, hh, attrs, label, strong) => {
-              const pw = w * k, ph = hh * k;
-              if (pw > 3) g.append(M.s("rect", { x: 1, y: H - 1 - ph, width: pw, height: ph, ...attrs }));
-              if (ph > 24 && ph < H * 1.6) g.append(M.s("text", { x: Math.min(pw, W) - 8 < 190 ? 9 : Math.min(pw, W - 6) - 8, y: Math.max(20, H - ph + 19), "text-anchor": Math.min(pw, W) - 8 < 190 ? "start" : "end", style: { font: `${strong ? 700 : 400} 14.5px var(--text)`, fill: "var(--ink)", "paint-order": "stroke", stroke: "var(--panel)", "stroke-width": "4px" } }, label));
-            };
-            for (const [name, n] of models.slice().reverse()) put1(side(n), side(n), name === "豆LLM" ? { fill: "var(--shu)", rx: 1 } : { fill: "var(--ai-wash)", stroke: "var(--ai)", "stroke-width": 1.5 }, `${name} ${len(side(n))}`, true);
-            for (const [name, w, hh] of things) put1(w, hh, { fill: "none", stroke: "var(--ink2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, name);
-            put(box, g);
-            cap.textContent = `いま見えている高さは約${len(view)}。` + (side(models[0][1]) * k < 3 ? "豆LLMは小さすぎて、もう見えません。" : "左下の赤い正方形が豆LLMです。");
+            const g = M.s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "重みの数を正方形の広さで比べた図", style: { display: "block" } }), tags = [];
+            put(box, g); // 札の幅は、画面に置いてから測る
+            for (const x of shapes) if (x.w * k > 3) g.append(M.s("rect", { x: 1, y: H - 1 - x.h * k, width: x.w * k, height: x.h * k, ...x.look }));
+            // 札は小さいものから順に、右上の角の内側へ置く。入りきらなければ左へ寄せ、ほかの札に重なるなら出さない
+            for (const x of [...shapes].sort((a, b) => a.h - b.h)) {
+              if (x.h * k < 24 || x.h * k > H * 1.6) continue;
+              const t = g.appendChild(M.s("text", { y: Math.max(20, H - x.h * k + 19), style: { font: `${x.bold ? 700 : 400} 14.5px var(--text)`, fill: "var(--ink)", "paint-order": "stroke", stroke: "var(--panel)", "stroke-width": "4px" } }, x.t));
+              const right = Math.min(x.w * k, W - 6) - 8, fits = right - t.getComputedTextLength() > 9;
+              t.setAttribute("x", fits ? right : 9); t.setAttribute("text-anchor", fits ? "end" : "start");
+              const b = t.getBBox();
+              if (tags.some((a) => b.x < a.x + a.width && a.x < b.x + b.width && b.y < a.y + a.height && a.y < b.y + b.height)) t.remove(); else tags.push(b);
+            }
+            cap.textContent = `いま見えている高さは約${len(view)}。` + (side(models[0][2]) * k < 3 ? "豆LLMは小さすぎて、もう見えません。" : "左下の赤い正方形が豆LLMです。");
           };
-          const zoom = ui.slider({ label: "離れて見る", min: 0, max: 100, step: 1, value: 0, show: () => len(view), ends: ["机の上", "空の上"], onInput: (v) => { view = 0.9 * 10 ** ((v / 100) * 2.9); draw(); zoom.el.querySelector("output").textContent = len(view); if (v >= 98) ctx.done("zoom"); } });
-          zoom.el.querySelector("output").textContent = len(view);
-          const show = h("div.stack", { hidden: true }, box, cap, zoom.el, ui.table(["モデル", "重みの数", "一辺"], models.map(([a, n]) => [a, a === "豆LLM" ? fmt.int(n) : fmt.big(n), len(side(n))])));
+          const zoom = ui.slider({ label: "離れて見る", min: 0, max: 100, step: 1, value: 0, show: (v) => len(at(v)), ends: ["机の上", "空の上"], onInput: (v) => { draw(); if (side(models[3][2]) < at(v) * 0.99) ctx.done("zoom"); } });
+          const fixed = (t) => h("span", { style: { "white-space": "nowrap" } }, t), byWord = (t) => h("span", { style: { "word-break": "keep-all" } }, t); // 狭い画面でも、数や「2019年」を途中で折り返さない
+          const show = h("div.stack", { hidden: true }, box, cap, zoom.el, ui.table(["モデル", "重みの数", "一辺"], models.map(([a, more, n], i) => [byWord(a + more), fixed(i ? fmt.big(n) : fmt.int(n)), fixed(len(side(n)))])));
           new ResizeObserver(draw).observe(box);
           root.append(ui.guess({ q: "重みが1,750億個あるGPT-3の正方形は、一辺どれくらいでしょう。", options: ["約6メートル（教室の中に収まる）", "約60メートル（校庭くらい）", "約420メートル（校庭をはみ出す）"], reveal: (i) => { show.hidden = false; draw(); ctx.done("guess"); return (i === 2 ? "そのとおりです。" : "もっと大きく、") + "一辺は約418メートルです。つまみを動かして確かめてください。"; } }), show);
         },
@@ -188,21 +194,21 @@
     quiz: [
       { id: "output", q: "LLMが1回の計算で出すものは、どれですか。", options: [
         { t: "次に来る一片の候補すべてに付いた確率", ok: true, why: "ここから1つを選び、文章の後ろに付けます。" },
-        { t: "質問への答えの文章まるごと", why: "文章は、一片を選ぶ計算を何度もくり返して作ります。" },
-        { t: "いちばん正しい単語1つ", why: "出るのは1つの答えではなく確率の一覧で、正しさの採点でもありません。" },
-        { t: "質問に関係する文章の検索結果", why: "検索はしていません。外の資料を渡して答えさせる方法は15章で扱います。" },
+        { t: "質問への答えを最後まで書いた文章", why: "文章は、一片を選ぶ計算を何度もくり返して作ります。" },
+        { t: "いちばん正しいと判定した単語1つ", why: "出るのは1つの答えではなく確率の一覧で、正しさの採点でもありません。" },
+        { t: "質問に関係する文章を探した検索結果", why: "検索はしていません。外の資料を渡して答えさせる方法は15章で扱います。" },
       ] },
       { id: "loop", type: "order", q: "文章を書くときの流れを、順に並べてください。", items: ["ここまでの文章を読む", "候補すべての確率を出す", "確率をもとに一片を選ぶ", "選んだ一片を文章の後ろに付ける"], why: "4つ目が終わると、のびた文章で1つ目に戻ります。" },
-      { id: "context", q: "「川で太郎は大きな」の「川」を「畑」に変えると、続きの確率が変わりました。モデルの何が変わったのでしょうか。", options: [
-        { t: "読ませた文章だけが変わり、重みは変わっていない", ok: true, why: "同じ重みでも、文脈が変われば計算の結果が変わります。" },
-        { t: "重みが、畑の話に合わせて書き換わった", why: "使っているあいだ、重みは変わりません。変わるのは学習のときです（7章）。" },
-        { t: "語彙に「いも」が加わった", why: "語彙は決まっていて、使っている途中で増えることはありません。" },
+      { id: "context", q: "「川で太郎は大きな」の「川」を「畑」に変えると、続きの確率が変わりました。なぜでしょうか。", options: [
+        { t: "モデルは同じままで、読ませた文章が変わったから", ok: true, why: "重みは1つも変わっていません。同じ重みでも、文脈が変われば計算の結果が変わります。" },
+        { t: "モデルの重みが、畑の話に合わせて書き換わったから", why: "使っているあいだ、重みは変わりません。変わるのは学習のときです（7章）。" },
+        { t: "候補の一覧に、畑でとれる「いも」が加わったから", why: "候補の一覧は決まっていて、使っている途中で増えることはありません（2章）。" },
       ] },
       { id: "true", type: "multi", q: "正しい説明はどれですか。", options: [
         { t: "選んだ一片は、次の予想の材料になる", ok: true, why: "だから、途中で選んだ言葉がその後の話を決めていきます。" },
         { t: "「終わり」の印が選ばれると、文章が終わる", ok: true, why: "決めておいた長さの上限で止めることもあります。" },
         { t: "確率が高い続きは、事実として確かめられている", why: "確率は「続きとして来やすい度合い」です。もっともらしい間違いは14章で扱います。" },
-        { t: "一片は、必ず単語1つ分である", why: "1文字や記号、単語の一部のこともあります（2章）。" },
+        { t: "一片は、1文字や記号だけのこともある", ok: true, why: "単語くらいの長さのことが多いのですが、単語の一部だけのこともあります（2章）。" },
       ] },
     ],
 

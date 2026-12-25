@@ -28,7 +28,7 @@
   residual: { t: "残差接続", en: "residual connection", d: "層の計算結果で置きかえるのではなく、もとの値に足し込むつなぎ方。前の層の情報が残り、深く重ねても学習しやすくなる。", l: "layers", see: ["layer"] },
   logitlens: { t: "ロジットレンズ", en: "logit lens", d: "途中の層の値を、最後の層と同じやり方で確率に直して、その時点の「予想」をのぞく方法。", l: "layers", see: ["layer", "logit"] },
   moe: { t: "専門家の混合（MoE）", en: "mixture of experts", d: "全結合層をいくつも用意し、トークンごとに一部だけを使う組み立て方。重みの総数を増やしても、1回の計算量を抑えられる。", l: "layers", see: ["mlp"] },
-  logit: { t: "ロジット（得点）", en: "logit", d: "確率に直す前の、候補ごとの得点。高いほど選ばれやすい。正の数にも負の数にもなる。", l: "sample", see: ["softmax"] },
+  logit: { t: "ロジット（得点）", en: "logit", d: "確率に直す前の、候補ごとの得点。高いほど選ばれやすい。正の数にも負の数にもなる。注意機構で、見に行く先を決める得点とは別の数。", l: "sample", see: ["softmax"] },
   temperature: { t: "温度", en: "temperature", d: "得点を割る数。低いほど1位に集まり、高いほど下位も選ばれやすくなる。0なら、いつも1位を選ぶ。", l: "sample", see: ["softmax", "topp"] },
   topk: { t: "top-k", en: "top-k sampling", d: "確率の高い順にk個だけを残して、その中から選ぶ方法。", l: "sample", see: ["topp"] },
   topp: { t: "top-p", en: "nucleus sampling", d: "確率の高い順に足していき、合計がpに届いたところまでを候補に残す方法。自信があるときは候補が減り、迷っているときは増える。", l: "sample", see: ["topk", "temperature"] },

@@ -53,6 +53,7 @@ button.l-embed-strip:hover:not(:disabled), button.l-embed-strip.mine { border-co
 .l-embed-log li.on { border-color: var(--ai); }
 .l-embed-log small { display: block; font: 400 14px/1.4 var(--text); color: var(--ink2); }
 .l-embed-log b { font: 700 19px/1.4 var(--mono); }
+.l-embed-see { scroll-margin: 88px 0 72px; }
 .l-embed-map + .note, .l-embed-fan + .note { margin-top: -8px; }
 i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: baseline; }
 `);
@@ -170,7 +171,7 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
       }, wait);
     };
     const nearest = (e) => { const b = svg.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = -1, k = 34 ** 2; xy.forEach(([u, v], i) => { const q = (u - x) ** 2 + (v - y) ** 2; if (q < k) { k = q; best = i; } }); return best; };
-    svg.addEventListener("click", (e) => { const i = nearest(e); if (i >= 0) onPick(i); });
+    svg.addEventListener("click", (e) => { const i = nearest(e); ui.tip.hide(); if (i >= 0) onPick(i); });
     svg.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const i = nearest(e); i >= 0 ? ui.tip.show(e.clientX, e.clientY, w[i]) : ui.tip.hide(); });
     svg.addEventListener("pointerleave", ui.tip.hide);
     return { el: fitted("l-embed-map.pickable", svg, (x) => { W = x; draw(); }), update(...a) { now = a; draw(); } };
@@ -221,6 +222,8 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
           const { no, row, cos } = book(model, ctx.tok);
           const strip = (w, label) => ui.heat({ rows: 1, cols: 96, get: (_, c) => row(w)[c], signed: true, max: 0.3, height: 26, label });
           const slots = [["太郎", "花子", "美咲"], ["は"], ["大きな", "小さな", "白い"], ["川", "海", "畑", "市場"], ["へ"], ["行きました", "出かけました", "向かいました"], ["。"]], now = slots.map((x) => x[0]);
+          // 名前と場所は、同じ種類どうしでも縞があまり似ない。その理由を、替えたときに添える
+          const apart = { 0: "どちらも人の名前ですが、だれの話かによって続く言葉が違うので、1人ずつ違う模様になっています（4節）。", 3: "どちらも場所ですが、そこに出てくる物が違うので、模様もそれぞれ違います。" };
           const say = h("p", { role: "status" }, "枠の付いた言葉を押すと、別の言葉に入れかわります。"), nums = h("p.note"), text = h("p.machine-text", { style: { "min-height": "0" } });
           const paint = (hot) => put(text, now.map((w, i) => h("span", { class: i === hot ? "mine last" : null }, w)));
           const read = (w) => (nums.textContent = `「${w}」の数は、${Array.from(row(w).slice(0, 4), near2).join("、")}、…と96個続きます。縞は、プラスの数を赤、マイナスの数を青で塗ったものです。0から離れるほど、色がはっきりします。`);
@@ -229,7 +232,7 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
             const name = ws.length < 2 ? h("span.l-embed-fix", ws[0]) : ui.button(ws[0], () => {
               const was = now[i], w = (now[i] = ws[(ws.indexOf(was) + 1) % ws.length]), c = cos(was, w);
               name.textContent = w; id.textContent = no(w); bar.update({ get: (_, k) => row(w)[k] }); paint(i); read(w);
-              say.textContent = `「${was}」を「${w}」に替えました。引く行は${no(was)}番から${no(w)}番に変わり、縞は${c > 0.95 ? "ほとんど同じです" : c > 0.7 ? "よく似ています" : c > 0.45 ? "似た所と違う所が混ざっています" : "別の模様になりました"}。`;
+              say.textContent = `「${was}」を「${w}」に替えました。引く行は${no(was)}番から${no(w)}番に変わり、縞は${c > 0.95 ? "ほとんど同じです" : c > 0.7 ? "よく似ています" : c > 0.45 ? "似た所と違う所が混ざっています" : "別の模様になりました"}。${apart[i] || ""}`;
               ctx.done("swap");
             }, { kind: "sub" });
             return h("li", name, id, bar.el);
@@ -398,7 +401,7 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
 
           const turned = (i) => kind(near[3][i][0][0]) === kind(i) && kind(near[last][i][0][0]) !== kind(i);
           let at = 0, sel = -1, guess = -1;
-          const map = cloud({ words: X.words.map((x) => x[0]), team, onPick: (i) => choose(i) }), log = h("div.group"), under = h("p.note");
+          const map = cloud({ words: X.words.map((x) => x[0]), team, onPick: (i) => choose(i) }), log = h("div.group.l-embed-see"), under = h("p.note");
           const a = ui.stat("いちばん近い言葉が同じ色", ""), b = ui.stat("同じ色どうしの近さの平均", ""), say = h("p", { role: "status" });
           const talk = () => [
             "学習前です。数はでたらめなので、色が混ざっています。",
@@ -426,11 +429,15 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
               h("p", trace(sel, p, q)));
           };
           const go = (k) => { at = k; show(); if (k >= 2) ctx.done("split"); if (k === last) ctx.done("end"); };
-          const choose = (i) => { sel = i; pick.set(name(i)); show(); if (turned(i)) ctx.done("turn"); };
+          const choose = async (i) => {
+            sel = i; pick.set(name(i)); show();
+            if (turned(i)) ctx.done("turn");
+            await M.frame(); log.scrollIntoView({ block: "nearest", behavior: M.calm() ? "auto" : "smooth" }); // 記録が下のバーに隠れていれば、見える所まで送る
+          };
           const slide = ui.slider({ label: "学習した回数", min: 0, max: last, step: 1, value: 0, show: (v) => fmt.int(X.steps[v]) + "回", ends: ["学習前", "学習後"], onInput: go });
-          const play = ui.player({ start: "0回から動かす", delay: 0, step: async () => { if (at === last || !play.moved) slide.set(0, true); else slide.set(at + 1, true); play.moved = true; await M.sleep(1100); return !ctx.signal.aborted && at < last; }, onState: (on) => { if (!on && play) play.moved = false; } });
+          const play = ui.player({ start: "0回から動かす", delay: 1100, step: () => { slide.set(at === last || !play.moved ? 0 : at + 1, true); play.moved = true; return at < last; }, onState: (on) => { if (!on && play) play.moved = false; } });
           const pick = ui.select({ label: "点を名前で選ぶ", options: ["（選んでいません）", ...X.words.map((x) => x[0])], onChange: (w) => { const i = X.words.findIndex((x) => x[0] === w); if (i >= 0) choose(i); } });
-          const tools = h("div.stack", { hidden: true }, ui.row(slide, play), h("div.stats", a.el, b.el), say, log, ui.row(pick));
+          const tools = h("div.stack", { hidden: true }, log, ui.row(slide, play), h("div.stats", a.el, b.el), say, ui.row(pick));
           root.append(ui.guess({
             q: "下の図は、学習前の46語です。色ごとに分かれるのは、何回目くらいでしょう。",
             options: ["60回ころ", "600回ころ", "最後の6,000回"],
@@ -517,7 +524,7 @@ i.l-embed-dot { display: inline-block; width: 11px; height: 11px; border-radius:
         { t: "学習に使う文章が変われば、近い言葉も変わる", ok: true, why: "「猫」と「みかん」が近かったのは、豆の村の文章がそうだったからです。" },
         { t: "学習を始める前から、似た意味の言葉は近くに置かれている", why: "学習前の座標は、でたらめな数です。次の一片を当てる練習の中で、まとまりができました。" },
         { t: "96個の数には、1つずつ「大きさ」や「生き物らしさ」のような意味が割り当てられている", why: "ふつう、1つの数だけを見ても意味は読み取れません。意味は、数の組み合わせや、ほかの言葉との位置関係に表れます。" },
-        { t: "近さが0.9ある2語は、同じ意味だと考えてよい", why: "近いのは使われ方です。反対語や、同じ話に出てくるだけの言葉も近くなります。" },
+        { t: "近さが0.8を超える2語でも、意味は反対のことがある", ok: true, why: "近いのは使われ方です。豆LLMでは、「大きな」と「小さな」が0.87、「いいですよ」と「だめです」が0.88でした。" },
       ] },
     ],
 

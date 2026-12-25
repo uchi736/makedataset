@@ -3,7 +3,7 @@
 大規模言語モデル（LLM）の仕組みと使い方を、手を動かして学ぶ日本語の教材アプリ。
 小さいけれど本物の言語モデル「豆LLM」（重み387,744個）がページの中で動き、章ごとに分解・実験できる。
 
-- **19章・52の実験・76問の確認テスト**。1章は6〜9分で、全部で約2時間半
+- **19章・82の実験・76問の確認テスト**。1章は10〜15分ほどで、全部で4時間あまり
 - 確率の棒も、注意の重みも、学習の様子も、その場で計算した本物の値。縮めた模型を使う所には「模型」と書いてある
 - 復習（忘れかけたころに出し直す）、用語集、総合テスト、自由に試せる実験台つき
 - サーバーもインストールも要らない。計算はすべて、見ている人の画面の中で行う
@@ -24,10 +24,11 @@ python3 -m http.server 8000 --directory learn-llm   # http://localhost:8000/
 
 学習の記録は、見ている人のブラウザーの中（`localStorage`）だけに残る。
 
-claude.ai のアーティファクトとして公開すると、次の3つが加わる（ほかの場所では、部品ごと表示されない）。
+claude.ai のアーティファクトとして公開すると、次の4つが加わる（ほかの場所では、部品ごと表示されない）。
 
 - 記録を、本人だけが読める保存場所にも写す。同じアカウントなら、別の端末でも続きから学べる
 - 開いている節の内容について、Claude に質問できる。自分の言葉で書いた説明も見てもらえる
+- 12章・16章・19章に、Claude に実際に頼んで比べる実験が増える（12章は2つ）
 - 上の帯に、共有とコメントのボタンが出る
 
 ## 章立て
@@ -50,12 +51,15 @@ claude.ai のアーティファクトとして公開すると、次の3つが加
 |---|---|
 | `w-base` | 事前学習だけのモデル。文章の続きを書く |
 | `w-sft` | 指示学習をしたモデル。質問に答える |
-| `w-samurai` | 口調だけを変える差分（LoRA） |
+| `w-samurai` | 口調だけを変える差分（LoRA）。`w-sft` に足して使う |
+| `w-tool` | 道具の頼み方だけを教えた差分（16章）。`w-sft` に足して使う |
 | `w-step60`〜`w-step2000` | 事前学習の途中経過 |
 | `w-d8`〜`w-d64` | 大きさの違うモデル |
 | `w-calc` | 足し算だけを学んだモデル（途中の式を書く場合と書かない場合） |
-| `finder` | 資料さがし用の小さな埋め込み |
+| `finder` | 資料さがし用の小さな埋め込み（15章） |
+| `embeds` | 学習の途中で、言葉の座標がどう動いたかの記録（3章） |
 | `records` | 訓練のときに取った記録（損失、途中の文章、測定結果） |
+| `tokenizer`・`world` | 語彙と結合規則、村人の設定 |
 
 ## フォルダ
 
@@ -82,7 +86,7 @@ node learn-llm/tests/cloud.smoke.mjs     # claude.ai で公開したときだけ
 
 ## モデルを作り直すとき
 
-4コアのCPUで、全部を合わせて2時間ほどかかる。
+4コアのCPUで、全部を合わせて3時間ほどかかる（半分は、大きさの比較）。
 
 ```bash
 cd learn-llm/model
@@ -90,6 +94,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 python train.py tokenizer && python train.py base    # 語彙と事前学習
 python train.py sft && python train.py lora          # 指示学習と口調の差分
 python train.py scale && python train.py data        # 大きさ・データの量の比較
+python tool.py --work work                           # 道具の頼み方の差分
 python calc.py --work work && python rl.py --work work && python finder.py --work work
 python train.py records && python export.py          # js/data と tests/fixtures.json を書き出す
 ```

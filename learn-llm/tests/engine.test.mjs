@@ -12,7 +12,7 @@ const js = join(here, "..", "js");
 const data = process.env.MAME_DATA || join(js, "data");
 const load = (p) => vm.runInThisContext(readFileSync(p, "utf8"), { filename: p });
 ["tokenizer", "sample", "model", "train", "search", "stats", "village", "calc"].forEach((f) => load(join(js, "engine", f + ".js")));
-["tokenizer", "world", "w-base", "w-sft", "w-calc", "finder"].forEach((f) => { try { load(join(data, f + ".js")); } catch (e) { if (e.code !== "ENOENT") throw e; } });
+["tokenizer", "world", "w-base", "w-sft", "w-tool", "w-calc", "finder"].forEach((f) => { try { load(join(data, f + ".js")); } catch (e) { if (e.code !== "ENOENT") throw e; } });
 const M = globalThis.Mame;
 const fx = JSON.parse(readFileSync(process.env.MAME_FIXTURES || join(here, "fixtures.json"), "utf8"));
 const tok = new M.Tokenizer(M.data.tokenizer);
@@ -32,6 +32,14 @@ test("次のトークンの得点が JAX と同じ", () => {
     const worst = Math.max(...last.map((v, i) => Math.abs(v - logits[i])));
     assert.ok(worst < 2e-3, `${name}: ずれの最大 ${worst}`);
   }
+});
+
+test("差分と座標の直しを足したモデルも、JAX と同じ", { skip: !fx.tool && "まだ訓練していない" }, () => {
+  const sft = model("sft"), before = sft.w.wte.slice(), m = sft.withLora(model("tool")), { logits } = m.run(fx.tool.ids);
+  const worst = Math.max(...fx.tool.last.map((v, i) => Math.abs(v - logits[i])));
+  assert.ok(worst < 2e-3, `ずれの最大 ${worst}`);
+  assert.equal(tok.vocab[M.argmax(logits)], "川");
+  assert.deepEqual(sft.w.wte, before, "元の重みが変わっている");
 });
 
 test("注意の重みが JAX と同じで、合計が1になる", () => {

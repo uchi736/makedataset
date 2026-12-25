@@ -357,7 +357,7 @@ button.l-halluc-line[aria-pressed="true"] { border-color: var(--ai); background:
         },
         point: `<p><mark>確かめる手間は、外れたときの損の大きさで決めます</mark>。案出しなら、そのまま使えます。人に渡す数字や引用は元の資料と照らし、体やお金にかかわることは専門の人にも聞きます。</p>
 <p>はじめから資料を渡し、それをもとに答えさせる方法もあります。どこに書いてあるかをすぐ見られるので、確かめやすくなります。これを[[grounding|根拠付け]]と呼び、次の15章で試します。</p>`,
-        more: { title: "知識の締め切りは2種類ある", html: `<p>学習が終わった後の出来事を、モデルは資料なしでは知りようがありません。この締め切りには2種類あります。知識が十分で頼れる最後の時期と、学習データ全体の最後の時期です。たとえばClaude Haiku 4.5では、前者が2025年2月、後者が2025年7月です。2つがそろうモデルもあり、Claude Opus 5.6はどちらも2026年10月です。</p>
+        more: { title: "知識の締め切りは2種類ある", html: `<p>学習が終わった後の出来事を、モデルは資料なしでは知りようがありません。この締め切りには2種類あります。知識が十分で頼れる最後の時期と、学習データ全体の最後の時期です。たとえばClaude Haiku 4.5では、前者が2025年2月、後者が2025年7月です。2つがそろうモデルもあり、Claude Sonnet 5.6はどちらも2026年10月です。</p>
 <p>締め切りより前のことなら詳しい、とも限りません。2024年の研究が調べたRedPajamaというモデルは、2023年版のウィキペディアも学習に使っていました。ところが、ウィキペディアについての知識は、実質2019年ごろまでと推定されました。新しい話を聞くときは、資料を渡すか、日付の付いた情報で確かめます。</p>` },
       },
     ],
@@ -404,7 +404,7 @@ button.l-halluc-line[aria-pressed="true"] { border-color: var(--ai); background:
       { t: "Xiongほか「Can LLMs Express Their Uncertainty?」（2024年）", u: "https://arxiv.org/abs/2306.13063" },
       { t: "Mata v. Avianca, Inc. の制裁の決定（米国の連邦地方裁判所、2023年6月22日）", u: "https://law.justia.com/cases/federal/district-courts/new-york/nysdce/1:2022cv01461/575368/54" },
       { t: "Anthropic「Claude Haiku 4.5」の仕様表（知識の締め切り）", u: "https://platform.claude.com/docs/en/models/haiku-4-5/overview" },
-      { t: "Anthropic「Claude Opus 5.6」の仕様表（知識の締め切り）", u: "https://platform.claude.com/docs/en/models/opus-5-6/overview" },
+      { t: "Anthropic「Claude Sonnet 5.6」の仕様表（知識の締め切り）", u: "https://platform.claude.com/docs/en/models/sonnet-5-6/overview" },
       { t: "Chengほか「Dated Data: Tracing Knowledge Cutoffs in Large Language Models」（2024年）", u: "https://arxiv.org/abs/2403.12958" },
     ],
   });

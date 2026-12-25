@@ -21,16 +21,16 @@
 .l-attn-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .l-attn-lines path, .l-attn-head path { fill: none; stroke: var(--shu); stroke-linecap: round; }
 
-.l-attn-grid { display: grid; grid-template-columns: 2.9em repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.l-attn-grid { display: grid; grid-template-columns: 2.5em repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
 .l-attn-grid > span { font-size: 14px; line-height: 1.4; color: var(--ink2); text-align: center; }
-.l-attn-head { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 5px 4px; border: 1.5px solid var(--edge); border-radius: 5px; background: var(--panel); }
+.l-attn-head { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 5px 2px; border: 1.5px solid var(--edge); border-radius: 5px; background: var(--panel); }
 .l-attn-head:hover { border-color: var(--ai); }
 .l-attn-head[aria-pressed="true"] { border-color: var(--ai); box-shadow: inset 0 0 0 1.5px var(--ai); }
 .l-attn-head svg { display: block; width: 100%; height: auto; }
 .l-attn-head circle { fill: var(--edge); }
 .l-attn-head circle.me { fill: var(--ai); }
-.l-attn-cap { min-width: 2.6em; padding: 0 5px; border-radius: 3px; font-size: 14px; line-height: 1.5; color: var(--ink2); }
-.l-attn-cap.found { background: var(--shu-wash); color: var(--ink); font-weight: 700; }
+.l-attn-cap { min-width: 2.6em; border-radius: 3px; font-size: 14px; line-height: 1.5; color: var(--ink2); white-space: nowrap; }
+.l-attn-cap.found { padding: 0 5px; background: var(--shu-wash); color: var(--ink); font-weight: 700; }
 .l-attn-head.cut { background: repeating-linear-gradient(-45deg, var(--wash) 0 5px, var(--line) 5px 7px); }
 .l-attn-head.cut path { visibility: hidden; }
 
@@ -51,6 +51,9 @@
 .l-attn-mix span { display: grid; place-items: center; overflow: hidden; white-space: nowrap; font-size: 15px; }
 .l-attn-mix span + span { box-shadow: -1.5px 0 0 var(--edge); }
 
+.l-attn-pair { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: start; }
+.l-attn-pair > .l-attn-grid { flex: 4 1 310px; }
+.l-attn-pair > .bars { flex: 3 1 250px; }
 .l-attn-switch { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: start; }
 .l-attn-switch > :first-child { flex: 1 1 290px; max-width: 390px; }
 .l-attn-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -151,7 +154,7 @@
 <p><mark>どの言葉が効いているかは、隠してみると分かります</mark>。札を押すと、その一片を、意味のない印〔未知〕に置きかえて計算し直します。もう一度押すと戻ります。</p>
 <p>前の言葉を見に行って、使える情報を取ってくる仕組みを[[attention|注意機構]]といいます。いまのLLMの土台になった[[transformer|Transformer]]（2017年）は、これを中心に組み立てられました。</p>`,
         tasks: [
-          { id: "two", text: "隠すと1位が変わる一片を、2つ見つける" },
+          { id: "two", text: "1つ隠すだけで1位が変わる一片を、2つ見つける" },
           { id: "fish", text: "「とれた物」の文で、1位を「魚」に変える" },
           { id: "map", text: "「1つずつ隠して調べる」を押し、効いている一片の数を確かめる" },
         ],
@@ -159,7 +162,7 @@
           const model = await ctx.model("base"), tok = ctx.tok;
           const texts = [["だれの話か", WHO], ["とれた物", THING], ["好物", FOOD]].map(([t, text]) => { const ids = read(tok, text), base = M.softmax(model.run(ids).logits); return { t, text, ids, words: ids.map((i) => tok.vocab[i]), base, top: M.argmax(base), map: null }; });
           const line = h("div.l-attn-text", { role: "group", "aria-label": "文。押すとその一片を隠す" }), next = h("span.l-attn-next"), bars = ui.nextBars({ tok, n: 5 }), say = h("p", { "aria-live": "polite" }), key = ui.note();
-          const found = new Set();
+          const found = (ctx.state.found ??= new Set());
           let cur = texts[0], hid = new Set(), chips = [], busy = false;
           const guess = (set) => M.softmax(model.run(cur.ids.map((id, i) => (set.has(i) ? tok.unk : id))).logits);
           /** 隠した一片の呼び方。「花子」、「畑」の片方、2つの「畑」 */
@@ -188,6 +191,7 @@
               : top === cur.top ? (moved < 0.1 ? `${names()}を隠しても、予想はほとんど変わりません。` : `${names()}を隠すと確率が動きましたが、1位は${was}のままです。`)
               : `${names()}を隠すと、1位が${was}から${now}に変わりました。` + (
                 cur.text === THING && now === "「魚」" ? "畑の話だと分からなくなり、学習した文章でいちばん多い「大きな魚」に戻りました。"
+                : hid.size > 1 && found.size < 2 ? "2つ以上隠すと、どれが効いたのか分かりません。1つずつ確かめるときは、「全部戻す」を押してください。"
                 : cur.text === FOOD && now === "「何」" ? "「何」は、「何ですか」と続く問いの文の始まりです。"
                 : cur.text === WHO && hid.size === 1 && hid.has(3) ? "だれかの名前が来ることは分かっても、だれなのかが分かりません。"
                 : hid.has(cur.ids.length - 1) ? "直前の一片は、次にどんな種類の言葉が来るかの手がかりです。" : "");
@@ -249,8 +253,8 @@
 <p>実験の図は、この仕組みを平面に縮めた模型です。「大きな」の位置になったつもりで、探しものを動かしてみましょう。</p>`,
         tasks: [
           { id: "aim", text: "「畑」の割合を9割以上にする" },
-          { id: "half", text: "「花子」と「畑」を、ほぼ半分ずつ混ぜる" },
-          { id: "long", text: "向きは変えずに長さだけを変え、割合の動きを見る" },
+          { id: "half", text: "「花子」と「畑」を、どちらも4割以上にする" },
+          { id: "long", text: "向きは変えずに、長さのつまみを左端から右端まで動かし、割合の動きを見る" },
         ],
         lab(root, ctx) {
           const U = 34, KEY = 2, rad = Math.PI / 180;
@@ -277,12 +281,12 @@
               c.part.firstChild.style.visibility = w[i] < 0.27 ? "hidden" : "";
             });
             mix.setAttribute("aria-label", keys.map((k, i) => `${k.say} ${fmt.pct(w[i], 0)}`).join("、"));
-            const [a, b, c] = M.top(w, 3), half = a.p - b.p < 0.08 && c.p < 0.12;
-            say.textContent = a.p >= 0.9 ? `ほとんど「${keys[a.id].t}」の中身だけが届きます。`
-              : half ? `「${keys[a.id].t}」と「${keys[b.id].t}」の中身が、ほぼ半分ずつ届きます。`
+            const [a, b, c] = M.top(w, 3), seen = (p) => Math.round(p * 100), half = seen(b.p) >= 40; // 画面に出している割合で判断する
+            say.textContent = seen(a.p) >= 90 ? `ほとんど「${keys[a.id].t}」の中身だけが届きます。`
+              : half ? `「${keys[a.id].t}」と「${keys[b.id].t}」の中身が、どちらも4割以上届きます。`
               : c.p >= 0.2 ? "矢印が短いので、3つの中身がどれも混ざって届きます。"
               : `「${keys[a.id].t}」の中身を多めに、ほかの中身も混ざって届きます。`;
-            if (touched && w[1] >= 0.9) ctx.done("aim");
+            if (touched && seen(w[1]) >= 90) ctx.done("aim");
             if (touched && half && c.id === 2) ctx.done("half");
           };
           const place = (e) => {
@@ -406,7 +410,7 @@
           const grid = headGrid({ label: "止める頭を選ぶ", onPick: (l, e) => { cut = cut && cut[0] === l && cut[1] === e ? null : [l, e]; paint(); } });
           const every = ui.button("12個とも止める", () => { cut = cut === "all" ? null : "all"; paint(); }, { kind: "sub" });
           const pick = ui.seg({ label: "当てるもの", options: tests.map((x, i) => ({ v: i, t: x.t })), onChange: (i) => { cur = tests[i]; cut = null; paint(); } });
-          root.append(pick.el, line, h("div.split", grid.el, bars.el), say, h("div", every),
+          root.append(pick.el, line, h("div.l-attn-pair", grid.el, bars.el), say, h("div", every),
             ui.note("札の濃さは、止めた頭が見ていた割合です。小さな図の数字は、止めたときに予想が入れかわった割合です。青い縦線は、ふだんの確率です。"));
           paint();
         },
@@ -460,7 +464,7 @@
             if (thing && place === "畑" && thing.t === "魚") ctx.done("dig");
             if (where && !bad.length) ctx.done("lucky");
             say.textContent = !cut.size ? "3つとも動いています。ふだんの話と同じです。"
-              : bad.length ? [man && `主役が、いつのまにか「${man.t}」に入れかわりました。`, twin && `「${man.t}は${man.t}に」と、人の区別もつかなくなっています。`, thing && `${place}では手に入らない「${thing.t}」が出てきました。`, "それでも、文はなめらかなままです。"].filter(Boolean).join("")
+              : bad.length ? [man && `主役が、いつのまにか「${man.t}」に入れかわりました。`, twin && `「${man.t}は${man.t}に」と、人の区別もつかなくなっています。`, thing && `「${thing.t}」${man ? "も" : "が"}出てきました。豆の村の話では、${place}で手に入る物は、${W.things[place].map((x) => x[0]).join("・")}だけです。`, "それでも、文はなめらかなままです。", thing && !man && `「${place}で」と書けているのは、ほかにも「どこ」を見る頭があるからです。`].filter(Boolean).join("")
               : where ? `「どこ」の頭を止めたのに、つじつまは合っています。「${out.find((t) => things.has(t))}」は、${place}ならたまたま正しい物だからです。`
               : "細かい筋は変わっても、主役は花子のままです。もう1つの「だれ」の頭が、名前を運んでいます。";
           };
@@ -494,7 +498,7 @@
               return (kept && i === 1 ? "そのとおりです。" : "") + (kept ? "花子のままです。「だれ」の頭が、もう1つあるからです。" : "別の人に入れかわりました。");
             },
           });
-          root.append(ask, rest, h("div.l-attn-two", ui.group("ふだんの話", usual), ui.group("頭を止めた話", now)), ui.note("赤い波線は、つじつまの合わない所です。その場所で手に入る物と、それまでに登場した人に照らして付けています。"));
+          root.append(ask, rest, h("div.l-attn-two", ui.group("ふだんの話", usual), ui.group("頭を止めた話", now)), ui.note("赤い波線は、つじつまの合わない所です。豆の村の話でその場所に出てくる物と、それまでに登場した人に照らして付けています。"));
           type(usual, story(null), 0, () => true);
         },
         point: `<p>長い文のつじつまは、前の言葉から必要な情報を取ってくる頭が支えています。<mark>情報が届かないと、もっともらしい別の言葉で埋められます</mark>。文はなめらかなまま、中身だけがずれていきます。</p>
