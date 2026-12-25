@@ -348,7 +348,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-title { font: 600 var(--fs-title)/1.32 var(--head); text-wrap: wrap; }
 .card-q { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); text-wrap: balance; word-break: auto-phrase; }
 .card-say { font: 600 var(--fs-say)/1.62 var(--head); word-break: auto-phrase; text-wrap: wrap; }
-.card-say:focus { outline: none; }
+.card-say:focus, .card-result:focus { outline: none; }
 .card-say .term { border-bottom-width: 2px; }
 .card-sub { font-size: var(--fs-note); line-height: 1.7; color: var(--ink2); }
 .card-tools { display: flex; flex-wrap: wrap; gap: 8px; }

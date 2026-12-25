@@ -191,7 +191,11 @@
         st.count[g] = t;
         const el = goalsEl.querySelector(`[data-goal="${g}"] b`); if (el) el.textContent = t;
       },
-      result(...kids) { put(result, kids.length ? h("p", kids) : null); card.toggleAttribute("data-said", kids.length > 0); },
+      result(...kids) {
+        const on = text.contains(document.activeElement);
+        put(result, kids.length ? h("p", kids) : null); card.toggleAttribute("data-said", kids.length > 0);
+        if (on && kids.length && !text.getClientRects().length) { result.tabIndex = -1; result.focus({ preventScroll: true }); } // 狭い画面では、結果が出るとカードの文が隠れる。文にあった選択を、結果へ移す
+      },
       tools(...kids) { put(tools, kids); },
       guess: (k) => st.guess[k],
       reveal(el) {
