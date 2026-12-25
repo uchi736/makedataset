@@ -40,6 +40,12 @@ test("古いブラウザー向けの色が、明るい配色と同じ", () => {
   for (const [, k, light] of pairs) assert.ok(old.includes(`${k}: ${light};`), `${k} の控えがない`);
 });
 
+test("言葉の切れ目で折る所が、Safari と Firefox のための部品にもそろっている", () => {
+  const where = readFileSync(join(js, "app", "wrap.js"), "utf8").match(/let where = "([^"]+)"/)[1].split(", ");
+  const want = ["app", "note", "figset", "pages"].flatMap((f) => [...readFileSync(join(js, "..", "css", f + ".css"), "utf8").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*auto-phrase/g)].flatMap((m) => m[1].trim().split(/,\s*/)));
+  assert.deepEqual([...where].sort(), [...want].sort());
+});
+
 test("用語集の「関連する語」と「詳しく扱う章」が実在する", () => {
   for (const [k, t] of Object.entries(M.terms)) {
     assert.ok(t.t && t.d, k);

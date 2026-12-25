@@ -369,7 +369,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-result i { font-style: normal; font-weight: 700; color: var(--ai); }
 .card-result small { font-size: var(--fs-tick); color: var(--ink2); }
 /* 分かる: 要点 + 大きなモデルでは + 仕事では + もう一歩 */
-.card-got { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); }
+.card-got { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); word-break: auto-phrase; }
 .got-row { display: grid; gap: 1px; font-size: var(--fs-note); line-height: 1.66; }
 .got-row > b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font: 600 var(--fs-tick)/1.6 var(--head); color: var(--ink2); }
 /* 札の左の小さな面で、3つを見分ける: べた塗り = 同じ / 斜線 = 向きは同じ、程度が違う / 破線 = 豆LLMだけ */
