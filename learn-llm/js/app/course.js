@@ -41,6 +41,8 @@
   /** 章の番号。M.no("chat") は 14 のような数、M.ch("chat") は "14章" */
   M.no = (id) => M.flat.findIndex((l) => l.id === id) + 1;
   M.ch = (id) => (M.no(id) ? M.no(id) + "章" : "");
+  /** 章の題。狭い所で2行になるときは、言葉の切れ目で折る */
+  M.fold = (title) => title.split(/(?<=[のをでと、]|から|重ねる|して|トークンに|コンテキスト|ファイン)(?=.)/).flatMap((t) => [t, M.h("wbr")]);
 
   /* ------------------------------------------------ 必要になったときに読み込む */
   const base = document.currentScript.src.replace(/app\/course\.js.*$/, "");

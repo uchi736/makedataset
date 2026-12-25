@@ -118,8 +118,6 @@
 
   /** 章の中の印: 朱の丸 = めあてを済ませた / 点線の丸 = 読んだだけ */
   const markOf = (id, def, k) => { const total = def.steps.length; return (k > total ? store.lesson(id).done : passed(id, def, k)) ? "done" : k <= total && read(id, def, k) ? "read" : null; };
-  /** 狭い画面で章の題が2行になるとき、折ってよい所 */
-  const FOLD = /(?<=[のをでと、]|から|重ねる|して|トークンに|コンテキスト|ファイン)(?=.)/;
   /** 上の帯: 戻る、章の題、節の切りかえ、章の地図。節の画面と確認テストの画面で使う。n は節の番号 (節の数+1 なら確認テスト) */
   function topBar({ meta, def, no, n, again, segs }, scr) {
     const id = meta.id, total = def.steps.length, all = Array.from({ length: total + 1 }, (_, i) => i + 1), to = (k) => linkTo(id, total, k), mark = (k) => markOf(id, def, k);
@@ -136,7 +134,7 @@
       again && fig.push("この節を最初からやり直す", (e) => { e.currentTarget.closest("dialog")?.close(); again(); }, { quiet: true, icon: "replay" }),
     ];
     const map = h("button.deck-map", { type: "button", "aria-haspopup": "dialog", "aria-label": n > total ? `この章の地図を開く（いま確認テスト）` : `この章の地図を開く（いま${n}節。全部で${total}節）`, onclick: () => leaf(`${no}章 ${meta.title}`, mapBody()) }, fig.icon("list"), n > total ? "テスト" : `${n}/${total}`);
-    return { stepName, top: h("header.deck-top", h("a.deck-back", { href: "#toc", "aria-label": "目次へ戻る" }, M.arrow(true)), h("p.deck-name", h("b", `${no}章`), h("span", meta.title.split(FOLD).map((t) => [t, h("wbr")]))), store.live(steps, scr.signal), h("div.deck-tools", platform(), ask, map), segs) };
+    return { stepName, top: h("header.deck-top", h("a.deck-back", { href: "#toc", "aria-label": "目次へ戻る" }, M.arrow(true)), h("p.deck-name", h("b", `${no}章`), h("span", M.fold(meta.title))), store.live(steps, scr.signal), h("div.deck-tools", platform(), ask, map), segs) };
   }
 
   /* ------------------------------------------------ カードで進む節 */

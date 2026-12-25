@@ -100,7 +100,7 @@ svg.ink.shu path { stroke: var(--shu); stroke-width: 2.2; }
 .f-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 押すボタン */
-.f-push { display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 46px; padding: 0 16px; border: 1.6px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ai); font: 700 var(--fs-note)/1.3 var(--text); cursor: pointer; transition: background .12s; }
+.f-push { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 46px; padding: 0 16px; border: 1.6px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ai); font: 700 var(--fs-note)/1.3 var(--text); cursor: pointer; transition: background .12s; }
 .f-push:hover:not(:disabled) { background: var(--ai-wash); }
 .f-push:active:not(:disabled) { transform: translateY(1px); }
 .f-push.fill { background: var(--ai); color: var(--on-ai); }

@@ -643,7 +643,7 @@ const TESTS = {
   /* ---------------------------------------------- そのほか */
   async "隠れている所を、見える所まで画面を送れる"() {
     await on("words", null, async (p) => {
-      const [before, after, seen] = await p.evaluate(async () => { const el = document.querySelectorAll(".words > div")[9], y = scrollY; await Mame.show(el); return [y, scrollY, el.getBoundingClientRect().bottom <= innerHeight + 1]; });
+      const [before, after, seen] = await p.evaluate(async () => { const el = document.querySelectorAll(".words-ch")[5], y = scrollY; await Mame.show(el); return [y, scrollY, el.getBoundingClientRect().bottom <= innerHeight + 1]; });
       assert.ok(before === 0 && after > 0 && seen, `${before} → ${after}`);
     }, { view: { width: 390, height: 600 }, calm: true });
   },
