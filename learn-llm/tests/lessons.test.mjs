@@ -43,7 +43,7 @@ test("古いブラウザー向けの色が、明るい配色と同じ", () => {
 test("用語集の「関連する語」と「詳しく扱う章」が実在する", () => {
   for (const [k, t] of Object.entries(M.terms)) {
     assert.ok(t.t && t.d, k);
-    assert.ok(M.meta(t.l) || t.l === "care", `${k}: 章 ${t.l}`); // care は、これから足す章
+    assert.ok(M.meta(t.l), `${k}: 章 ${t.l}`);
     for (const s of t.see || []) assert.ok(M.terms[s], `${k}: 関連する語 ${s}`);
   }
 });
