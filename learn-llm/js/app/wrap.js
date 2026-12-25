@@ -4,7 +4,7 @@
 (function (M) {
   "use strict";
   // css の中で auto-phrase を指定した所。章だけの見た目 (M.css) に書いた分は、下で自動で足す
-  let where = "h1, h2, h3, h4, .more summary b, .f-desk-card, .f-bin b, .card-q, .card-say, .card-result, .card-got, .deck-rail a, .deck-rail li, .q-text, .option";
+  let where = "h1, h2, h3, h4, .more summary b, .f-desk-card, .f-bin b, .card-q, .card-say, .card-result, .card-got, .deck-rail a, .deck-rail li, .q-text, .option, .page-body p, .home p, .exam p, .exam li";
   if (CSS.supports("word-break", "auto-phrase") || !globalThis.MutationObserver) return;
 
   const style = M.h("style"), rule = () => { style.textContent = `:is(${where}) { word-break: keep-all; overflow-wrap: anywhere; }`; };
