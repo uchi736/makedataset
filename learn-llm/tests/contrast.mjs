@@ -17,13 +17,16 @@ const judge = async ([b64, hover]) => {
     if (!s || (hover && !e.closest("button")) || e.closest(":disabled, [aria-disabled=true], .sr-only, style, script, title, desc")) continue;
     const st = getComputedStyle(e);
     if (st.visibility === "hidden") continue;
-    let o = 1, view = [0, 0, img.width, img.height]; // view = 送ったりはみ出したりして切れる分を除いた、見えている範囲
+    let o = 1, back = null, view = [0, 0, img.width, img.height]; // view = 送ったりはみ出したりして切れる分を除いた、見えている範囲
     for (let q = e; q; q = q.parentElement) {
       const c = getComputedStyle(q); o *= +c.opacity;
+      if (c.backfaceVisibility === "hidden") back = q;
       if (q !== e && c.overflow !== "visible" && !(q instanceof SVGElement) && q !== document.body && q !== document.documentElement) { const b = q.getBoundingClientRect(); view = [Math.max(view[0], b.left), Math.max(view[1], b.top), Math.min(view[2], b.right), Math.min(view[3], b.bottom)]; }
     }
     if (o < 0.7) continue;
-    const svg = e instanceof SVGElement, size = parseFloat(st.fontSize) * (svg ? e.getScreenCTM()?.a || 1 : 1), need = size >= 24 || (size >= 18.5 && +st.fontWeight >= 700) ? 3 : 4.5;
+    const svg = e instanceof SVGElement, f = rgba(svg ? st.fill : st.color);
+    if (!f[3]) continue; // 色を「透明」にした字は、わざと隠した物
+    const size = parseFloat(st.fontSize) * (svg ? e.getScreenCTM()?.a || 1 : 1), need = size >= 24 || (size >= 18.5 && +st.fontWeight >= 700) ? 3 : 4.5;
     const range = document.createRange();
     range.selectNodeContents(t);
     for (const r of range.getClientRects()) {
@@ -31,9 +34,10 @@ const judge = async ([b64, hover]) => {
       if (wide < 4 || high < Math.min(8, r.height * 0.6)) continue;
       const at = document.elementFromPoint(x + wide / 2, y + high / 2), part = (q) => q?.closest(".deck-nav, .deck-card, .deck-stage, .deck-rail");
       if (part(at) && part(at) !== part(e) && !part(at).contains(e)) continue; // カードや送りのボタンの下に隠れている
+      if (back && !back.contains(at)) continue; // 裏返した札の、いま見えない面
       const d = cx.getImageData(x, y, wide, high).data, n = new Map();
       for (let i = 0; i < d.length; i += 4) { const k = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3), v = n.get(k) || [0, 0, 0, 0]; v[0]++; v[1] += d[i]; v[2] += d[i + 1]; v[3] += d[i + 2]; n.set(k, v); }
-      const seen = [...n.values()].sort((a, b) => b[0] - a[0]).map(([c, ...v]) => v.map((z) => z / c)), f = rgba(svg ? st.fill : st.color), a = (f[3] / 255) * o;
+      const seen = [...n.values()].sort((a, b) => b[0] - a[0]).map(([c, ...v]) => v.map((z) => z / c)), a = (f[3] / 255) * o;
       const mix = (bg) => [0, 1, 2].map((i) => f[i] * a + bg[i] * (1 - a)), bg = seen.find((c) => far(c, mix(c)) > 12) || seen[0], fg = mix(bg);
       if (far(bg, fg) > 12 && !seen.some((c) => far(c, fg) < 60)) continue; // 字の色の点がない = ほかの物の下に隠れている
       if (far(bg, fg) <= 12 && !(at && (at.contains(e) || e.contains(at)))) continue;
