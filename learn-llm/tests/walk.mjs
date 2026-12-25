@@ -1,0 +1,111 @@
+// 使い方: node learn-llm/tests/walk.mjs [章のid[/節のid],…] [390x664,720x560]
+// 新しい形の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
+//   ・スマホの高さでも、図がカードに隠れない / 横にはみ出さない / 小さすぎる字や押しにくい所がない
+//   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
+//   ・「さわる」のめあてが、手順どおりの操作で本当に済む (手順は tests/walk/<章>.mjs に書く)
+//   ・動きの途中で次々に進んでも、誤りが出ず、図と文が正しい状態になる
+// 手順の書き方 (tests/walk/<章>.mjs):
+//   export default { 節のid: { めあてのid: async (t) => { … } } }
+//   t.tap(選択子, 何番目) 押す / t.drag(選択子, 0〜100の値) つまみ / t.type(選択子, 文) / t.wait(ミリ秒) / t.until(選択子) / t.page (Playwright のページ) / t.done(めあて) もう済んだか
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { launch } from "./page.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url)), want = process.argv[2]?.split(","), sizes = (process.argv[3] || "390x664,720x560").split(",").map((s) => s.split("x").map(Number));
+const { browser, url, stop } = await launch(), bad = [];
+let cards = 0, done = 0;
+
+/** いまの画面を測る (ページの中で動く) */
+const measure = () => {
+  const $ = (q) => document.querySelector(q), box = (e) => e?.getBoundingClientRect(), body = box($(".stage-body")), card = box($(".deck-card")), nav = box($(".deck-nav")), wide = innerWidth >= 700, got = $(".deck").dataset.kind === "got";
+  const seen = (e) => { const r = box(e); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+  const name = (e) => (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 14) || e.className;
+  // 押す所は44px以上。文の中の印 (用語・章) と、札の列の中の札は、行の高さに合わせて36pxまで
+  const small = [...document.querySelectorAll(".deck-main button, .deck-main a, .deck-main input, .deck-main select")].filter((e) => seen(e) && !e.matches(".term, .ch, input[type=range]") && !e.closest(".f-vocab-grid, .deck-rail")).filter((e) => { const r = box(e), min = e.matches(".f-tk, .f-bar button, .f-bar *") ? 36 : 43.5; return r.height < min || r.width < Math.min(min, 40); }).map((e) => `${name(e)} ${Math.round(box(e).width)}×${Math.round(box(e).height)}`);
+  const tiny = [...document.querySelectorAll(".deck-main *")].filter((e) => seen(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => `${name(e)} ${getComputedStyle(e).fontSize}`);
+  const text = (q) => ($(q)?.innerText || "").replace(/\s+/g, "");
+  return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
+};
+
+async function walk(id, size) {
+  const file = join(here, "walk", id + ".mjs"), how = existsSync(file) ? (await import(file)).default : {};
+  const p = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+  let at = "";
+  const say = (t) => bad.push(`${at} ${size.join("×")}: ${t}`);
+  p.on("pageerror", (e) => say("例外 " + e.message.slice(0, 200)));
+  p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource|ERR_/.test(m.text())) say(`${m.type()} ${m.text().slice(0, 200)}`); });
+  await p.goto(url);
+  const steps = await p.evaluate((x) => Mame.lessonDef(x).then((d) => d.steps.map((s) => s.cards && { id: s.id, cards: s.cards.map((c) => ({ kind: c.kind, goals: (c.goals || []).map((g) => g.id) })) })), id);
+  const open = async (k) => { await p.evaluate((h) => { Mame.store.reset(); location.hash = ""; return Mame.sleep(30).then(() => { location.hash = h; }); }, `l-${id}-${k}`); await p.waitForSelector(".deck-stage[data-ready]", { timeout: 20000 }).catch(() => say("図の準備が終わらない")); await p.waitForTimeout(250); };
+  const next = () => p.evaluate(() => document.querySelector(".deck-go:not(.back)").click());
+  for (const [k, s] of steps.entries()) {
+    if (!s || (want?.some((w) => w.includes("/")) && !want.includes(`${id}/${s.id}`))) continue;
+    at = `${id}/${s.id}`;
+    await open(k + 1);
+    for (const [i, c] of s.cards.entries()) {
+      at = `${id}/${s.id} ${i + 1}枚目(${c.kind})`; cards++;
+      const look = async (when) => {
+        const m = await p.evaluate(measure);
+        if (m.over > 0) say(`${when}: 横に${m.over}pxはみ出している`);
+        if (m.hide > 6) say(`${when}: 図の下${m.hide}pxが、カードか画面の外に隠れる (図の高さ ${m.high}px)`);
+        if (m.trouble) say(`${when}: 図が始まらない`);
+        if (m.small.length) say(`${when}: 押しにくい所 ${[...new Set(m.small)].slice(0, 4).join("、")}`);
+        if (m.tiny.length) say(`${when}: 小さすぎる字 ${[...new Set(m.tiny)].slice(0, 4).join("、")}`);
+        if (m.result.length > 64) say(`${when}: 結果の一文が${m.result.length}字 (60字まで) 「${m.result}」`);
+        return m;
+      };
+      await p.waitForTimeout(350);
+      const m = await look("はじめ");
+      if (m.kind !== c.kind) say(`画面のカードが ${m.kind}`);
+      if (c.kind === "guess") {
+        if (!m.locked) say("予想を選ぶ前に、次へ進める");
+        const n = await p.locator(".f-pick").count();
+        await p.locator(".f-pick").nth(i % n).click();
+        await p.waitForFunction(() => document.querySelector(".card-result").textContent.trim(), null, { timeout: 12000 }).catch(() => say("予想を選んでも、結果の一文が出ない"));
+        await p.waitForTimeout(500);
+        if ((await look("予想のあと")).locked) say("予想を選んでも、次へ進めない");
+      }
+      for (const g of c.goals) {
+        const t = {
+          page: p, wait: (ms) => p.waitForTimeout(ms), until: (q, ms = 12000) => p.waitForSelector(q, { timeout: ms }),
+          tap: async (q, n = 0) => { await p.locator(".deck-main " + q).nth(n).click({ timeout: 4000 }); await p.waitForTimeout(120); },
+          drag: async (q, v) => { await p.locator(".deck-main " + q).first().evaluate((e, x) => { const a = +e.min || 0, b = +e.max || 100, st = +e.step || 1; e.value = Math.round((a + ((b - a) * x) / 100) / st) * st; for (const k of ["input", "change"]) e.dispatchEvent(new Event(k, { bubbles: true })); }, v); await p.waitForTimeout(150); },
+          type: async (q, text) => { await p.locator(".deck-main " + q).first().fill(text); await p.waitForTimeout(150); },
+          done: (x) => p.evaluate((q) => !!document.querySelector(q), `[data-goal="${x}"].done`),
+        };
+        if (await t.done(g)) { done++; continue; } // 前のめあての操作で、いっしょに済んだ
+        if (!how[s.id]?.[g]) { say(`めあて ${g} の手順が tests/walk/${id}.mjs にない`); continue; }
+        try { await how[s.id][g](t); } catch (e) { say(`めあて ${g}: 手順が途中で止まった (${e.message.split("\n")[0].slice(0, 140)})`); }
+        if (await p.waitForSelector(`[data-goal="${g}"].done`, { timeout: 10000 }).then(() => true, () => false)) done++; else say(`めあて ${g}: 手順どおりに操作しても、丸が付かない`);
+        await p.waitForTimeout(300);
+        await look(`めあて ${g} のあと`);
+      }
+      if (i < s.cards.length - 1) await next();
+    }
+    // 急いで進む人: 動きの途中で、待たずに次へ進む。戻って、もう一度進んでも同じ状態になる
+    at = `${id}/${s.id} 急いで進む`;
+    await open(k + 1);
+    for (let i = 0; i < s.cards.length - 1; i++) { await p.evaluate(() => { document.querySelector(".f-pick:not(:disabled)")?.click(); document.querySelector(".deck-go:not(.back)").click(); }); await p.waitForTimeout(60); }
+    await p.waitForTimeout(700);
+    const end = await p.evaluate(measure);
+    if (end.kind !== "got") say(`最後のカードに着かない (${end.kind})`);
+    if (end.result) say(`前のカードの結果が残っている 「${end.result.slice(0, 40)}」`);
+    if (end.trouble) say("図が止まった");
+    for (let i = 0; i < s.cards.length - 1; i++) { await p.evaluate(() => document.querySelector(".deck-go.back").click()); await p.waitForTimeout(90); }
+    await p.waitForTimeout(300);
+    if ((await p.evaluate(measure)).kind !== s.cards[0].kind) say("戻っても、はじめのカードにならない");
+  }
+  await p.close();
+}
+try {
+  const probe = await browser.newPage();
+  await probe.goto(url);
+  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.some((s) => s.cards) && l.id, () => null)))), ids = want ? [...new Set(want.map((w) => w.split("/")[0]))] : all.filter(Boolean);
+  await probe.close();
+  const jobs = ids.flatMap((id) => sizes.map((z) => [id, z]));
+  await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, async () => { while (jobs.length) await walk(...jobs.shift()); }));
+} finally { await stop(); }
+console.log(`${cards}枚のカードを進み、${done}個のめあてを済ませた`);
+if (bad.length) { console.error([...new Set(bad)].join("\n")); process.exit(1); }
+console.log("問題なし");

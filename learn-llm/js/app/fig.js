@@ -507,7 +507,7 @@
         const picks = fig.picks({ options: ["魚", "いも", "きのこ"], picked: null, onPick: (k) => {} });
         picks.set(k)      k 番目を選んだ状態にする (onPick は呼ばない) */
   fig.picks = ({ options, picked = null, onPick = () => {}, label = "予想" } = {}) => {
-    const el = h("div.f-picks", { class: options.some((o) => [...o].length > 6) ? "long" : null, role: "group", "aria-label": label });
+    const el = h("div.f-picks", { class: options.some((o) => [...o].length > 10) ? "long" : null, role: "group", "aria-label": label });
     const btns = options.map((o, k) => h("button.f-pick", { type: "button", onclick: () => { if (picked != null) return; paint(k); onPick(k); } }, o));
     const paint = (k) => { picked = k; el.classList.toggle("picked", k != null); btns.forEach((b, i) => { b.disabled = k != null; b.classList.toggle("chosen", i === k); b.setAttribute("aria-pressed", i === k); }); };
     put(el, btns); paint(picked);
@@ -524,11 +524,11 @@
         w.reset() / w.count / w.probs() / w.ended        最初に戻す / 選んだ数 / いまの確率 / 〔終〕を選んで終わったか */
   fig.writer = ({ tok, model, start = "ある日、太郎は", n = 5, max = 40, onPick = () => {}, label = "読ませる文章" } = {}) => {
     const strip = fig.tokens({ label }), pipe = fig.pipe(), end = h("p.f-end", { hidden: true, role: "status" });
-    let ids, how, past, cache, busy = false, locked = false;
+    let ids, how, past, cache, locked = false;
     const bars = fig.bars({ tok, n, onPick: (id, p, row) => pick(id, row) });
     const ended = () => ids[ids.length - 1] === tok.eos, full = () => ids.length >= Math.min(max, model.cfg.ctx - 1), probs = () => M.softmax(past[past.length - 1]), made = () => how.filter((w) => w !== "given").length;
-    const undo = fig.push("1つ戻す", () => { if (busy || how[how.length - 1] === "given") return; ids.pop(); how.pop(); past.pop(); cache.n = ids.length; paint(); }, { quiet: true, icon: "undo" });
-    const again = fig.push("最初から", () => { if (!busy) reset(); }, { quiet: true, icon: "replay" });
+    const undo = fig.push("1つ戻す", () => { if (how[how.length - 1] === "given") return; ids.pop(); how.pop(); past.pop(); cache.n = ids.length; paint(); }, { quiet: true, icon: "undo" });
+    const again = fig.push("最初から", () => reset(), { quiet: true, icon: "replay" });
     const paint = (fresh) => {
       strip.set(ids.slice(1).map((id, i) => ({ t: tok.vocab[id], kind: how[i + 1] === "mine" ? "mine" : "given", fresh: fresh && i === ids.length - 2 })), { blank: !ended() && !full() });
       const stop = ended() || full();
@@ -537,16 +537,15 @@
       undo.disabled = how[how.length - 1] === "given"; again.disabled = made() === 0;
       if (!stop) bars.update(probs(), { lock: locked });
     };
-    const pick = async (id, row) => {
-      if (busy || locked || ended() || full()) return;
-      busy = true;
+    // 札が飛ぶのは飾り。続けて速く押されても、押した分だけ文章が伸びるように、動きを待たない
+    const pick = (id, row) => {
+      if (locked || ended() || full()) return;
       const top = M.argmax(probs()), key = document.activeElement !== document.body, from = row?.tile?.getBoundingClientRect();
       ids.push(id); how.push("mine");
       past.push(id === tok.eos ? past[past.length - 1] : model.step(cache, id));
       paint();
       pipe.run();
-      if (from) await fig.fly(from, strip.last);
-      busy = false;
+      if (from) fig.fly(from, strip.last);
       if (key && document.activeElement === document.body) (bars.el.querySelector("button:not(:disabled)") || again).focus({ preventScroll: true });
       onPick({ id, top, count: made() });
     };

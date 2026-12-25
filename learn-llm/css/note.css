@@ -290,8 +290,8 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .f-pick.chosen { border-style: solid; background: var(--ai); color: var(--on-ai); }
 .f-pick:disabled { cursor: default; }
 .f-pick:disabled:not(.chosen) { opacity: .45; }
-.f-picks.long { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.f-picks.long .f-pick { padding: 5px 12px; text-align: left; }
+.f-picks.long { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.f-picks.long .f-pick { min-height: 44px; padding: 3px 12px; text-align: left; }
 .f-picks.long.picked .f-pick:not(.chosen) { display: none; } /* 選んだあとは、結果の一文に場所をゆずる */
 
 /* ---------------------------------------------------------------- 節の画面 (js/app/deck.js)
@@ -387,9 +387,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .deck-skip { grid-column: 1 / -1; justify-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ai); font-size: var(--fs-tick); text-decoration: underline; text-underline-offset: 4px; }
 /* もとの形の節: やることを1つずつカードの文に出すので、めあては丸だけを並べる */
 .deck[data-old] .card-goals li > span:not(.sr) { display: none; }
-.deck[data-old] .card-goals { gap: 0 4px; align-self: center; }
-.deck[data-old][data-kind="touch"] .deck-card { grid-template-columns: minmax(0, 1fr) auto; } /* 「説明を読む」と丸を、1行に並べる */
-.deck[data-old][data-kind="touch"] .deck-card > :not(.card-tools, .card-goals) { grid-column: 1 / -1; }
+.deck[data-old] .card-goals { gap: 0 4px; margin-left: auto; }
 .deck[data-old] .stage-sheet > .stage-body > .lab { min-width: 0; }
 .card-got:focus { outline: none; }
 /* 狭い画面: カードを薄くして、図を隠さない。文の場所は1つ。結果が出たら、問いや指示と入れかわる */
@@ -400,7 +398,12 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
   .deck-card[data-picked] .card-picks { display: none; }
   .deck:not([data-kind="got"]) .card-say { line-height: 1.5; }
   .card-result { line-height: 1.55; }
+  .card-acts { gap: 4px 8px; }
+  .card-goals li { font-size: 15px; gap: 4px; }
+  .deck .f-push { padding-inline: 12px; }
 }
+.card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.card-acts:not(:has(> :not(:empty))) { display: none; }
 /* 画面に高さがあるときは、カードがいつも見えるようにする。図が長ければ、図だけがその上を流れる。「分かる」は読む拍なので、貼り付けない */
 @media (max-width: 699px) and (min-height: 560px) { .deck:not([data-kind="got"]) .deck-card { position: sticky; bottom: var(--nav-h); z-index: 14; } }
 
@@ -425,8 +428,12 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
   .stage-sheet { padding: 22px 16px 20px; }
   .deck-card { position: sticky; top: 72px; min-height: 250px; padding: 18px 18px 12px; border: 1.6px solid var(--pencil); border-bottom: 0; border-radius: 9px 5px 0 0 / 5px 10px 0 0; box-shadow: none; }
   .deck-nav { position: sticky; top: calc(72px + var(--card-h, 250px)); bottom: auto; padding: 10px 18px 18px; border: 1.6px solid var(--pencil); border-top: 0; border-radius: 0 0 10px 4px / 0 0 4px 9px; }
-  .f-scene { gap: 14px; }
-  /* 舞台に高さがあるので、箱と矢印は縦に並べる */
+}
+@media (min-width: 700px) and (min-height: 700px) { .f-scene { gap: 14px; } }
+/* 会話の横の枠のように、幅はあっても低い画面では、まとまりの名前を省いて図を収める */
+@media (min-width: 700px) and (max-height: 699px) { .f-part-label { display: none; } .f-part { gap: 0; } .deck-stage .stage-sheet { padding: 17px 14px 12px; } }
+@media (min-width: 1100px) and (min-height: 760px) {
+  /* 舞台に高さがあるときは、箱と矢印を縦に並べる */
   .f-pipe { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 1px; }
   .f-pipe-in, .f-pipe-out { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; justify-self: stretch; }
   .f-pipe-in .f-cap { justify-self: end; }

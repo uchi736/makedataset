@@ -151,7 +151,7 @@
 
     /* カード */
     const kind = h("p.card-kind"), chose = h("span.card-mine"), text = h("div.card-text"), picks = h("div.card-picks"), tools = h("div.card-tools"), goalsEl = h("ul.card-goals"), result = h("div.card-result", { role: "status" }), gotBox = h("div.card-got", { tabindex: "-1" });
-    const card = h("section.deck-card", { "aria-label": "カード" }, h("h1.sr", { tabindex: "-1" }, `${no}章 ${meta.title}、${stepName(n)}`), kind, text, picks, tools, goalsEl, result, gotBox);
+    const card = h("section.deck-card", { "aria-label": "カード" }, h("h1.sr", { tabindex: "-1" }, `${no}章 ${meta.title}、${stepName(n)}`), kind, text, picks, h("div.card-acts", tools, goalsEl), result, gotBox);
     /* 舞台 */
     const body = h("div.stage-body", h("p.loading", { role: "status" }, "豆LLMを読み込んでいます"));
     const sheet = M.ink(h("div.stage-sheet", h("span.stage-name", { "aria-hidden": "true" }, h("b", `${no}-${n}`), step.title), body), { seed: key });

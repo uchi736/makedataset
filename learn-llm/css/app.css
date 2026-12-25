@@ -288,7 +288,6 @@ button.bar:hover { background: var(--ai-wash); }
 .meter-track i { display: block; height: 100%; background: var(--ai); }
 
 /* 次の一片を選んで文章を作る装置 */
-.machine { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .turns { display: grid; gap: 12px; }
 .turn { max-width: 88%; display: grid; gap: 2px; justify-self: start; justify-items: start; transition: opacity .3s; }
 .turn p { padding: 9px 14px; border-radius: 4px 12px 12px 12px; background: var(--shu-wash); line-height: 1.8; white-space: pre-wrap; }
@@ -308,14 +307,6 @@ button.bar:hover { background: var(--ai-wash); }
 .fields dd.it span { border-color: var(--shu); }
 .fields dd.me span { border-color: var(--ai); }
 
-.machine-text { font: 600 clamp(20px, 2.6vw, 25px)/1.9 var(--head); min-height: 5.7em; align-content: start; }
-.machine-text span { white-space: nowrap; border-bottom: 2px solid var(--line); margin-right: 2px; padding-bottom: 1px; }
-.machine-text span.mine { border-color: var(--ai); }
-.machine-text span.auto { border-color: var(--shu); }
-.machine-text span.last { background: var(--shu-wash); }
-.machine-text span.last.mine { background: var(--ai-wash); }
-.machine-text .caret { display: inline-block; width: 1.5em; height: 1.35em; margin: 0 0 -.3em 2px; border: 2px dashed var(--shu); border-radius: 3px; }
-.machine-end { font-size: 16px; }
 
 /* ---------------------------------------------------------------- 語の説明 */
 
@@ -342,69 +333,6 @@ button.bar:hover { background: var(--ai-wash); }
 .pencil .blue { fill: var(--pen-ai); }
 .pencil .red { fill: var(--pen-shu); }
 .pencil .wood { fill: var(--wood); }
-
-/* ---------------------------------------------------------------- 表紙と目次 */
-
-.hero { background: var(--field); color: #fff; }
-.hero-grid { display: grid; gap: clamp(28px, 4vw, 64px); padding: clamp(16px, min(4vw, 4vh), 52px) var(--gap) clamp(28px, 4vw, 60px); grid-template-columns: minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
-.hero h1 { font-size: clamp(46px, min(7.6vw, 13.5vh), 104px); line-height: 1.12; letter-spacing: -.02em; word-break: keep-all; }
-.hero h1 span { display: block; }
-.hero-copy { display: grid; gap: 24px; align-content: center; justify-items: start; }
-.hero-copy p { max-width: 30em; font-size: clamp(16.5px, 1.4vw, 19px); }
-.hero .paper { padding: clamp(16px, 2.4vw, 30px); align-self: center; min-height: 520px; }
-@media (min-width: 940px) { .hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); } }
-
-.progress { display: grid; gap: 10px; padding: clamp(26px, 4vw, 44px) var(--gap); max-width: 1440px; margin: 0 auto; }
-.progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; }
-
-.wrap { padding-inline: var(--gap); max-width: 1440px; margin-inline: auto; }
-.part { display: grid; gap: 8px clamp(24px, 5vw, 80px); padding-block: clamp(26px, 4vw, 48px); border-top: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
-.part-head { display: grid; gap: 8px; align-content: start; }
-.part-head h2 { font-size: clamp(27px, 3vw, 38px); }
-.part-head p { color: var(--ink2); max-width: 26em; }
-@media (min-width: 900px) { .part { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); } .part-head { position: sticky; top: 24px; align-self: start; } }
-.entry { display: grid; grid-template-columns: 48px minmax(0, 1fr) 60px; gap: 2px 18px; align-items: center; padding: 14px 0; color: inherit; text-decoration: none; min-height: 84px; }
-li + li > .entry { border-top: 1px solid var(--line); }
-.entry .icon { grid-row: span 2; }
-.entry h3 { font-size: 21px; align-self: end; text-wrap: wrap; }
-.entry h3 span { background: linear-gradient(var(--ai), var(--ai)) no-repeat left 100% / 0 2.5px; transition: background-size .35s var(--ease); padding-bottom: 3px; }
-.entry:hover h3 span, .entry:focus-visible h3 span { background-size: 100% 2.5px; }
-.entry .entry-q { grid-column: 2; font-size: 15.5px; line-height: 1.65; color: var(--ink2); align-self: start; }
-.entry .entry-state { grid-column: 3; grid-row: 1 / span 2; justify-self: end; text-align: right; font-size: 14.5px; line-height: 1.5; color: var(--ink2); }
-.entry-state .now { color: var(--ai); font-weight: 700; }
-.entry-state .hanamaru { margin: -4px; }
-.icon { width: 48px; height: 48px; flex: none; }
-.icon .a, .icon .b { fill: none; stroke: var(--ai); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.icon .b { stroke: var(--shu); }
-.icon .thin { stroke-width: 1.7; }
-.icon .dash { stroke-dasharray: 3.5 4; }
-.icon .A { fill: var(--ai); }
-.icon .B { fill: var(--shu); }
-.icon .p { fill: var(--bg); }
-.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0 clamp(24px, 4vw, 56px); padding-block: 8px clamp(36px, 5vw, 64px); }
-.links a { color: inherit; text-decoration: none; padding: 20px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
-.links h3 { font-size: 21px; color: var(--ai); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
-.links a:hover h3 { text-decoration-thickness: 3px; }
-.links p { font-size: 15.5px; color: var(--ink2); line-height: 1.7; }
-
-.band { background: var(--band); color: #fff; }
-.band-grid { display: grid; gap: 28px clamp(28px, 5vw, 80px); padding: clamp(34px, 5vw, 64px) var(--gap); max-width: 1440px; margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
-.band h2 { font-size: clamp(32px, 4vw, 52px); }
-.band p { max-width: 34em; }
-.band-copy { display: grid; gap: 14px; align-content: start; }
-.band dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; font-variant-numeric: tabular-nums; }
-.band dt, .band dd { padding: 9px 0; border-top: 1px solid rgb(255 255 255 / .42); }
-.band dt { padding-right: 24px; }
-.band dd { text-align: right; font-weight: 700; }
-.band a { color: #fff; }
-@media (min-width: 900px) { .band-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
-
-@media (max-width: 480px) {
-  .entry { grid-template-columns: 40px minmax(0, 1fr) 42px; column-gap: 13px; }
-  .entry h3 { font-size: 19px; }
-  .icon { width: 40px; height: 40px; }
-  .entry .hanamaru { width: 46px; height: 46px; }
-}
 
 /* ---------------------------------------------------------------- 章の画面 */
 

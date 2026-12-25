@@ -1,0 +1,136 @@
+/* 節のほかの画面: 表紙と目次、確認テスト、章の終わり、復習、用語集、記録、実験台。色と字の大きさは note.css の決まりを使う。 */
+
+/* ---------------------------------------------------------------- 表紙 */
+
+.home { background: var(--paper); }
+.home main { max-width: 1180px; margin: 0 auto; padding: 0 var(--gap) 56px; display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); }
+.home .site-top { max-width: 1180px; margin: 0 auto; }
+
+.hm-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 6px; }
+.hm-hero h1 { font: 600 clamp(31px, 8.6vw, 40px)/1.32 var(--head); letter-spacing: 0; }
+.hm-hero h1 span { display: inline-block; }
+.hm-lead { color: var(--ink2); font-size: var(--fs-note); line-height: 1.6; }
+.hm-stage { min-width: 0; }
+.hm-stage .stage-sheet { padding: 12px 10px 10px; }
+.hm-stage .stage-body { min-height: 250px; }
+.hm-stage .f-pipe { display: none; }
+.hm-under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.hm-hint { display: flex; align-items: center; gap: 7px; font-size: var(--fs-note); line-height: 1.5; color: var(--ink2); }
+.hm-under .f-tools:not(:has(button:not(:disabled))) { display: none; }
+.hm-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 4px; }
+.hm-go .f-push { min-height: 54px; padding: 0 22px; font-size: 18px; text-decoration: none; }
+.hm-go .arrow { width: 20px; height: 15px; }
+.hm-go small { font-size: var(--fs-note); color: var(--ink2); }
+
+/* 道すじ。1章から3つの道に分かれる */
+.hm-road { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.hm-road-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
+.hm-road-head h2, .hm-part-head h2, .hm-bean h2 { font: 600 var(--fs-title)/1.4 var(--head); }
+.hm-road-head p { font-size: var(--fs-note); color: var(--ink2); }
+.road { display: grid; grid-template-columns: minmax(0, 1fr); }
+.road-line { display: grid; grid-template-columns: 6.1em minmax(0, 1fr); align-items: center; gap: 4px; min-height: 46px; color: inherit; text-decoration: none; }
+.road-line b { font: 600 17px/1.3 var(--head); }
+.road-line:hover b { color: var(--ai); }
+.road-stops { position: relative; display: flex; gap: clamp(3px, 1.2vw, 14px); align-items: center; align-self: stretch; padding-left: 38px; }
+/* 幹と枝。1行目の1章から下へ伸び、行ごとに右へ折れる */
+.road-stops::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 50%; width: 24px; border: solid var(--pencil2); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
+.road-stops::after { content: ""; position: absolute; left: 14px; top: calc(50% - 14px); bottom: 0; border-left: 2px solid var(--pencil2); }
+.road-line:first-child .road-stops { padding-left: 0; }
+.road-line:first-child .road-stops::before, .road-line:last-child .road-stops::after { display: none; }
+.road-stops i { position: relative; z-index: 1; flex: 0 1 30px; min-width: 0; display: flex; align-items: center; gap: 6px; font-style: normal; }
+.road-stops i b { flex: 0 1 30px; min-width: 0; aspect-ratio: 1; display: grid; place-items: center; border: 1.6px solid var(--pencil); border-radius: 50%; background: var(--sheet); font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink); }
+.road-stops i span { display: none; font: 600 var(--fs-tick)/1.2 var(--head); white-space: nowrap; }
+.road-stops i + i::before { content: ""; position: absolute; right: 100%; width: clamp(3px, 1.2vw, 14px); border-top: 2px solid var(--pencil2); }
+.road-stops .done b { background: var(--shu); border-color: var(--shu); color: var(--on-ai); }
+.road-stops .now b { border: 2px dashed var(--shu); }
+.road-stops .here b { border: 3px solid var(--ai); color: var(--ai); font-weight: 700; }
+
+/* 章の札 */
+.hm-toc { display: grid; gap: 44px; grid-template-columns: minmax(0, 1fr); }
+.hm-part { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); scroll-margin-top: 12px; }
+.hm-part-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; border-bottom: 1.6px solid var(--pencil); padding-bottom: 8px; }
+.hm-part-head p { font-size: var(--fs-note); line-height: 1.6; }
+.hm-who { grid-column: 1 / -1; color: var(--ai); }
+.hm-part-lead { grid-column: 1 / -1; color: var(--ink2); }
+.hm-part-min { grid-area: 1 / 2; color: var(--ink2); white-space: nowrap; }
+.entries { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.entries li { display: grid; }
+.home .entry { position: relative; display: grid; grid-template-columns: 116px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 2px 12px; padding: 0 12px 0 0; border: 1.4px solid var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); color: inherit; text-decoration: none; overflow: hidden; min-height: 104px; }
+.home .entry:hover { border-color: var(--ai); }
+.home .entry.here { border: 2.4px solid var(--ai); }
+.entry-fig { position: relative; grid-row: 1 / -1; display: grid; align-items: center; background: var(--sheet); border-right: 1.2px solid var(--line); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 12px 12px; background-position: -1px -1px; }
+.entry-fig .th { display: block; width: 100%; height: auto; }
+.entry-mark { position: absolute; right: 4px; bottom: 2px; }
+.entry-mark .mark, .entry-mark .hanamaru { display: block; }
+.home .entry h3 { display: flex; gap: .45em; align-items: baseline; padding-top: 9px; font: 600 18px/1.35 var(--head); }
+.home .entry h3 b { flex: none; font: 400 var(--fs-note)/1 var(--mono); color: var(--ink2); }
+.home .entry-q { font-size: var(--fs-tick); line-height: 1.5; color: var(--ink2); padding: 0; border: 0; }
+.entry-foot { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 12px; padding-bottom: 8px; font-size: var(--fs-tick); line-height: 1.5; }
+.home .entry-state { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--fs-tick); text-align: left; position: static; }
+.entry.here .entry-state { color: var(--ai); font-weight: 700; }
+.entry-dots { display: inline-flex; gap: 4px; }
+.entry-dots i { width: 9px; height: 9px; border: 1.4px solid var(--shu); border-radius: 50%; }
+.entry-dots .done { background: var(--shu); }
+.entry-words { display: none; }
+.entry-words i { font-style: normal; }
+
+.hm-links { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.hm-links a { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px; border: 1.4px solid var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); color: inherit; text-decoration: none; }
+.hm-links a:hover { border-color: var(--ai); }
+.hm-links b { font: 600 18px/1.4 var(--head); }
+.hm-links span { font-size: var(--fs-tick); color: var(--ink2); line-height: 1.5; }
+.hm-links .f-icon { color: var(--ai); }
+.hm-bean { display: grid; gap: 10px; border-top: 1.6px solid var(--pencil); padding-top: 18px; }
+.hm-bean p { max-width: 40em; line-height: 1.8; }
+.hm-bean dl { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+.hm-bean dt { font-size: var(--fs-tick); color: var(--ink2); }
+.hm-bean dd { font: 400 22px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.hm-bean dd small { margin-left: .2em; font: 400 var(--fs-tick)/1 var(--text); color: var(--ink2); }
+
+@media (min-width: 640px) {
+  .entries { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .home .entry { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 4px; padding: 0 0 4px; }
+  .entry-fig { grid-row: auto; border-right: 0; border-bottom: 1.2px solid var(--line); }
+  .home .entry h3, .home .entry-q, .entry-foot { padding-left: 14px; padding-right: 14px; }
+  .home .entry-q { font-size: var(--fs-note); line-height: 1.6; }
+  .entry-foot { justify-content: space-between; }
+  .entry-words { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; color: var(--ink2); }
+  .hm-links { grid-template-columns: 1fr 1fr; }
+  .road-line { grid-template-columns: 7.4em minmax(0, 1fr); }
+  .road-stops i, .road-stops i b { flex-basis: 34px; }
+  .hm-part-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .hm-who { grid-column: 2; }
+  .hm-part-min { grid-area: 1 / 3; }
+}
+@media (min-width: 900px) {
+  .home main { gap: 56px; }
+  .hm-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: 1fr auto auto 1fr; gap: 16px 44px; padding-top: 20px; }
+  .hm-hero h1 { grid-area: 2 / 1; font-size: clamp(44px, 5.2vw, 66px); line-height: 1.24; }
+  .hm-lead { grid-area: 3 / 1; font-size: var(--fs-lead); line-height: 1.8; }
+  .hm-stage { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+  .hm-hero > :last-child { grid-area: 4 / 1; align-self: start; }
+  .hm-stage .stage-sheet { padding: 22px 20px 18px; }
+  .hm-stage .f-pipe { display: grid; }
+}
+@media (min-width: 1040px) {
+  /* 幅があるときは、止まるところに言葉を添える */
+  .road-stops { gap: 26px; }
+  .road-stops i { flex: none; }
+  .road-stops i b { width: 34px; flex: none; }
+  .road-stops i span { display: inline; }
+  .road-stops i + i::before { width: 18px; right: calc(100% + 4px); }
+}
+/* 章の絵 (js/app/thumbs.js) */
+.th { color: var(--ink); }
+.th .t { fill: var(--sheet); stroke: var(--pencil); stroke-width: 1.4; }
+.th .ta { fill: var(--ai-wash); stroke: var(--ai); stroke-width: 1.4; }
+.th .tb { fill: var(--shu-wash); stroke: var(--shu); stroke-width: 1.4; }
+.th .td { fill: none; stroke: var(--shu); stroke-width: 1.6; stroke-dasharray: 3.5 3; }
+.th .tg { fill: none; stroke: var(--pencil2); stroke-width: 1.4; stroke-dasharray: 3.5 3; }
+.th .A { fill: var(--ai); } .th .B { fill: var(--shu); } .th .G { fill: var(--pencil2); } .th .K { fill: var(--ink); } .th .P { fill: var(--sheet); }
+.th .la { fill: none; stroke: var(--ai); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.th .lb { fill: none; stroke: var(--shu); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.th .lk { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.th .lg { fill: none; stroke: var(--pencil2); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.th .thin { stroke-width: 1.2; } .th .fat { stroke-width: 4; } .th .dash { stroke-dasharray: 3.5 3; }
+.th text { font: 400 13px var(--mono); fill: var(--ink2); }

@@ -31,58 +31,10 @@
   /** 章以外の画面の外枠 */
   M.frameOf = (here, title, lead, ...body) => h("div.page", M.topBar(here), h("main.page-body", h("div.page-head", h("h1", { tabindex: "-1" }, title), lead && h("p", lead)), body));
 
-  /* ------------------------------------------------ 表紙 */
-
-  /** 分の数を「40分」「2時間40分」のように書く。1時間を超えたら10分きざみに丸める */
-  const span = (min) => { if (min <= 60) return `${min}分`; const t = Math.round(min / 10) * 10, rest = t % 60; return `${Math.floor(t / 60)}時間${rest ? rest + "分" : ""}`; };
-
-  const state = (l, i) => {
-    const r = store.lesson(l.id);
-    if (r.done) return [r.score >= r.total && r.total ? M.hanamaru(58) : h("span", M.mark(true, 34), h("br"), r.total ? `${r.score}/${r.total}` : ""), h("span.sr", "終了")];
-    if (r.at) return h("span.now", "途中");
-    return `${l.min}分`;
-  };
-  M.pages.home = (_, { signal }) => {
-    const go = () => {
-      const last = store.state.last && M.meta(store.state.last), open = last && !store.lesson(last.id).done ? last : M.flat.find((l) => !store.lesson(l.id).done);
-      return open ? h("a.btn.light", { href: linkTo(open.id) }, store.done() || store.lesson(open.id).at ? `続きから：${open.title}` : "1章から始める") : h("a.btn.light", { href: "#test" }, "総合テストを受ける");
-    };
-    const progress = () => {
-      const n = store.done(), all = M.flat.length;
-      return h("section.progress", { "aria-label": "進み具合" }, M.pencil(n / all, `${all}章のうち${n}章が終わりました`), h("p", h("span", n ? `${n}章を終えました` : "読み終えると、赤が青に変わっていきます"), h("span", n < all ? `残り${all - n}章・約${span(M.flat.filter((l) => !store.lesson(l.id).done).reduce((a, l) => a + l.min, 0))}` : "全章が終わりました")));
-    };
-    const toc = () => h("div.wrap", { id: "toc" }, M.course.map((p) => h("section.part", h("div.part-head", h("h2", p.title), h("p", p.lead)), h("ol", p.lessons.map((l) => h("li", h("a.entry", { href: linkTo(l.id) }, M.icon(l.id), h("h3", h("span", `${M.flat.findIndex((x) => x.id === l.id) + 1} ${l.title}`)), h("p.entry-q", M.phrase(l.q)), h("div.entry-state", state(l)))))))));
-    const slot = h("div.paper", h("p.loading", { role: "status" }, "豆LLMを読み込んでいます"));
-    (async () => {
-      await M.frame();
-      try {
-        const model = await M.model("base");
-        if (signal.aborted) return;
-        put(slot, M.machine({ tok: M.tok, model, start: "ある日、太郎は" }).el);
-      } catch (e) { put(slot, h("p", "豆LLMを読み込めませんでした。ページを開き直してください。")); console.error(e); }
-    })();
-    const facts = [["重み（覚えるための数）", "387,744個"], ["語彙", "448種類"], ["一度に読める長さ", "128トークン"], ["読んだ文章", "約7万編・739万字"], ["ファイルの大きさ", "524 KB"]];
-    return h("div.home",
-      h("div.hero.on-field", M.topBar(""), h("div.hero-grid",
-        h("div.hero-copy", h("h1", { tabindex: "-1" }, h("span", "さわって"), h("span", "わかる"), h("span", "LLM")),
-          h("p", "ChatGPTやClaudeの土台である大規模言語モデル（LLM）を、手を動かして理解する教材です。白い紙の上では、小さいけれど本物の言語モデル「豆LLM」が動いています。棒を押すと、選んだ一片が続きになります。"),
-          h("div.row", store.live(go, signal), h("a.btn.line", { href: "#toc" }, "目次を見る"))),
-        slot)),
-      h("main",
-        store.live(progress, signal), store.live(toc, signal),
-        h("div.wrap", h("div.links",
-          h("a", { href: "#play" }, h("h3", "実験台"), h("p", "豆LLMに好きな文を書かせ、設定を変え、中の計算をのぞけます。")),
-          h("a", { href: "#review" }, h("h3", "復習"), h("p", "解いた問題を、忘れかけたころにもう一度出します。")),
-          h("a", { href: "#words" }, h("h3", "用語集"), h("p", "本文で点線が付いた言葉を、まとめて引けます。")),
-          h("a", { href: "#test" }, h("h3", "総合テスト"), h("p", "全章から20問。どの章を読み直すとよいかが分かります。"))))),
-      h("footer.band", h("div.band-grid", h("div.band-copy", h("h2", "豆LLM"), h("p", "この教材のために、一から学習させた言語モデルです。計算はすべて、いま開いているこの画面の中で行います。計算の骨組みはChatGPTやClaudeと同じですが、知っているのは「豆の村」の16人の暮らしと、短いお話の書き方だけです。"), h("p", "小さいので、間違えます。間違え方にも、大きなモデルと同じ理由があります。")),
-        h("dl", facts.flatMap(([a, b]) => [h("dt", a), h("dd", b)])))));
-  };
+  /* ------------------------------------------------ 章の画面 (表紙は home.js) */
 
   const linkTo = (id) => { const r = store.lesson(id); return `#l-${id}` + (!r.done && r.now > 1 ? "-" + r.now : ""); };
   M.linkTo = linkTo;
-
-  /* ------------------------------------------------ 章の画面 */
 
   const kept = new Map(); // 実験の途中の状態。画面を行き来しても残す
 
@@ -196,7 +148,7 @@
     let k = "";
     try { k = decodeURIComponent(location.hash.slice(1)); } catch {}
     if (k.startsWith("l-")) { const [, id, at] = k.split("-"); if (M.meta(id)) return { page: "lesson", arg: { id, at } }; }
-    if (k === "" || k === "toc") return { page: "home", toc: k === "toc" };
+    if (/^(toc(-\d)?)?$/.test(k)) return { page: "home", toc: k };
     const [name, ...rest] = k.split("-");
     return Object.hasOwn(M.pages, name) && name !== "lesson" && name !== "home" ? { page: name, arg: rest.join("-") } : { page: "home" };
   };
@@ -223,7 +175,7 @@
       scrollTo(0, 0);
       if (!first) app.querySelector("h1, h2")?.focus({ preventScroll: true });
     } else screen.at = at; // 表紙の中だけの移動
-    if (to.toc) document.getElementById("toc")?.scrollIntoView({ behavior: first || M.calm() ? "auto" : "smooth" });
+    if (to.toc) (document.getElementById(to.toc) || document.getElementById("toc"))?.scrollIntoView({ behavior: first || M.calm() ? "auto" : "smooth" });
     else if (same) scrollTo({ top: 0, behavior: M.calm() ? "auto" : "smooth" });
     first = false;
     restore();

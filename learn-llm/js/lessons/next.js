@@ -16,7 +16,7 @@
 .l-next-story { display: grid; gap: 2px; padding: 7px 11px 9px; border: 1.4px solid var(--shu); border-radius: var(--wob); background: var(--sheet); }
 .l-next-story h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: var(--fs-note); color: var(--shu-ink); }
 .l-next-story h4 small { font: 400 var(--fs-tick)/1.4 var(--mono); color: var(--ink2); }
-.l-next-story p { font-size: var(--fs-note); line-height: 1.8; }
+.l-next-story p { font-size: var(--fs-note); line-height: 1.8; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; } /* 長い話は、4行で止める */
 .l-next-story .given { border-bottom: 2.5px solid var(--ai); }
 .l-next-story .same { color: var(--ink2); }
 .l-next-story .f-tk { min-height: 26px; margin: 0 2px; vertical-align: 1px; }
@@ -156,7 +156,7 @@
         figure: "くり返しの輪",
         cards: [
           { kind: "see", say: "1回の計算で決まるのは1トークンだけ。選んで付けて、また読みます。" },
-          { kind: "guess", key: "end", say: "このくり返しは、どうやって終わるでしょう。", options: ["「終わり」の札が選ばれる", "決まった長さで切られる", "止めるまで書き続ける"] },
+          { kind: "guess", key: "end", say: "このくり返しは、どうやって終わるでしょう。", options: ["「終わり」の札が出る", "決まった長さで切る", "止めるまで続ける"] },
           { kind: "touch", say: "同じ書き出しで、もう1話書かせてください。同じ話になるでしょうか。", goals: [{ id: "again", t: "2つの話を見比べる" }] },
           { kind: "got", say: "長い文章も、<mark>「読む→確率を出す→選ぶ→付け足す」のくり返し</mark>で書かれます。", sub: "終わるのは、[[eos|「終わり」を表すトークン]]が選ばれたときです。", big: { as: "same", t: "返事が少しずつ表示されるのは、この順に作られているからです。" }, work: "同じ依頼でも、答えは毎回少し変わります。変わる前提で使います。" },
         ],
@@ -248,7 +248,7 @@
             put(stories, story(a, no, d), story(z, no + 1, d));
             return d;
           };
-          const told = (d) => ctx.result(d < 0 ? "めずらしく、同じ話になりました。もう一度書かせると、たいていは変わります。" : ["書きはじめて", h("b", `${d - given}トークン目`), "で、話が分かれました。確率に従ってくじを引くので、毎回違う話になります。"]);
+          const told = (d) => ctx.result(d < 0 ? "めずらしく、同じ話になりました。もう一度書かせてみてください。" : [h("b", `${d - given}トークン目`), "で、話が分かれました。くじなので、毎回違う話になります。"]);
           const again = F.push("もう1話書かせる", async () => {
             if (busy) return;
             const me = take(), g = ++gen, x = [tok.bos, ...tok.encode(START)], r = model.run(x), pick = M.sampler();
@@ -418,7 +418,7 @@
           const zoom = ui.slider({ label: "離れて見る", min: 0, max: 100, step: 1, value: 0, show: (v) => "高さ " + len(at(v)), ends: ["机の上", "空の上"], onInput: (v) => { st.v = v; sc.view(at(v)); far(); } });
           const tool = h("div.l-next-zoom", zoom.el);
           const el = F.scene("next-size", sc, tool);
-          const gpt3 = side(MODELS[2][1]), tell = (k) => ctx.result(k === 2 ? "そのとおりです。" : "もっと大きく、", "一辺は", h("b", `約${fmt.int(gpt3)}メートル`), `です。サッカー場が${Math.floor(gpt3 ** 2 / (105 * 68))}面入ります。豆LLMは、もう点にしか見えません。`);
+          const gpt3 = side(MODELS[2][1]), tell = (k) => ctx.result(k === 2 ? "そのとおりです。" : "もっと大きく、", "一辺は", h("b", `約${fmt.int(gpt3)}メートル`), `です。サッカー場が${Math.floor(gpt3 ** 2 / (105 * 68))}面入ります。豆LLMは、もう点です。`);
           return {
             el,
             to(i) {
