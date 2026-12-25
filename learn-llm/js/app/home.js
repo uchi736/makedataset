@@ -67,7 +67,7 @@
   /* ------------------------------------------------ 章の札 */
 
   /** まだ、もとの版の形のままの章。作り直したら、ここから消す */
-  const REDO = "train scale chat prefer lora speed eval".split(" ");
+  const REDO = "scale chat prefer lora speed eval".split(" ");
   M.entry = (l) => {
     const r = store.lesson(l.id), read = M.readSteps(l), here = M.openLesson()?.id === l.id && (store.done() > 0 || r.at);
     const full = r.done && r.total && r.score >= r.total;

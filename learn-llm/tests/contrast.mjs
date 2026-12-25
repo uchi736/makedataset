@@ -19,7 +19,7 @@ const judge = async ([b64, hover]) => {
     if (st.visibility === "hidden") continue;
     let o = 1, back = null, view = [0, 0, img.width, img.height]; // view = 送ったりはみ出したりして切れる分を除いた、見えている範囲
     for (let q = e; q; q = q.parentElement) {
-      const c = getComputedStyle(q); o *= +c.opacity;
+      const c = getComputedStyle(q); o *= c.display === "none" ? 0 : +c.opacity; // SVG の字は、消してあっても場所を返すので、ここで外す
       if (c.backfaceVisibility === "hidden") back = q;
       if (q !== e && c.overflow !== "visible" && !(q instanceof SVGElement) && q !== document.body && q !== document.documentElement) { const b = q.getBoundingClientRect(); view = [Math.max(view[0], b.left), Math.max(view[1], b.top), Math.min(view[2], b.right), Math.min(view[3], b.bottom)]; }
     }
