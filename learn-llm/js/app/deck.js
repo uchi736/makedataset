@@ -259,7 +259,7 @@
       [...segs.children].forEach((e, k) => (e.className = k < i ? "done" : k === i ? "on" : ""));
       segs.setAttribute("aria-label", `この節のカード${cards.length}枚のうち、${i + 1}枚目`);
       put(kind, fig.icon(c.kind), h("span", KIND[c.kind]), step.deep && h("span.deep", "発展"), chose, h("span.of", { "aria-label": `${cards.length}枚のうち${i + 1}枚目` }, `${i + 1}/${cards.length}`));
-      put(text, i === 0 && [n === 1 && h("p.card-q", `${no}章の問い：${meta.q}`), h("h2.card-title", M.phrase(step.title))], c.say && h("p.card-say", { tabindex: "-1", html: M.rich(c.say) }), c.sub && h("p.card-sub", { html: M.rich(c.sub) }));
+      put(text, i === 0 && [n === 1 && h("p.card-q", `問い：${meta.q}`), h("h2.card-title", M.phrase(step.title))], c.say && h("p.card-say", { tabindex: "-1", html: M.rich(c.say) }), c.sub && h("p.card-sub", { html: M.rich(c.sub) }));
       ctx.result(); put(tools);
       paintPicks(); paintGoals(); paintNow(); paintGot(); paintNav(); paintRail();
       if (step.old && c.kind === "touch") put(tools, h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf(step.title, h("div.prose", { html: M.rich(step.text) })) }, "説明を読む"));

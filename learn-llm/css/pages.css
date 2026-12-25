@@ -78,6 +78,7 @@ a.road-line:hover > b { color: var(--ai); }
 .entry-dots { display: inline-flex; gap: 4px; }
 .entry-dots i { width: 9px; height: 9px; border: 1.4px solid var(--shu); border-radius: 50%; }
 .entry-dots .done { background: var(--shu); }
+.entry-redo { padding: 0 8px; border: 1.2px dashed var(--pencil2); border-radius: 4px; color: var(--ink2); }
 .entry-words { display: none; }
 .entry-words i { font-style: normal; }
 

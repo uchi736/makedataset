@@ -343,7 +343,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-mine i { font-style: normal; font-weight: 700; color: var(--ai); }
 .card-text { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .card-title { font: 600 var(--fs-title)/1.32 var(--head); text-wrap: wrap; }
-.card-q { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
+.card-q { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); text-wrap: balance; }
 .card-say { font: 600 var(--fs-say)/1.62 var(--head); word-break: auto-phrase; text-wrap: wrap; }
 .card-say:focus { outline: none; }
 .card-say .term { border-bottom-width: 2px; }
