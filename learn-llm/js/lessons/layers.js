@@ -679,7 +679,7 @@
           { kind: "see", say: "輪の中は、開いた棚2つが後押しする言葉です。重なりが答えになりました。" },
           { kind: "guess", key: "stay", say: "聞くことを「好きな食べ物」に替えます。開いたままなのは、どちらの棚でしょう。", options: ["左の棚", "右の棚", "どちらも閉じる"] },
           { kind: "touch", say: "名前か、聞くことを替えてください。1つだけ替えると、片方の棚は開いたままです。", goals: [{ id: "ask", t: "右の棚の役割を探す" }, { id: "hill", t: "重なりを「山」に" }] },
-          { kind: "got", say: "棚（ニューロン）は、決まった話で開き、<mark>関係する言葉を後押しします</mark>。", sub: "役割を一言で言える棚は、一部だけです。", big: { as: "partly", t: "Claude 3 Sonnetの研究では、棚の組み合わせ（特徴）を単位に調べました（2024年）。" }, work: "モデルの中に、名簿はありません。正確さが要る事実は、資料を渡して答えさせます。" },
+          { kind: "got", say: "棚（ニューロン）は、決まった話で開き、<mark>関係する言葉を後押しします</mark>。", sub: "役割を一言で言える棚は、一部だけです。", big: { as: "partly", t: "Claude 3 Sonnetの研究は、1つの棚でなく、棚の組み合わせを調べました（2024年）。" }, work: "モデルの中に、名簿はありません。正確さが要る事実は、資料を渡して答えさせます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, kept = new Map(), get = (w, a) => { const k = w + a; if (!kept.has(k)) kept.set(k, askShelf(model, tok, w, a)); return kept.get(k); };
