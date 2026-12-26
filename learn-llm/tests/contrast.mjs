@@ -32,8 +32,8 @@ const judge = async ([b64, hover]) => {
     for (const r of range.getClientRects()) {
       const x = Math.floor(Math.max(view[0], r.left)), y = Math.floor(Math.max(view[1], r.top)), wide = Math.ceil(Math.min(view[2], r.right)) - x, high = Math.ceil(Math.min(view[3], r.bottom)) - y;
       if (wide < 4 || high < Math.min(8, r.height * 0.6)) continue;
-      const at = document.elementFromPoint(x + wide / 2, y + high / 2), part = (q) => q?.closest(".deck-nav, .deck-card, .deck-stage, .deck-rail");
-      if (part(at) && part(at) !== part(e) && !part(at).contains(e)) continue; // カードや送りのボタンの下に隠れている
+      const at = document.elementFromPoint(x + wide / 2, y + high / 2), part = (q) => q?.closest(".deck-top, .deck-nav, .deck-card, .deck-stage, .deck-rail");
+      if (part(at) && part(at) !== part(e) && !part(at).contains(e)) continue; // 上の帯、カード、送りのボタンの下に隠れている
       if (back && !back.contains(at)) continue; // 裏返した札の、いま見えない面
       const d = cx.getImageData(x, y, wide, high).data, n = new Map();
       for (let i = 0; i < d.length; i += 4) { const k = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3), v = n.get(k) || [0, 0, 0, 0]; v[0]++; v[1] += d[i]; v[2] += d[i + 1]; v[3] += d[i + 2]; n.set(k, v); }
