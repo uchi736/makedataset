@@ -65,7 +65,7 @@
 .l-speed-fig .edge { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
 .l-speed-fig .slip { fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.3; }
 .l-speed-fig .slip.new { stroke: var(--shu); stroke-width: 1.6; stroke-dasharray: 4 3; }
-.l-speed-fig .greek { fill: var(--pencil2); stroke: none; }
+.l-speed-fig .slip.fine { stroke-width: .8; }
 .l-speed-fig text.t { font-size: var(--fs-tick); fill: var(--ink); text-anchor: middle; }
 .l-speed-word { position: absolute; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 4px; border: 1.8px solid var(--ai); color: var(--ai); cursor: pointer; font: 600 var(--fs-note)/1.1 var(--head); transform: translateY(-50%); }
 .l-speed-word svg { flex: none; width: 9px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -84,7 +84,7 @@
 .l-speed-fig .words { fill: none; stroke: color-mix(in srgb, var(--pencil2) 42%, var(--sheet)); stroke-width: 9; stroke-linecap: butt; }
 .l-speed-fig .fault { fill: none; stroke: var(--shu); stroke-width: 11; stroke-linecap: butt; }
 .l-speed-fig text.big.ai { fill: var(--ai); }
-.l-speed-tale { max-width: 500px; margin: 4px auto 0; padding: 7px 12px 9px; border: 1.4px solid var(--pencil); border-radius: var(--wob); background: var(--sheet); }
+.l-speed-tale { max-width: 500px; margin: 4px auto 0; padding: 7px 12px 9px; border: 1.5px solid var(--shu); border-radius: var(--wob); background: var(--sheet); }
 .l-speed-tale .cap { display: flex; justify-content: space-between; gap: 8px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
 .l-speed-tale .cap b { font: inherit; color: var(--shu-ink); }
 .l-speed-tale p { min-height: 4.8em; font: 600 var(--fs-body)/1.6 var(--head); color: var(--ink); }
@@ -101,6 +101,7 @@
 .l-speed-fig .kv.out { fill: none; stroke: var(--pencil2); stroke-dasharray: 3 3; }
 .l-speed-fig .head { fill: var(--sheet); stroke: var(--pencil); stroke-width: 1.4; }
 .l-speed-num { font: 700 var(--fs-note) var(--mono); }
+.l-speed-no { font-family: var(--mono); font-weight: 700; }
 
 /* 5節 */
 .l-speed-fig .idle { fill: url(#l-speed-gap); stroke: var(--pencil2); stroke-width: 1; }
@@ -108,11 +109,11 @@
 .l-speed-fig .job { fill: var(--shu-wash); stroke: var(--shu); stroke-width: 1.4; }
 .l-speed-fig .job.me { fill: var(--shu); }
 .l-speed-fig .faint { opacity: .32; }
-.l-speed-fig .who { font: 700 var(--fs-tick) var(--mono); text-anchor: middle; }
+.l-speed-fig .who { text-anchor: middle; }
 .l-speed-fig .who.me { fill: var(--sheet); }
 .l-speed-gapbtn { position: absolute; display: grid; place-items: center; min-width: 40px; min-height: 36px; padding: 0 2px; border: 2.2px dashed var(--ai); background: color-mix(in srgb, var(--ai-wash) 80%, transparent); color: var(--ai); cursor: pointer; font: 700 var(--fs-note)/1 var(--head); transform: translate(-50%, -50%); }
 @media (hover: hover) { .l-speed-gapbtn:hover { background: var(--ai-wash); } }
-@container stage (min-width: 480px) { .l-speed-gapbtn { min-height: 48px; font-size: var(--fs-lead); } }
+@container stage (min-width: 480px) { .l-speed-gapbtn { font-size: var(--fs-lead); } }
 
 /* 確認テスト */
 .l-speed-fig .solid-ai { fill: var(--ai); }
@@ -174,19 +175,19 @@
   const cells = (x) => fmt.num(x, x < 1 ? 2 : 1) + "マス";
 
   /** 広さが料金の帯。横は長さ、縦は1トークンの値段。
-        v 長さと値段 (CASE の形) / x0, u 左の端と1マスの大きさ / ya, yb 帯の上の端 / fat 0なら書く分の厚みを読む分とそろえる、1なら本当の厚み
+        v 長さと値段 (CASE の形) / x0, u 左の端と1マスの幅 / uh 1マスの高さ / ya, yb 帯の上の端 / fat 0なら書く分の厚みを読む分とそろえる、1なら本当の厚み
         now 書き終えた割合 (0〜1) / names 名前を出す / counts マスの数を出す / rates 厚みの印を出す / time 秒を出す / ghost はじめの長さの点線 */
-  const lanes = (v, { x0 = 14, u = 16, ya = 40, yb = 104, fat = 1, now = 1, names = true, counts = false, rates = false, time = false, ghost = null, start = 1 } = {}) => {
-    const b = bill(v), X = (n) => x0 + (n / STEP) * u, thick = (p) => Math.max(1.6, p * STEP * u), out = [];
+  const lanes = (v, { x0 = 14, u = 16, uh = u, ya = 40, yb = 104, fat = 1, now = 1, names = true, counts = false, rates = false, time = false, ghost = null, start = 1 } = {}) => {
+    const b = bill(v), X = (n) => x0 + (n / STEP) * u, thick = (p) => Math.max(1.6, p * STEP * uh), out = [];
     const ha = thick(b.i), hb = mix(ha, thick(b.o), fat), wrote = (v.t + v.a) * now, t1 = Math.min(v.t, wrote), a1 = Math.max(0, wrote - v.t);
     const area = (cls, x, y, w, hh) => w > 0 && s("rect", { class: cls, x, y, width: w, height: hh });
     /** 1マスごとの白い線。縦は1マスおき、横も1マスおき */
-    const grid = (x, y, w, hh) => { let d = ""; for (let q = x + u; q < x + w - 1; q += u) d += `M${q.toFixed(1)} ${y}V${(y + hh).toFixed(1)}`; for (let q = y + u; q < y + hh - 2; q += u) d += `M${x} ${q.toFixed(1)}H${(x + w).toFixed(1)}`; return d && s("path.lines", { d }); };
+    const grid = (x, y, w, hh) => { let d = ""; for (let q = x + u; q < x + w - 1; q += u) d += `M${q.toFixed(1)} ${y}V${(y + hh).toFixed(1)}`; for (let q = y + uh; q < y + hh - 2; q += uh) d += `M${x} ${q.toFixed(1)}H${(x + w).toFixed(1)}`; return d && s("path.lines", { d }); };
     /** 長さの印。線の真ん中を切って、字を入れる。短いときは、字を右に置く */
-    const span = (x, y, w, t) => { const L = Math.max(w, 6), c = x + L / 2, half = L > 86 ? t.length * 4.6 + 8 : 0; return [s("path.soft.thin", { d: `M${x} ${y - 4}v8M${x} ${y}H${half ? c - half : x + L}` + (half ? `M${c + half} ${y}H${x + L}` : "") + `M${x + L} ${y - 4}v8` }), s("text.dim", { class: half ? "c" : "", x: half ? c : x + L + 8, y: y + 5 }, t)]; };
+    const span = (x, y, w, t) => { const L = Math.max(w, 6), c = x + L / 2, own = sum([...t].map((q) => (q > "~" ? 14 : 8))), half = L > own + 40 ? own / 2 + 7 : 0; return [s("path.soft.thin", { d: `M${x} ${y - 4}v8M${x} ${y}H${half ? c - half : x + L}` + (half ? `M${c + half} ${y}H${x + L}` : "") + `M${x + L} ${y - 4}v8` }), s("text.dim", { class: half ? "c" : "", x: half ? c : x + L + 8, y: y + 5 }, t)]; };
     const name = (x, y, cls, t) => [s("rect", { class: cls, x, y: y - 11, width: 13, height: 13, rx: 2 }), s("text.mid", { x: x + 18, y }, t)];
     const rate = (x, y, hh, t) => [s("path.thin", { d: `M${x - 4} ${y}h8M${x} ${y}v${hh}M${x - 4} ${y + hh}h8` }), s("text.mid", { x: x + 9, y: y + hh / 2 + 5.5 }, t)];
-    if (ghost) out.push(s("rect.plan", { x: x0, y: ya, width: X(ghost.i) - x0, height: u }), s("rect.plan", { x: x0, y: yb, width: X(ghost.t + ghost.a) - x0, height: 5 * u }));
+    if (ghost) out.push(s("rect.plan", { x: x0, y: ya, width: X(ghost.i) - x0, height: uh }), s("rect.plan", { x: x0, y: yb, width: X(ghost.t + ghost.a) - x0, height: 5 * uh }));
     // 読む分 (入力)。使い回した所は、薄い帯になる
     const low = thick(b.r), xk = X(b.keep), xi = X(v.i);
     if (start > 0) out.push(s("g", { opacity: start < 1 ? start.toFixed(2) : null }, b.keep > 0 && area("hatch-ai", x0, ya, xk - x0, low), area("hatch-ai", xk, ya, xi - xk, ha), ha > 6 && grid(xk, ya, xi - xk, ha)));
@@ -197,12 +198,13 @@
     if (counts) {
       // 書く分の数は、いつも自分の帯の真ん中に置く (2つのつまみの、あいだの高さ)。読む分は帯が細いので、端の上に置く。名前に当たるほど短いときは、つまみの右に置く
       const n = (x) => fmt.num(x, x < 1 ? 2 : 1), xt = X(v.t), mid = yb + hb / 2 + 7, far = xi >= x0 + 132;
-      out.push(s("text.big.halo", { class: far ? "end" : "", x: far ? xi : xi + 17, y: far ? ya - 8 : ya + 14 }, n(b.read)));
+      out.push(s("text.big.halo", { class: far ? "end" : "", x: far ? xi : xi + 17, y: far ? ya - 8 : ya + uh / 2 + 7 }, n(b.read)));
       if (v.t > 0) out.push(s("text.big.c.halo", { x: (x0 + xt) / 2, y: mid }, n(b.think)));
       out.push(s("text.big.c.on.halo", { x: (xt + X(v.t + v.a)) / 2, y: mid }, n(b.say)));
     }
-    if (rates) out.push(rate(xi + 12, ya, u, "値段1"), rate(X(v.t + v.a) + 12, yb, hb, "値段5倍"));
-    if (time) out.push(start > 0 && span(x0, ya + u + 12, xi - x0, v.i / READ < 0.1 ? "0.1秒以下" : (v.i / READ).toFixed(1) + "秒"), span(x0, yb + hb + 13, (a1 > 0 ? xa : xt) - x0, Math.round(wrote / WRITE) + "秒"));
+    if (rates) out.push(rate(xi + 12, ya, uh, "値段1"), rate(X(v.t + v.a) + 12, yb, hb, "値段5倍"));
+    // 長い帯のほうが短い時間で済むわけ (一度に読むか、1つずつ書くか) を、秒の前に添える
+    if (time) out.push(start > 0 && span(x0, ya + uh + 12, xi - x0, "一度に " + (v.i / READ < 0.1 ? "0.1秒以下" : (v.i / READ).toFixed(1) + "秒")), span(x0, yb + hb + 13, (a1 > 0 ? xa : xt) - x0, `1つずつ ${Math.round(wrote / WRITE)}秒`));
     return { els: out.flat(Infinity).filter(Boolean), bill: b, xi, xt: X(v.t), xa: X(v.t + v.a), hb, ha };
   };
 
@@ -210,9 +212,9 @@
     id: "bill", title: "1件いくら、何秒か",
     figure: "料金を広さで表した2本の帯。横は長さ、縦は1トークンの値段。上が読む分、下が考えた分と答え",
     cards: [
-      { kind: "see", say: "[[api|API]]で1件頼んだ様子です。資料は一度に読み、考えと答えは1トークンずつ書きます。" },
+      { kind: "see", say: "プログラムから1件頼みました（[[api|API]]）。資料を一度に読み、1トークンずつ書きます。" },
       { kind: "guess", say: "Claude Opusに頼みました。料金がいちばん高いのは、どこでしょう。", key: "cost", options: ["読んだ資料", "考えた分", "画面に出る答え"] },
-      { kind: "touch", say: "帯の広さが料金です。下の帯は長いほど待ちます。丸いつまみで長さを変えてください。", goals: [{ id: "wait", t: "待つ時間を半分にする" }, { id: "even", t: "資料と答えを同じ料金にする" }] },
+      { kind: "touch", say: "広さが料金、下の帯の長さが待つ時間です。丸いつまみで長さを変えてください。", goals: [{ id: "wait", t: "待つ時間を半分にする" }, { id: "even", t: "資料と答えを同じ料金にする" }] },
       { kind: "touch", say: "1日1,000件を続けた、月の費用です。札とつまみで、はじめの半分にしてください。", goals: [{ id: "half", t: "半分にする方法を2つ" }] },
       { kind: "got", say: "費用は<mark>長さ×1トークンの値段</mark>。書く分は値段が5倍で、時間もかかります。",
         sub: "考えた分は、画面に出なくても、書いた分（[[iotoken|出力トークン]]）に数えます。",
@@ -223,9 +225,9 @@
     async scene(ctx) {
       const st = (ctx.state.bill ??= { one: { ...CASE }, month: { ...CASE }, found: [], last: [] }); // last: 最後に変えたもの (1件のカード、月のカード)
       const svg = s("svg.pen-svg", { role: "img" }), kids = h("div"), box = h("div.l-speed-fig", svg, kids), small = h("div.l-speed-fig", { hidden: true }), el = h("div", box, small);
-      const YA = [58, 66], YB = [126, 134]; // 帯の上の端 (1件のカード、月のカード)
+      const UH = 24; // 1マスの高さ。答えが出てから、紙の空いた分だけ縦に伸ばす (広さが料金なので、どの帯のマスも同じ形)
       const rest = settle(ctx.signal);
-      let run = 0, H = 264, v = st.one, month = false;
+      let run = 0, H = 314, v = st.one, month = false;
 
       /* つまみ */
       const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -255,26 +257,27 @@
 
       /** いまの状態から、図を丸ごと描き直す */
       const view = ({ fat = 1, now = 1, start = 1, counts = true, touch = true } = {}) => {
-        const ya = YA[+month], yb = YB[+month], time = !month && (touch || fat === 0); // 秒は、待つ時間の話をするときだけ出す
-        H = month ? 300 : fat ? 264 : 296;
-        const r = lanes(v, { ya, yb, fat, now, start, counts: counts && !month, rates: !touch && counts && fat === 1, time, ghost: touch ? CASE : null }), out = [];
-        if (touch) out.push(s("path.pole", { d: `M${r.xi} ${ya - 2}V${ya + 18}M${r.xt} ${yb - 2}V${yb + Math.max(r.hb + 2, 20)}M${r.xa} ${yb - 2}V${yb + Math.max(r.hb + 2, 60)}` }));
+        const ya = month ? 66 : 58, yb = mix(126, 140, fat), uh = mix(16, UH, fat), time = !month && (touch || fat === 0); // 秒は、待つ時間の話をするときだけ出す
+        H = month ? 342 : mix(296, 314, fat);
+        const r = lanes(v, { ya, yb, uh, fat, now, start, counts: counts && !month, rates: !touch && counts && fat === 1, time, ghost: touch ? CASE : null }), out = [];
+        if (touch) out.push(s("path.pole", { d: `M${r.xi} ${ya - 2}V${ya + UH + 2}M${r.xt} ${yb - 2}V${yb + Math.max(r.hb + 2, 30)}M${r.xa} ${yb - 2}V${yb + Math.max(r.hb + 2, 90)}` }));
         if (!month) {
           if (fat) out.push(s("text.mid", { x: 14, y: 17 }, "Opusに1件（2026年12月）"));
-          if (counts) out.push(s("text.mid.end", { x: 334, y: 18 }, s("tspan.l-speed-big", fmt.num(r.bill.all / 1000, 5)), "ドル"), !touch && [s("rect.cell", { x: 14, y: 245, width: 14, height: 14 }), s("text", { x: 34, y: 257 }, "1マス 0.001ドル")]);
-          if (time) out.push(s("text.dim.end", { x: 334, y: counts ? 257 : 17 }, "毎秒50トークンで書く場合"));
+          if (counts) out.push(s("text.mid.end", { x: 334, y: 18 }, s("tspan.l-speed-big", fmt.num(r.bill.all / 1000, 5)), "ドル"), s("rect.cell", { x: 14, y: 287, width: 16, height: UH }), s("text", { x: 37, y: 304 }, "1マス 0.001ドル"));
+          if (time) out.push(s("text.dim.end", { x: 334, y: counts ? 304 : 17 }, "毎秒50トークンで書く場合"));
           if (fat === 0) out.push(screen(v, now));
         } else {
-          const base = bill(CASE).all, k = 320 / base, y = 265; let x = 14;
-          out.push(s("rect.plan", { x: 14, y, width: 320, height: 16 }));
+          // 棒の長さが、月の費用。はじめより高くなったら、紙からはみ出さないように縮め、はじめの所に印を付ける
+          const base = bill(CASE).all, k = 320 / Math.max(base, r.bill.all), y = 306, mark = (at, t) => [s("path", { d: `M${at} ${y - 5}v26` }), s("text.c.halo", { x: Math.min(at, 313), y: y + 33 }, t)]; let x = 14;
+          out.push(s("rect.plan", { x: 14, y, width: base * k, height: 16 }));
           for (const [cls, n] of [["hatch-ai", r.bill.read], ["hatch-shu", r.bill.think], ["solid-shu", r.bill.say]]) { out.push(s("rect", { class: cls, x, y, width: Math.max(0.1, n * k), height: 16 })); x += n * k; }
-          out.push(s("path", { d: `M174 ${y - 5}v26` }), s("text.c.halo", { x: 174, y: y + 33 }, "半分"));
-          out.push(s("text.mid.end", { x: 334, y: 246 }, "月 ", s("tspan.l-speed-big", dollar((r.bill.all / 1000) * PER).replace("ドル", "")), "ドル"), s("text.mid", { x: 14, y: 246 }, "1日1,000件×30日"));
+          out.push(mark(14 + (base * k) / 2, "半分"), r.bill.all > base + 1e-9 && mark(14 + base * k, "はじめ"));
+          out.push(s("text.mid.end", { x: 334, y: 288 }, "月 ", s("tspan.l-speed-big", dollar((r.bill.all / 1000) * PER).replace("ドル", "")), "ドル"), s("text.mid", { x: 14, y: 288 }, "1日1,000件×30日"));
         }
         put(svg, r.els, out);
         svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
         svg.setAttribute("aria-label", `${MODELS[v.model]}に1件頼んだ料金。読む${fmt.int(v.i)}トークンは${cells(r.bill.read)}、考える${fmt.int(v.t)}トークンは${cells(r.bill.think)}、答える${fmt.int(v.a)}トークンは${cells(r.bill.say)}`);
-        for (const [k, g] of Object.entries(grips)) { g.el.hidden = !touch; g.set({ H, x: k === "i" ? r.xi : k === "t" ? r.xt : r.xa, y: k === "i" ? ya + 8 : k === "t" ? yb + 20 : yb + 60, min: k === "i" ? ASK : k === "t" ? 0 : STEP, max: k === "i" ? LONG : k === "t" ? LONG - v.a : LONG - v.t, now: v[k], text: fmt.int(v[k]) + "トークン" }); }
+        for (const [k, g] of Object.entries(grips)) { g.el.hidden = !touch; g.set({ H, x: k === "i" ? r.xi : k === "t" ? r.xt : r.xa, y: k === "i" ? ya + UH / 2 : k === "t" ? yb + 30 : yb + 90, min: k === "i" ? ASK : k === "t" ? 0 : STEP, max: k === "i" ? LONG : k === "t" ? LONG - v.a : LONG - v.t, now: v[k], text: fmt.int(v[k]) + "トークン" }); }
         row.hidden = !month;
         if (month) { chips.model.text(MODELS[v.model]); chips.batch.on(v.batch); chips.cache.on(v.cache); }
         return r;
@@ -352,7 +355,7 @@
     id: "cache", title: "同じ計算を、くり返さない",
     figure: "真ん中にトークンの柱。左は計算の結果を取っておくとき、右は毎回やり直すとき。計算した回数だけ、マスが横に積まれる",
     cards: [
-      { kind: "see", say: "[[inference|推論]]で1トークン書くたび、右は全部を計算し直し、左は前の結果を取っておきます。" },
+      { kind: "see", say: "モデルを使うときの計算（[[inference|推論]]）です。1トークン書くたび、右は全部やり直します。" },
       { kind: "guess", say: "書く長さを、10から40トークンにします。右の計算は、何倍になるでしょう。", key: "grow", options: ["約4倍", "約10倍", "約40倍"] },
       { kind: "touch", say: "2件目は、1語だけ違う依頼です。藍色の語を押して、使い回せる量を見比べてください。", goals: [{ id: "most", t: "いちばん使い回せる所" }, { id: "least", t: "いちばん使い回せない所" }] },
       { kind: "got", say: "前の計算を取っておけば、<mark>計算は新しいトークンの分だけで済みます</mark>。",
@@ -390,7 +393,7 @@
         for (let i = 0; i < rows; i++) {
           const fresh = i === rows - 1 && n > 0, t = label(line[i]);
           if (text) out.push(s("rect.slip", { class: fresh ? "new" : "", x: 92, y: y(i) + 0.5, width: 102, height: p - 2.5, rx: 3 }), s("text.t", { x: MID, y: y(i) + p / 2 + 4 }, t));
-          else out.push(s("rect.greek", { x: 94, y: y(i) + p * 0.2, width: Math.min(98, t.length * 16), height: p * 0.6 }));
+          else out.push(s("rect.slip.fine", { class: fresh ? "new" : "", x: 92, y: y(i) + p * 0.14, width: 102, height: p * 0.72, rx: 1 })); // 字が入らないほど細くなっても、札の長さは変えない
         }
         const stairs = (k, W0) => { let q = `M${W0} ${TOP}`; for (let i = 0; i < P + k - 1; i++) { const x = W0 + Math.max(0, k - Math.max(0, i - P + 1)) * cw; q += `L${x.toFixed(1)} ${y(i).toFixed(1)}L${x.toFixed(1)} ${y(i + 1).toFixed(1)}`; } return q + `L${W0} ${y(P + k - 1).toFixed(1)}Z`; };
         const sum = (P + (P + n - 1)) * n / 2;
@@ -407,7 +410,8 @@
             out.push(s("path.now", { d: q }), s("rect.now", { x: LEFT - cw, y: y(all - 1), width: cw, height: p }));
           }
         }
-        if (ring) out.push(s("path.edge", { d: stairs(ring, RIGHT) }), s("text.big.halo", { x: RIGHT + 6, y: TOP + 24 }, (P + P + ring - 1) * ring / 2));
+        if (ring) out.push(s("path.edge", { d: stairs(ring, RIGHT) }), s("text.big.halo", { x: RIGHT + 6, y: TOP + 24 }, (P + P + ring - 1) * ring / 2), s("text.halo", { x: RIGHT + ring * cw + 6, y: TOP + 24 }, `${ring}のとき`));
+        if (!text) out.push(s("text.dim.c", { x: MID, y: 20 }, "書いた話"));
         out.push(s("text.mid.end", { x: LEFT, y: 20 }, "取っておく"), s("text.mid", { x: RIGHT, y: 20 }, "毎回やり直す"));
         const by = TOP + (to === svg ? 256 : rows * p) + 24;
         if (n > 0) out.push(s("text.mid.end", { x: LEFT, y: by }, s("tspan.l-speed-big", fmt.int(P + n - 1)), "マス"), s("text.mid", { x: RIGHT, y: by }, s("tspan.l-speed-big", fmt.int(sum)), "マス"));
@@ -511,7 +515,7 @@
     figure: "上はビットの箱。真ん中は重み96個が、いちばん近い目盛りへ寄る様子。下は、その重みで豆LLMが書いた話",
     cards: [
       { kind: "see", say: "豆LLM（ページの中で動く、小さな本物のモデル）の重みを、粗い目盛りへ寄せます。" },
-      { kind: "guess", say: "重み1個を4ビット（0か1の4桁）で表します。話は、どうなるでしょう。", key: "tale", options: ["同じ話", "違う話になる", "文が壊れる"] },
+      { kind: "guess", say: "重み1個を4ビット（0か1の4桁）で表します。話は、どうなるでしょう。", key: "tale", options: ["同じ話", "違う話", "文が壊れる"] },
       { kind: "touch", say: "箱の端をつまんでビットを減らし、話が変わる所を見つけてください。", goals: [{ id: "shift", t: "話の中身が変わる所" }, { id: "broken", t: "文が壊れる所" }] },
       { kind: "guess", say: "3ビットの豆LLMに、別の12編を読ませます。1位の言葉が変わる所は何%でしょう。", key: "rate", options: ["約1%", "約9%", "約50%"] },
       { kind: "got", say: "重みを丸めると軽くなります。でも、<mark>自然に読めても、中身が変わる</mark>ことがあります。",
@@ -687,7 +691,7 @@
     async scene(ctx) {
       const st = (ctx.state.fit ??= { bits: 16, len: 8192 }), FIRST = { bits: 16, len: 8192 }, GOOD = { bits: 4, len: 8192 };
       const svg = s("svg.pen-svg", { role: "img" }), kids = h("div"), box = h("div.l-speed-fig", svg, kids), small = h("div.l-speed-fig", { hidden: true }), el = h("div", box, small);
-      const X0 = 15, G = 320 / GPU, TOP = 50, TALL = 92, OUT = 172, H = 292, ONE = 36, frame = M.pen("speed-shelf").rect(X0 - 1, TOP, 322, TALL);
+      const X0 = 15, G = 320 / GPU, TOP = 50, TALL = 114, OUT = 195, BAR = 286, H = 320, ONE = 36, frame = M.pen("speed-shelf").rect(X0 - 1, TOP, 322, TALL);
       let run = 0, v = FIRST, now = null;
 
       /** 棚と、待っている人の置き場所 */
@@ -699,15 +703,15 @@
       const paint = (p, v, { come = CROWD, len = v.len, chips = false } = {}) => {
         const n = Math.min(p.n, come), out = [s("rect.shelf", { x: X0, y: TOP, width: 320, height: TALL })];
         out.push(s("rect.hatch-shu", { x: X0, y: TOP + 8, width: p.w, height: TALL - 8 }), s("rect.rest", { x: X0 + p.w, y: TOP + 8, width: OTHER * G, height: TALL - 8 }));
-        ["重み", `${fmt.num(p.w / G, 0)}GB`].forEach((x, i) => out.push(s("text.mid.c.halo", { x: X0 + p.w / 2, y: TOP + 50 + i * 20 }, x)));
+        ["重み", `${fmt.num(p.w / G, 0)}GB`].forEach((x, i) => out.push(s("text.mid.c.halo", { x: X0 + p.w / 2, y: TOP + TALL / 2 + 4 + i * 20 }, x)));
         out.push(s("text.dim.c", { x: X0 + p.w + (OTHER * G) / 2, y: TOP + TALL + 19 }, "ほか1GB"));
         p.at.slice(0, come).forEach((a) => out.push(man(a.x, a.y, p.bw, a.on > 0.5 ? TALL - 24 : 40, a.on > 0.5)));
         out.push(M.stroke(frame, ""), s("text.dim.end", { x: 334, y: TOP + TALL + 19 }, "24GB"));
         if (come > n) out.push(s("text.mid.end", { x: 334, y: OUT + 44 }, "待つ人 ", s("tspan.l-speed-num", come - n)));
         // 1人分を大きく描いた帯。1マスが1,024トークン
-        const y = 258, k = len / 1024;
-        out.push(s("rect.plan", { x: X0, y, width: 8 * ONE, height: 24 }), s("rect.kv", { x: X0, y, width: k * ONE, height: 24 }));
-        let q = ""; for (let i = 1; i < k; i++) q += `M${X0 + i * ONE} ${y}v24`; if (q) out.push(s("path.lines", { d: q }));
+        const y = BAR, k = len / 1024;
+        out.push(s("rect.plan", { x: X0, y, width: 8 * ONE, height: 27 }), s("rect.kv", { x: X0, y, width: k * ONE, height: 27 }));
+        let q = ""; for (let i = 1; i < k; i++) q += `M${X0 + i * ONE} ${y}v27`; if (q) out.push(s("path.lines", { d: q }));
         out.push(s("text.mid", { x: X0, y: y - 8 }, "1人分 ", s("tspan.l-speed-num", fmt.int(len)), "トークン"), s("text.mid.end", { x: 334, y: y - 8 }, s("tspan.l-speed-num", fmt.num(seat(len), 2)), "GB"));
         if (!chips) out.push(s("text.mid", { x: X0, y: 28 }, `Llama 3 8B ${v.bits}ビット`));
         out.push(s("text.mid.end", { x: 334, y: 29 }, "載る人 ", s("tspan.l-speed-big", n), `/${CROWD}`));
@@ -723,7 +727,7 @@
       const knobs = (on) => {
         g.el.hidden = c.el.hidden = !on;
         if (!on) return;
-        g.set({ H, x: X0 + (v.len / 1024) * ONE, y: 270, min: 1024, max: 8192, now: v.len, text: `${fmt.int(v.len)}トークン` });
+        g.set({ H, x: X0 + (v.len / 1024) * ONE, y: BAR + 13.5, min: 1024, max: 8192, now: v.len, text: `${fmt.int(v.len)}トークン` });
         c.text(`重み ${v.bits}ビット`); c.el.style.left = (X0 / W) * 100 + "%"; c.el.style.top = (3 / H) * 100 + "%";
       };
       const tell = () => {
@@ -804,33 +808,34 @@
     more: { title: "待ち時間の測り方と、先読み", html: `<p>待つ時間は、最初のトークンまで（TTFT）と、そのあとの1トークンごとの間隔（TPOT）に分けて測ります。席の工夫で縮むのは、主にTTFTです。</p><p>TPOTを縮める工夫の1つが[[speculative|投機的デコード]]です。小さなモデルが数トークン先まで下書きし、大きなモデルがまとめて確かめます。選ばれる確率は変わりません。2022年の論文では、T5-XXLの翻訳と要約が2〜3倍速くなりました。</p>` },
     async scene(ctx) {
       const st = (ctx.state.seats ??= { fast: 0 }), svg = s("svg.pen-svg", { role: "img" }), kids = h("div"), box = h("div.l-speed-fig", svg, kids), small = h("div.l-speed-fig", { hidden: true }), el = h("div", box, small);
-      const X0 = 40, TOP = 40, ROW = 40, TALL = 30, LONG = timetable(0).end, X = (t, x0 = X0, w = 294) => x0 + (t / LONG) * w, H = 276, ME = 7; // ME: 8番の人を例に見る
+      const X0 = 40, TOP = 40, ROW = 50, TALL = 40, LONG = timetable(0).end, X = (t, x0 = X0, w = 294) => x0 + (t / LONG) * w, H = 310, ME = 7; // ME: 8番の人を例に見る
+      const THIN = JOBS.flatMap((n, i) => (n < 20 ? i + 1 : [])).join("・"), tag = (n, unit) => [s("tspan.l-speed-no", n), unit]; // THIN: 帯が細くて、中に番号を書けない人
       let run = 0;
 
       /** 時間割を描く。from と t で、前の置き方から動く途中も描く。upto その回数まで進んだ所 / me 8番の人だけを目立たせる / rows その下に、8番の人の「まえ」と「いま」を並べる */
       const paint = (p, { from = p, t = 1, upto = Infinity, me = false, rows = false } = {}) => {
         const out = [gapPattern()], y = (i) => TOP + i * ROW, end = mix(from.end, p.end, t), faint = me ? "faint" : "";
-        for (let i = 0; i < SEATS; i++) out.push(s("text", { x: 4, y: y(i) + 20 }, `席${i + 1}`), s("path.soft.thin", { d: `M${X0} ${y(i) + TALL + 4}H334` }));
+        for (let i = 0; i < SEATS; i++) out.push(s("text", { x: 4, y: y(i) + TALL / 2 + 5 }, `席${i + 1}`), s("path.soft.thin", { d: `M${X0} ${y(i) + TALL + 4}H334` }));
         if (t >= 1) for (const g of p.gaps) if (g.at < upto) out.push(s("rect.idle", { class: faint, x: X(g.at), y: y(g.seat), width: Math.max(0.5, X(Math.min(g.to, upto)) - X(g.at)), height: TALL }));
         p.list.forEach((z, i) => {
           const a = from.list[i], at = mix(a.at, z.at, t), n = Math.min(z.n, upto - at), w = X(n) - X(0), big = me && i === ME;
           if (n <= 0) return;
           const yy = mix(y(a.seat), y(z.seat), t);
           out.push(s("rect.job", { class: big ? "me" : faint, x: X(at), y: yy, width: w, height: TALL, rx: 2 }));
-          if (w > 17 && (big || !me)) out.push(s("text.who", { class: big ? "me" : "", x: X(at) + w / 2, y: yy + 20 }, i + 1));
+          if (w > 34 && (big || !me)) out.push(s("text.who.mid", { class: big ? "me" : "", x: X(at) + w / 2, y: yy + TALL / 2 + 6 }, tag(i + 1, "番")));
         });
         const e = X(Math.min(end, upto)), foot = TOP + SEATS * ROW;
         if (me) out.push(s("text.mid", { x: X0, y: TOP - 14 }, `${ME + 1}番の人`));
         else if (upto >= p.end) out.push(s("path", { d: `M${e} ${TOP - 8}V${foot}` }), s("text.mid.end", { x: Math.max(e, 150), y: TOP - 14 }, "全部終わるまで ", s("tspan.l-speed-big", Math.round(end)), "回"));
         out.push(s("text.dim", { x: X0, y: foot + 16 }, "0"), s("text.dim.c", { x: 187, y: foot + 16 }, "計算の回数"), s("text.dim.end", { x: 334, y: foot + 16 }, LONG));
         if (rows) [["まえ", timetable(0)], ["いま", p]].forEach(([name, q], i) => { // 8番の人だけを取り出して、待ちと書く長さを上下に並べる
-          const z = q.list[ME], y0 = foot + 26 + i * 26, c = y0 + 10;
-          out.push(s("text", { x: 4, y: c + 5 }, name), s("path.edge", { d: `M${X(0)} ${c}H${X(z.at) - 4}M${X(z.at) - 10} ${c - 5}l6 5-6 5` }), s("text.num.c.halo", { x: (X(0) + X(z.at)) / 2, y: c + 5 }, z.at));
-          out.push(s("rect.job.me", { x: X(z.at), y: y0, width: X(z.n) - X(0), height: 20, rx: 2 }), s("text.who.me", { x: X(z.at + z.n / 2), y: c + 5 }, z.n));
+          const z = q.list[ME], y0 = foot + 27 + i * 34, c = y0 + 14, mid = (X(0) + X(z.at)) / 2 - 3;
+          out.push(s("text", { x: 4, y: c + 5 }, name), s("path.edge", { d: `M${X(0)} ${c}H${mid - 19}M${mid + 19} ${c}H${X(z.at) - 4}M${X(z.at) - 10} ${c - 5}l6 5-6 5` }), s("text.c", { x: mid, y: c + 5 }, tag(z.at, "回")));
+          out.push(s("rect.job.me", { x: X(z.at), y: y0, width: X(z.n) - X(0), height: 28, rx: 2 }), s("text.who.me", { x: X(z.at + z.n / 2), y: c + 5 }, tag(z.n, "回")));
         });
-        if (!me && upto >= p.end) out.push(s("text.mid", { x: X0, y: foot + 48 }, "書き始めるまで 平均 ", s("tspan.l-speed-big", Math.round(mix(from.wait, p.wait, t))), "回"));
-        out.push(s("text.dim.end", { x: 334, y: foot + 48 }, "12人の例"));
-        put(svg, out); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        if (!me && upto >= p.end) out.push(s("text.mid", { x: X0, y: foot + 45 }, "書き始めるまで 平均 ", s("tspan.l-speed-big", Math.round(mix(from.wait, p.wait, t))), "回"));
+        out.push(s("text.dim.end", { x: 334, y: foot + 45 }, `${JOBS.length}人の例`), !me && s("text.dim.end", { x: 334, y: foot + 65 }, `細い帯は${THIN}番`));
+        put(svg, out); svg.setAttribute("viewBox", `0 0 ${W} ${rows ? 332 : H}`);
         svg.setAttribute("aria-label", me ? `4つの席の時間割。${ME + 1}番の人は、${p.list[ME].at}回待ってから書き始め、書く長さは${p.list[ME].n}回` : `4つの席で12人に答える時間割。全部終わるまで${p.end}回、書き始めるまで平均${Math.round(p.wait)}回`);
       };
       const btn = h("button.f-tk.l-speed-gapbtn", { type: "button", onclick: () => sit() });
@@ -840,7 +845,7 @@
         const p = timetable(st.fast), who = SEATS + st.fast; btn.hidden = !on || st.fast >= LAST;
         if (btn.hidden) return;
         const g = p.gaps.slice().sort((a, b) => a.at - b.at || a.seat - b.seat)[0], wide = X(g.to) - X(g.at);
-        btn.style.left = ((X(g.at) + wide / 2) / W) * 100 + "%"; btn.style.top = ((TOP + g.seat * ROW + TALL / 2) / H) * 100 + "%"; btn.style.width = (wide / W) * 100 + "%";
+        btn.style.left = ((X(g.at) + wide / 2) / W) * 100 + "%"; btn.style.top = ((TOP + g.seat * ROW + TALL / 2) / H) * 100 + "%"; btn.style.width = (wide / W) * 100 + "%"; btn.style.height = ((TALL + 6) / H) * 100 + "%";
         btn.textContent = `${who + 1}番`; btn.setAttribute("aria-label", `席${g.seat + 1}の空きに、${who + 1}番の人を座らせる`);
       };
       let rest = null; // 2人座らせると出る、残りをまとめて進めるボタン
