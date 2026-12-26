@@ -55,24 +55,6 @@ button.f-paper[aria-pressed="false"] { border-style: dashed; }
 .f-desk-list i { width: 20px; height: 13px; border: 1.4px solid var(--pencil); border-radius: 2px; }
 .f-desk-list b { padding: 0 6px; border: 1.2px solid var(--pencil2); border-radius: var(--wob-s); font: 600 var(--fs-tick)/1.6 var(--head); white-space: nowrap; }
 
-/* 鉛筆の折れ線 (ui.chart を、図解ノートの見た目で) */
-.chart.pen { gap: 4px; }
-.chart.pen text { font: 400 var(--fs-tick) var(--text); fill: var(--ink2); }
-.chart.pen .tick { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.chart.pen .axis { font: 600 var(--fs-tick) var(--head); fill: var(--ink2); }
-.chart.pen .grid { stroke: var(--line); stroke-width: 1; }
-.chart.pen .base { stroke: var(--pencil); stroke-width: 1.7; stroke-linecap: round; }
-.chart.pen .line { stroke-width: 2.4; }
-.chart.pen .dash { stroke-dasharray: 6 5; }
-.chart.pen .gap { fill: none; stroke: var(--pencil2); stroke-width: 1; }
-.chart.pen .now { stroke: var(--ai); stroke-width: 2.4; }
-.chart.pen .now-t { fill: var(--ai); font-weight: 700; }
-.chart.pen .ref { stroke: var(--pencil2); stroke-width: 1.4; }
-.chart.pen .end-label { font: 600 var(--fs-tick) var(--head); fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
-.chart.pen .dot-label { font: 600 var(--fs-tick) var(--head); stroke: var(--sheet); }
-.chart.pen .dot { stroke: var(--sheet); }
-.chart.pen .ref-label { stroke: var(--sheet); }
-
 /* 点の集計 */
 .f-tally { --dot: 10px; display: grid; gap: 1px 10px; grid-template-columns: minmax(3em, max-content) minmax(0, 1fr) max-content; align-items: center; }
 .f-tally-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: 34px; padding: 3px 0; border-top: 1px solid var(--line); }
@@ -84,23 +66,6 @@ button.f-paper[aria-pressed="false"] { border-style: dashed; }
 .f-tally-n { font: 400 var(--fs-note)/1 var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
 .f-tally-row.hot .f-tally-n { font-weight: 700; }
 @keyframes f-drop { from { opacity: 0; transform: translateY(-9px); } }
-
-/* 積み木 */
-.f-blocks { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
-.f-block { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 44px; padding: 5px 10px; border: 1.6px dashed var(--ai); border-radius: 4px; background: color-mix(in srgb, var(--sheet) 60%, transparent); color: var(--ink); text-align: left; }
-.f-block b { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--fs-note)/1.3 var(--head); color: var(--ai); }
-.f-block-sign { position: relative; width: 16px; height: 16px; flex: none; }
-.f-block-sign::before, .f-block-sign::after { content: ""; position: absolute; left: 1px; right: 1px; top: 7px; height: 2.2px; border-radius: 1px; background: currentColor; }
-.f-block-sign::after { transform: rotate(90deg); transition: transform .2s var(--ease); }
-.f-block-text { font-size: var(--fs-tick); line-height: 1.5; color: var(--ink2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-button.f-block { cursor: pointer; }
-button.f-block:hover:not(:disabled) { background: var(--ai-wash); }
-button.f-block:disabled { cursor: default; }
-.f-block.on { border-style: solid; background: var(--ai-wash); box-shadow: 0 2px 0 0 var(--ai); }
-.f-block.on .f-block-sign::after { transform: none; }
-.f-block.on .f-block-text { color: var(--ink); }
-.f-block.fixed { border-color: var(--pencil2); background: var(--sheet); box-shadow: 0 2px 0 0 var(--pencil2); }
-.f-block.fixed b { color: var(--ink); }
 
 /* 積み上げの帯 */
 .f-stack { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
@@ -139,64 +104,6 @@ button.f-block:disabled { cursor: default; }
 .f-cells .m.ok.on { stroke: var(--on-ai); } /* 濃い朱のマスでは、丸を白くする */
 .f-cells .at { fill: none; stroke: var(--ai); stroke-width: 3; }
 
-/* 丸つけの表 */
-.f-marks { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.f-marks th { padding: 2px 4px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); text-align: center; border: 0; }
-.f-marks tbody th { width: 4.6em; vertical-align: middle; font-size: var(--fs-note); color: var(--ink); text-align: left; }
-.f-marks td { height: 40px; padding: 0; border: 1.2px solid var(--pencil2); background: var(--sheet); text-align: center; }
-.f-marks td > * { position: relative; display: grid; grid-template-columns: auto; place-items: center; width: 100%; min-height: 40px; padding: 0 3px; border: 0; background: none; color: var(--ink); font: 600 var(--fs-tick)/1.2 var(--head); }
-.f-marks td > button { min-height: 44px; cursor: pointer; }
-.f-marks td > button:hover { background: var(--ai-wash); }
-.f-marks td .maru { grid-area: 1 / 1; width: 30px; height: 30px; }
-.f-marks td .with-t .maru, .f-marks td .maru + span { opacity: .95; }
-.f-marks td .with-t { display: flex; justify-content: center; align-items: center; gap: 4px; }
-.f-marks td .with-t .maru { width: 20px; height: 20px; }
-.f-marks td .hot { background: var(--shu-wash); box-shadow: inset 0 0 0 2.4px var(--shu); }
-.f-marks td .dim { opacity: .38; }
-
-/* 地図 */
-.f-map { min-width: 0; border: 1.4px solid var(--pencil2); border-radius: 3px; background: var(--sheet); overflow: hidden; }
-.f-map svg { display: block; touch-action: pan-y; }
-.f-map g g { transition: transform .55s var(--ease); }
-.f-map .hit { fill: transparent; }
-.f-map .dot { fill: var(--sheet); stroke: var(--shu); stroke-width: 2.2; transition: r .2s; }
-.f-map .ink .dot { stroke: var(--pencil); }
-.f-map .ai .dot { stroke: var(--ai); }
-.f-map .oudo .dot { stroke: var(--oudo); }
-.f-map .midori .dot { stroke: var(--midori); }
-.f-map .hot .dot { fill: var(--shu); }
-.f-map .ink.hot .dot { fill: var(--pencil); }
-.f-map .ai.hot .dot { fill: var(--ai); }
-.f-map .dim { opacity: .34; }
-.f-map text { font: 600 var(--fs-tick) var(--head); fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
-.f-map .hot text { font-size: var(--fs-note); }
-.f-map g[role="button"] { cursor: pointer; }
-.f-map g[role="button"]:focus { outline: none; }
-.f-map g[role="button"]:focus-visible .hit { stroke: var(--ink); stroke-width: 3; }
-.f-map path { fill: none; stroke: var(--pencil2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.f-map .axis { stroke: var(--pencil2); stroke-width: 1.2; }
-.f-map .ray { stroke-width: 1.8; }
-.f-map .ray.shu, .f-map .link.shu, .f-map .trail { stroke: var(--shu); }
-.f-map .ray.ai, .f-map .link.ai { stroke: var(--ai); }
-.f-map .link { stroke-width: 2; stroke-dasharray: 5 4; }
-.f-map .trail { stroke-width: 2.4; }
-.f-map .link-t { font: 400 var(--fs-tick) var(--mono); }
-
-/* コマ割り */
-.f-koma { display: grid; gap: 8px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
-.f-koma-one { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-width: 0; padding: 6px 8px 8px; border: 1.6px solid var(--pencil); border-radius: 3px; background: var(--sheet); color: var(--ink); text-align: left; transition: opacity .2s; }
-.f-koma-head { display: flex; align-items: center; gap: 6px; min-height: 24px; font: 600 var(--fs-tick)/1.3 var(--head); }
-.f-koma-head .f-no { width: 22px; height: 22px; }
-.f-koma-mark { margin-left: auto; }
-.f-koma-mark .maru { display: block; width: 26px; height: 26px; }
-.f-koma-body { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); font-size: var(--fs-tick); line-height: 1.5; min-width: 0; }
-.f-koma-one.on { box-shadow: 0 0 0 2px var(--shu); border-color: var(--shu); }
-.f-koma-one.on .f-koma-head { color: var(--shu-ink); }
-.f-koma-one.off { border-style: dashed; border-color: var(--pencil2); }
-.f-koma-one.off .f-koma-body { visibility: hidden; }
-button.f-koma-one { border-color: var(--ai); cursor: pointer; }
-button.f-koma-one:hover { background: var(--ai-wash); }
-
 /* 会話の吹き出し */
 .f-talk { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .f-say { justify-self: start; display: grid; gap: 1px; max-width: 88%; min-width: 0; }
@@ -220,13 +127,8 @@ button.f-koma-one:hover { background: var(--ai-wash); }
 
 @container stage (min-width: 480px) {
   .f-papers { gap: 12px; }
-  .f-block { grid-template-columns: 8em minmax(0, 1fr); padding: 7px 14px; }
-  .f-block-text { font-size: var(--fs-note); }
-  .f-koma { gap: 12px; }
-  .f-koma-one { padding: 9px 12px 12px; }
-  .f-koma-head, .f-koma-body { font-size: var(--fs-note); }
   .f-tally-row { min-height: 40px; }
   .f-stack-track { height: 32px; }
   .f-desk-card { font-size: var(--fs-lead); }
 }
-@media (prefers-reduced-motion: reduce) { .f-desk-card.new, .f-bin-pile .maru, .f-tally-dots i, .f-say.new { animation: none; } .f-map g g { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .f-desk-card.new, .f-bin-pile .maru, .f-tally-dots i, .f-say.new { animation: none; } }

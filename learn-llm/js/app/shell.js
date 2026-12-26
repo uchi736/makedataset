@@ -39,7 +39,7 @@
   let touched = false; // 描いてから、学ぶ人が画面に触れたか
   async function render() {
     const at = location.hash, to = parse(), same = shown === "home" && to.page === "home";
-    ui.tip.hide(); M.closePop?.();
+    M.closePop?.();
     if (!same) {
       ctl?.abort();
       ctl = new AbortController();

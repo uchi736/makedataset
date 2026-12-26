@@ -7,9 +7,9 @@
        系列を色で分けるときは、朱と鉛筆。足りなければ黄土 (--oudo) と緑 (--midori)。藍は系列に使わない。良し悪しを朱で塗らない
    面  斜線 = 量・範囲 / べた塗り = いま注目している1つ / 破線 = まだ決まっていない所 / 方眼 = 図を描く紙 (舞台の中だけ)
    線  図の枠・豆LLMの箱・矢印・丸囲みは鉛筆の線 (js/app/pen.js)。札とボタンは形をはっきり。文字と数字はゆらさない
-   字  大きさは6つの段だけ。数字で直接書かず、下の名前で指定する
+   字  大きさは5つの段だけ。数字で直接書かず、下の名前で指定する
        --fs-tick 14 図の目盛りと単位 / --fs-note 16 注記と部品の名前 / --fs-body 17 本文と結果の一文
-       --fs-lead 20 小見出し / --fs-title 27 節の題と大きな数 / --fs-cover 表紙の題
+       --fs-lead 20 小見出し / --fs-title 27 節の題と大きな数
        見出しと図の名札は --head (Klee One の小さな写し)、本文は --text (端末の書体)、数は --mono (桁をそろえる)
    動き 因果の向きだけを動かす (0.3〜0.7秒)。動きを減らす設定では止める */
 
@@ -28,8 +28,6 @@
   --ink2: light-dark(#555a65, #a9afbd);
   --bg: var(--paper);
   --panel: var(--sheet);
-  --oudo: var(--c3);
-  --midori: var(--c4);
   --hatch-shu: repeating-linear-gradient(-52deg, var(--shu) 0 1.4px, transparent 1.9px 6px);
   --hatch-ai: repeating-linear-gradient(-52deg, var(--ai) 0 1.4px, transparent 1.9px 6px);
   --hatch-ink: repeating-linear-gradient(-52deg, var(--pencil2) 0 1.1px, transparent 1.6px 6.5px);
@@ -41,7 +39,6 @@
   --fs-body: 17px;
   --fs-lead: 20px;
   --fs-title: 27px;
-  --fs-cover: clamp(46px, min(7.6vw, 13.5vh), 104px);
   --fs-say: var(--fs-body);                         /* カードの文。場所に余裕があれば --fs-lead にする */
   --head: "Klee One", "Hiragino Maru Gothic ProN", "Yu Kyokasho N", "YuKyokasho", "UD Digi Kyokasho N-R", "Hiragino Sans", "Meiryo", sans-serif;
   --text: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", "Meiryo", "IPAPGothic", sans-serif;

@@ -3,21 +3,16 @@
      fig.lane    枠つきの段。2つのモデルや条件を、上下に並べて比べる
      fig.papers  並べた紙。モデルが書いた文章を、読み比べる
      fig.desk    仕分けの机。札を1枚ずつ見て、入れる箱を押す
-     fig.line    鉛筆の折れ線
      fig.tally   点の集計。1回の結果が、点1つ
-     fig.blocks  積み木。プロンプトを、部品で組み立てる
      fig.stack   積み上げの帯。量の内訳 (トークン、料金、メモリ、時間)
      fig.cells   マスの並び。1マスが1問 (または、重み1個)
-     fig.marks   丸つけの表。行と列のある答案
-     fig.map     地図。近い所にある言葉ほど、使われ方が似ている
-     fig.koma    コマ割り。手順を、番号つきのコマで見せる
      fig.talk    会話の吹き出し
 
    どれも { el, … } を返す。el を舞台に置き、set で中身を入れかえる (同じ図が、カードの進みに合わせて変わる)。
    つまみは ui.slider を使う。押すボタンは fig.push (舞台の中) か ctx.tools (カードの中)。 */
 (function (M) {
   "use strict";
-  const { h, s, put, fmt, ui, fig } = M;
+  const { h, s, put, fmt, fig } = M;
   const nodes = (kids) => kids.flat(3).filter((k) => k != null && k !== false).map((k) => (k && k.el) || k);
   const maru = (ok) => (ok == null ? null : M.maru(ok));
 
@@ -92,19 +87,6 @@
     return { el, reset, fill() { reset(cards.map((c) => [c.bin ?? 0].flat()[0])); }, get picks() { return put1.map((x) => x.bin); }, get count() { return put1.length; }, get right() { return put1.filter((x) => x.ok).length; } };
   };
 
-  /* ------------------------------------------------ 鉛筆の折れ線 */
-
-  /** 鉛筆の折れ線。横軸と縦軸の名前は、図の中に小さく出る。
-        const line = fig.line({ height: 210, x: { label: "書いたトークンの数" }, y: { label: "料金" }, series: [{ name: "育てた文章", color: "shu", pts: [[0, 6], [100, 3.2, "名前"]] }] });
-        line.update({ series, now, … })     変わる項目だけを渡す
-          series: color は "shu" (モデル) か "pencil" (比べる相手)。3本目から "oudo"・"midori" / dash: 真なら破線 / dots: 真なら点も打つ / line: 偽なら点だけ
-                  点の3つ目に文字を置くと、その点の名札になる
-          ends: 真なら、線の名前を右端に書く (凡例の代わり) / gap: [0, 1] なら、その2本のあいだを斜線で塗る
-          now: 横軸の値。藍の縦線を立てる (つまみで動かしている所)
-          x・y: { label, min, max, log, ticks: [数…], show: (v) => "…" } / refs: [{ y: 2.05, label: "…" }] 目安の破線
-          onPick: (点, 番号, 線) => {} を渡すと、点を押して選べる / alt: 読み上げの文 */
-  fig.line = (opt) => ui.chart({ height: 210, pen: true, ends: true, ...opt });
-
   /* ------------------------------------------------ 点の集計 */
 
   /** 点の集計。1回の結果が、点1つ。
@@ -138,22 +120,6 @@
     const reset = (r = rows) => { n.clear(); line.clear(); hot = null; r.forEach((t) => n.set(t, 0)); paint(); };
     reset();
     return { el, reset, add(t) { n.set(t, (n.get(t) || 0) + 1); paint(); }, set(o) { n.clear(); for (const [t, k] of Object.entries(o)) n.set(t, k); paint(); }, hot(t) { hot = t; paint(); }, n: (t) => n.get(t) || 0, get total() { return [...n.values()].reduce((a, x) => a + x, 0); }, get top() { return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]; } };
-  };
-
-  /* ------------------------------------------------ 積み木 */
-
-  /** 積み木。プロンプトを、部品で組み立てる。押すと、置いたり外したりできる。
-        const b = fig.blocks({ items: [{ id: "who", name: "相手", text: "はじめて使う人へ。", on: false }], onChange: (id, on) => {} });
-          name: 部品の名前 (8字まで) / text: 中の文 (2行まで。40字くらい) / fixed: 真なら、外せない / on: はじめから置いておく
-        b.on("who") 置いてあるか / b.set("who", true) / b.text("") 置いてある部品の文をつなぐ (あいだに入れる字を渡せる) / b.lock(true) 押せなくする
-        b.edit("who", "新しい文") 中の文を替える / b.items 部品の要素 (id で引く) */
-  fig.blocks = ({ items, onChange = () => {}, label = "プロンプトの部品" } = {}) => {
-    const on = new Map(items.map((x) => [x.id, !!(x.on || x.fixed)])), text = new Map(items.map((x) => [x.id, x.text]));
-    const els = Object.fromEntries(items.map((x) => { const body = h("span.f-block-text", x.text), e = h(x.fixed ? "div.f-block.fixed" : "button.f-block", { type: x.fixed ? null : "button", onclick: x.fixed ? null : () => { flip(x.id, !on.get(x.id)); onChange(x.id, on.get(x.id)); } }, h("b", !x.fixed && h("i.f-block-sign", { "aria-hidden": "true" }), x.name), body); e.body = body; return [x.id, e]; }));
-    const paint = (id) => { els[id].classList.toggle("on", on.get(id)); if (els[id].tagName === "BUTTON") els[id].setAttribute("aria-pressed", String(on.get(id))); };
-    const flip = (id, v) => { on.set(id, v); paint(id); };
-    items.forEach((x) => paint(x.id));
-    return { el: h("div.f-blocks", { role: "group", "aria-label": label }, items.map((x) => els[x.id])), items: els, on: (id) => on.get(id), set: flip, edit(id, t) { text.set(id, t); els[id].body.textContent = t; }, text: (join = "") => items.filter((x) => on.get(x.id)).map((x) => text.get(x.id)).join(join), lock(v) { for (const e of Object.values(els)) if (e.tagName === "BUTTON") e.disabled = !!v; } };
   };
 
   /* ------------------------------------------------ 積み上げの帯 */
@@ -211,75 +177,6 @@
       svg.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); go(now < 0 ? 0 : now + d); });
     }
     return { el: svg, set, at, get now() { return now; } };
-  };
-
-  /* ------------------------------------------------ 丸つけの表 */
-
-  /** 丸つけの表。行と列のある答案。
-        const m = fig.marks({ rows: ["太郎", "花子"], cols: ["仕事", "食べ物"], onPick: (r, c) => {} });
-        m.set((r, c) => ({ ok: true|false|null, t: "農家", hot, dim }))    t: マスの中の字 (4字まで。省くと丸つけだけ) / ok: null は丸つけなし
-          head: 左上の字 */
-  fig.marks = ({ rows, cols, head = "", onPick, label = "答案の表" } = {}) => {
-    const cell = rows.map(() => cols.map(() => null));
-    const body = rows.map((r, i) => h("tr", h("th", { scope: "row" }, r), cols.map((c, j) => { const e = onPick ? h("button", { type: "button", onclick: () => onPick(i, j) }) : h("span"); cell[i][j] = e; return h("td", e); })));
-    const el = h("table.f-marks", { "aria-label": label }, h("thead", h("tr", h("th", head), cols.map((c) => h("th", { scope: "col" }, c)))), h("tbody", body));
-    return { el, set(f) { cell.forEach((q, i) => q.forEach((e, j) => { const o = f(i, j) || {}; put(e, o.t && h("span", o.t), maru(o.ok)); e.className = [o.hot && "hot", o.dim && "dim", o.t && "with-t"].filter(Boolean).join(" "); e.setAttribute("aria-label", `${rows[i]}の${cols[j]} ${o.t || ""}${o.ok == null ? "" : o.ok ? " 正解" : " 不正解"}`); })); } };
-  };
-
-  /* ------------------------------------------------ 地図 */
-
-  /** 地図。数の並び (ベクトル) を、2つの向きだけで描いた図。近い所にある言葉ほど、使われ方が似ている。点は押せる。
-        const map = fig.map({ height: 250, label: "言葉の地図", onPick: (id) => {} });
-        map.set({ points: [{ id, t: "犬", x, y, tone: "shu"|"ink"|"ai"|"oudo"|"midori", hot, dim, mute }], lines: [{ a: id, b: id, tone, t: "近さ 0.82" }], trail: [[x, y], …], origin: 真 })
-          x, y の単位は自由 (いちばん外の点が端に収まるように縮める。box: [x0, y0, x1, y1] で範囲を固定できる)
-          hot: べた塗りの大きな点 / mute: 名札を出さない / trail: 点の道すじ (矢印つき) / origin: 真なら、原点から各点への矢印を描く (向きの話をするとき)
-        set を呼び直すと、点は前の場所から滑る */
-  fig.map = ({ height = 250, label = "言葉の地図", onPick } = {}) => {
-    const under = s("g"), dots = s("g"), svg = s("svg", { role: "group", "aria-label": label, height }, under, dots), el = h("div.f-map", svg), live = new Map();
-    let data = null;
-    const draw = () => {
-      const W = el.clientWidth;
-      if (!W || !data) return;
-      const H = height, P = data.points, pad = data.origin ? 26 : 22, all = data.trail ? [...P.map((p) => [p.x, p.y]), ...data.trail] : P.map((p) => [p.x, p.y]);
-      const [x0, y0, x1, y1] = data.box || [Math.min(...all.map((p) => p[0]), data.origin ? 0 : 1e9), Math.min(...all.map((p) => p[1]), data.origin ? 0 : 1e9), Math.max(...all.map((p) => p[0]), data.origin ? 0 : -1e9), Math.max(...all.map((p) => p[1]), data.origin ? 0 : -1e9)];
-      const k = Math.min((W - pad * 2) / (x1 - x0 || 1), (H - pad * 2) / (y1 - y0 || 1)), sx = data.even === false ? (W - pad * 2) / (x1 - x0 || 1) : k, sy = data.even === false ? (H - pad * 2) / (y1 - y0 || 1) : k;
-      const px = (x) => W / 2 + (x - (x0 + x1) / 2) * sx, py = (y) => H / 2 - (y - (y0 + y1) / 2) * sy;
-      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W);
-      const xy = new Map(P.map((p) => [p.id, [px(p.x), py(p.y)]])), busy = { ink: [], rects: P.map((p) => { const [a, b] = xy.get(p.id), r = p.hot ? 7 : 5; return [a - r, b - r, a + r, b + r]; }), room: [2, 2, W - 2, H - 2], beside: true };
-      put(under);
-      if (data.origin) { const o = [px(0), py(0)]; under.append(s("path.axis", { d: `M${o[0] - 7} ${o[1]}H${o[0] + 7}M${o[0]} ${o[1] - 7}V${o[1] + 7}` })); for (const p of P) if (!p.dim) { const [a, b] = xy.get(p.id), d = Math.hypot(a - o[0], b - o[1]) || 1, c = Math.max(0, d - 7) / d; under.append(...M.stroke(M.pen("v" + p.id).arrow(o[0], o[1], o[0] + (a - o[0]) * c, o[1] + (b - o[1]) * c, 7), "ray " + (p.tone || "shu"))); for (let t = 0.2; t < c; t += 6 / d) busy.ink.push([o[0] + (a - o[0]) * t, o[1] + (b - o[1]) * t]); } }
-      for (const l of data.lines || []) { const a = xy.get(l.a), b = xy.get(l.b); if (!a || !b) continue; under.append(s("path", { class: "link " + (l.tone || ""), d: M.pen(l.a + "-" + l.b).line(...a, ...b) })); if (l.t) { const w = ui.nameWidth(l.t), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; busy.rects.push([m[0] - w / 2, m[1] - 14, m[0] + w / 2, m[1] + 4]); under.append(s("text.link-t", { x: m[0], y: m[1], "text-anchor": "middle" }, l.t)); } }
-      if (data.trail?.length > 1) { const t = data.trail.map((p) => [px(p[0]), py(p[1])]), a = t[t.length - 2], b = t[t.length - 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; under.append(s("path.trail", { d: "M" + t.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L") }), s("path.trail", { d: M.pen("trail").head(...b, (b[0] - a[0]) / d, (b[1] - a[1]) / d, 9) })); }
-      const seen = new Set();
-      for (const p of [...P].sort((a, b) => !!b.hot - !!a.hot)) { // 注目している点の名札から、先に場所を決める
-        seen.add(p.id);
-        let g = live.get(p.id);
-        const old = !!g;
-        if (!g) { g = s("g", { tabindex: onPick ? "0" : null, role: onPick ? "button" : "img" }, s("circle.hit", { r: 22 }), s("circle.dot"), s("text")); if (onPick) { g.addEventListener("click", () => onPick(p.id)); g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(p.id); } }); } live.set(p.id, g); }
-        const [a, b] = xy.get(p.id), t = g.lastChild, seat = p.mute ? null : ui.seat(a, b, p.t, busy);
-        g.style.transition = old && !M.calm() ? "" : "none";
-        g.style.transform = `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px)`;
-        g.setAttribute("class", [p.tone || "shu", p.hot && "hot", p.dim && "dim"].filter(Boolean).join(" ")); g.setAttribute("aria-label", p.t);
-        g.children[1].setAttribute("r", p.hot ? 7 : 5);
-        t.textContent = p.mute ? "" : p.t;
-        if (seat) { t.setAttribute("x", seat.x - a); t.setAttribute("y", seat.y - b); t.setAttribute("text-anchor", seat.anchor); }
-        dots.append(g);
-      }
-      for (const [id, g] of live) if (!seen.has(id)) { g.remove(); live.delete(id); }
-    };
-    new ResizeObserver(draw).observe(el);
-    return { el, set(o) { data = { ...data, lines: [], trail: null, ...o }; draw(); }, point: (id) => live.get(id) };
-  };
-
-  /* ------------------------------------------------ コマ割り */
-
-  /** コマ割り。手順を、番号つきのコマで見せる。左から右、上から下へ読む。
-        const k = fig.koma({ items: [{ t: "資料を切る", body: [要素…] }], cols: 2, onPick: (i) => {} });
-          t: コマの題 (9字まで) / body: 中身 (小さな図か、短い言葉) / cols: 横のコマの数 (1〜3)
-        k.on(i)  そのコマに注目 (-1 で消す) / k.till(i) i 番目までを見せて、残りは破線にする / k.mark(i, true|false|null) 丸かばつ / k.body(i, …) 中身を入れかえる */
-  fig.koma = ({ items, cols = 2, onPick, label = "手順" } = {}) => {
-    const els = items.map((x, i) => { const body = h("span.f-koma-body", nodes([x.body])), sign = h("span.f-koma-mark"), e = h(onPick ? "button.f-koma-one" : "li.f-koma-one", { type: onPick ? "button" : null, onclick: onPick ? () => onPick(i) : null }, h("span.f-koma-head", h("span.f-no", i + 1), h("b", x.t), sign), body); e.body = body; e.sign = sign; return e; });
-    return { el: h(onPick ? "div.f-koma" : "ol.f-koma", { role: onPick ? "group" : null, "aria-label": label, style: { "--cols": cols } }, els), items: els, on(i) { els.forEach((e, k) => e.classList.toggle("on", k === i)); }, till(i) { els.forEach((e, k) => e.classList.toggle("off", k > i)); }, mark(i, ok) { put(els[i].sign, maru(ok)); }, body(i, ...k) { put(els[i].body, nodes(k)); } };
   };
 
   /* ------------------------------------------------ 会話の吹き出し */

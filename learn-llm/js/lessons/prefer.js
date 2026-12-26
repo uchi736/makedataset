@@ -18,7 +18,6 @@
     { id: "beast", name: "動物", say: ["動物の出ない", "動物の出る"], mean: 0.36, sd: 0.48, of: (t) => +animal().some((a) => t.includes(a)) },
     { id: "end", name: "めでたし", say: ["めでたしのない", "めでたしのある"], mean: 0.33, sd: 0.47, of: (t) => +t.includes("めでたし") },
   ];
-  const traits = (t) => TRAITS.map((q) => q.of(t));
   /** 物差し w で、話 t に付ける点。ふつうの話 (平均) が50点になるようにそろえる */
   const score = (w, t) => 50 + TRAITS.reduce((a, q, k) => a + (w[k] * (q.of(t) - q.mean)) / q.sd, 0);
   /** 8組のうち、選んだ結果 picks (0 = 左, 1 = 右) から物差しを作る。1組ごとに、選んだほうに多い特徴へ、棒が1目盛り動く */

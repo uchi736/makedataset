@@ -17,11 +17,8 @@
   --shu-ink: light-dark(#b02f18, #ffa891);
   --tint: light-dark(#d23a20, #c26856);
   --deep: light-dark(#17191f, #eceef3);
-  --c1: light-dark(#2b5fd0, #6a93f4);
-  --c2: light-dark(#d23a20, #d9512f);
-  --c3: light-dark(#b39200, #b99a00);
-  --c4: light-dark(#2b8a57, #1f9e8a);
-  --muted: light-dark(#868d9c, #7d869b);
+  --oudo: light-dark(#b39200, #b99a00);
+  --midori: light-dark(#2b8a57, #1f9e8a);
   --cell: light-dark(#eef0f4, #212838);
   --on-ai: light-dark(#ffffff, #10141c);
   --head: "Klee One", "Hiragino Maru Gothic ProN", "Yu Kyokasho N", "YuKyokasho", "UD Digi Kyokasho N-R", "Hiragino Sans", "Meiryo", sans-serif;
@@ -37,8 +34,7 @@
     --bg: #ffffff; --panel: #ffffff; --wash: #f2f4f8; --ink: #17191f; --ink2: #565b66; --line: #d9dce2;
     --edge: #868d9c; --ai: #1d46a6; --ai-wash: #e8eefb; --shu: #d23a20; --shu-wash: #fdece7; --shu-ink: #b02f18;
     --tint: #d23a20; --deep: #17191f;
-    --c1: #2b5fd0; --c2: #d23a20; --c3: #b39200;
-    --c4: #2b8a57; --muted: #868d9c; --cell: #eef0f4; --on-ai: #ffffff;
+    --oudo: #b39200; --midori: #2b8a57; --cell: #eef0f4; --on-ai: #ffffff;
   }
 }
 :root[data-theme="light"] { color-scheme: light; }
@@ -165,31 +161,6 @@ button.chip:hover { border-color: var(--ai); }
 .chip[style*='--w'] .chip-sub, .chip.mark[style*='--w'] { color: var(--ink); }
 .chip.deep .chip-sub, .chip.mark.deep { color: var(--deep); }
 
-.tip { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(300px, calc(100vw - 16px)); padding: 7px 11px; border-radius: 4px; background: var(--ink); color: var(--on-ai); font-size: 14.5px; line-height: 1.6; pointer-events: none; opacity: 0; transition: opacity .1s; }
-.tip.on { opacity: 1; }
-.tip-x { opacity: .78; }
-.tip-row i { display: inline-block; width: 12px; height: 3px; margin-right: 7px; vertical-align: middle; }
-
-.chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-.chart figcaption { font: 600 18px/1.5 var(--head); }
-.chart-box { min-width: 0; }
-.chart svg { display: block; touch-action: pan-y; overflow: visible; }
-.chart text { font: 400 13.5px var(--text); fill: var(--ink2); }
-.chart .tick { font-family: var(--mono); }
-.chart .axis { fill: var(--ink); font-size: 14px; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .base { stroke: var(--edge); stroke-width: 1.5; }
-.chart .ref { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.chart .ref-label, .chart .dot-label { fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
-.chart .line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
-.chart .dot { stroke: var(--panel); stroke-width: 2; }
-.chart .cross { stroke: var(--ink2); stroke-width: 1; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 15px; }
-.legend:empty { display: none; }
-.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 7px; vertical-align: middle; }
-.chart-table summary { cursor: pointer; font-size: 15px; color: var(--ai); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
-.scroll { overflow-x: auto; }
-.scroll table { min-width: max-content; }
 .loading { color: var(--ink2); font-size: 15.5px; }
 .loading::after { content: "…"; animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
@@ -253,4 +224,3 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 
 @media (max-width: 420px) { body { font-size: 16.5px; } .btn { padding-inline: .95em; } .stat strong { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }
-@media (forced-colors: active) { .legend i { forced-color-adjust: none; } }
