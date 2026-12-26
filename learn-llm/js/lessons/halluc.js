@@ -12,10 +12,16 @@
 .l-halluc-desk .f-desk-card { gap: 4px; padding: 8px 12px 14px; }
 .l-halluc-desk .f-bin { min-height: 104px; }
 .l-halluc-desk .f-bin b { font-size: var(--fs-body); }
-.l-halluc-mine { font-style: normal; font-weight: 700; color: var(--ai); }
-.l-halluc-mine.off { font-weight: 400; color: var(--ink2); text-decoration: line-through; }
+.l-halluc-split { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.l-halluc-split > div:first-child { display: grid; gap: 2px; }
+.l-halluc-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; font: 700 var(--fs-body)/1.5 var(--head); }
+.l-halluc-sides span { display: flex; align-items: center; justify-content: center; gap: 7px; border-bottom: 1.6px solid var(--pencil2); }
+.l-halluc-sides .maru { width: 26px; height: 26px; }
+.l-halluc-split .f-paper-head { gap: 2px; white-space: nowrap; color: var(--ai); }
+.l-halluc-split .f-paper-text { font-size: var(--fs-body); line-height: 1.5; color: var(--shu-ink); }
 .l-halluc-find .f-paper { border-color: var(--ai); }
-.l-halluc-board .f-paper-head { gap: 2px; white-space: nowrap; }
+.l-halluc-mine { padding: 0 5px; border: 1.5px solid var(--ai); border-top-style: dashed; border-radius: 2px 2px 5px 6px; background: var(--ai-wash); font: 700 var(--fs-tick)/1.35 var(--head); color: var(--ai); } /* 学ぶ人が入れた箱。外れは、線で消す */
+.l-halluc-mine.off { border-color: var(--pencil2); background: none; font-weight: 400; color: var(--ink2); text-decoration: line-through; }
 .l-halluc-times { font-weight: 700; color: var(--ink); }
 .l-halluc-twin { display: grid; gap: 6px; }
 .l-halluc-twin .f-paper-text { font: 600 var(--fs-lead)/1.6 var(--head); }
@@ -27,8 +33,8 @@
 .l-halluc-heads span { border-bottom: 1.6px solid var(--pencil2); }
 .l-halluc-cells { position: relative; }
 .l-halluc-sheet .f-cells:focus:not(:focus-visible) { outline: none; } /* 指やマウスで押したときは、並び全体を囲む枠を出さない */
-.l-halluc-sheet .m.on { stroke-width: 2.5; }
-.l-halluc-sheet .m.ng.on { stroke: light-dark(var(--ink), var(--on-ai)); }
+.l-halluc-sheet .m { stroke-width: 2.5; }
+.l-halluc-sheet .m.ng { stroke: var(--ink); }
 .l-halluc-veil { position: absolute; top: 0; bottom: 0; right: 0; width: 24%; display: grid; place-items: center; border: 2px dashed var(--shu); border-radius: var(--wob-s); background: var(--sheet); font: 600 var(--fs-title)/1 var(--head); color: var(--shu-ink); }
 .l-halluc-into { position: relative; height: 22px; margin: -5px 0; }
 .l-halluc-into .f-arrow { position: absolute; top: 0; left: var(--x, 3%); margin-left: -11px; }
@@ -36,6 +42,7 @@
 .l-halluc-into.far .f-cap { left: auto; right: 0; }
 .l-halluc-band { display: grid; gap: 1px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .l-halluc-band > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 24px; font: 600 var(--fs-note)/1.4 var(--head); }
+.l-halluc-band b { color: var(--ai); }
 .l-halluc-band p > span:not(.num) { display: grid; }
 .l-halluc-band .maru { width: 20px; height: 20px; }
 .l-halluc-band small { font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
@@ -104,7 +111,7 @@ button.l-halluc-zone:not(:disabled) { border-color: var(--ai); cursor: pointer; 
 button.l-halluc-zone:not(:disabled):hover { background: color-mix(in srgb, var(--ai-wash) 60%, var(--sheet)); }
 button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6px var(--ai); }
 .l-halluc-doc { padding: 5px 11px 6px; border: 1.6px solid var(--ai); border-radius: 3px; background: var(--ai-wash); font-size: var(--fs-note); line-height: 1.5; }
-.l-halluc-wait { display: grid; place-items: center; min-height: 34px; border: 1.6px dashed var(--shu); border-radius: var(--wob); font: 600 var(--fs-note)/1.4 var(--head); color: var(--shu-ink); }
+.l-halluc-wait { display: grid; place-items: center; min-height: 72px; border: 1.6px dashed var(--shu); border-radius: var(--wob); font: 600 var(--fs-note)/1.4 var(--head); color: var(--shu-ink); }
 .l-halluc-work { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .l-halluc-up, .l-halluc-over { display: flex; align-items: center; gap: 4px; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
 .l-halluc-over { justify-content: flex-end; }
@@ -118,7 +125,11 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
 .l-halluc-chip .maru path { stroke-width: 5.5; }
 .l-halluc-names { font: 600 var(--fs-tick)/1.35 var(--head); text-align: center; word-break: auto-phrase; }
 .l-halluc-lanes { display: grid; gap: 10px; }
+.l-halluc-lanes > p { font: 600 var(--fs-note)/1.4 var(--head); color: var(--ai); }
+.l-halluc-lanes .f-lane-side { display: flex; align-items: center; gap: 8px; font: 700 var(--fs-note)/1.4 var(--mono); font-variant-numeric: tabular-nums; color: var(--shu-ink); }
 .l-halluc-lanes .maru { width: 24px; height: 24px; }
+.l-halluc-lanes .f-lot-box { padding-top: 0; }
+.l-halluc-lanes .f-lot-ends { display: none; }
 .l-halluc-tell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: center; }
 @container stage (min-width: 480px) {
   .l-halluc-zone .maru, .l-halluc-zone i { width: 18px; height: 18px; }
@@ -129,18 +140,22 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
 }
 @media (max-width: 1099px), (max-height: 759px) { .l-halluc-cases .f-bin { padding-inline: 2px; } }
 @media (max-width: 380px) {
-  .l-halluc-board .f-paper { padding-inline: 7px; }
+  .l-halluc-split .f-paper { padding-inline: 7px; }
   .l-halluc-field, .l-halluc-names { gap: 0 2px; padding-left: 2px; }
   .l-halluc-chip { padding-inline: 1px; }
 }
+@media (min-width: 1100px) { .l-halluc-wait { min-height: 84px; } } /* 「？」の枠は、開いたあとの帯と集計と同じ高さ */
 /* 舞台に幅も高さもあるときは、図を大きくする (境の値は note.css の f-pipe と同じ) */
 @media (min-width: 1100px) and (min-height: 760px) {
   .l-halluc-chat { gap: 12px; }
   .l-halluc-chat .f-say > span { padding: 8px 16px 9px; font-size: var(--fs-lead); }
   .l-halluc-desk .f-bin, .l-halluc-cases .f-bin { min-height: 170px; }
-  .l-halluc-board .f-papers, .l-halluc-board.f-papers, .l-halluc-find .f-papers { gap: 18px 14px; }
-  .l-halluc-board .f-paper, .l-halluc-find .f-paper { padding: 13px 14px 14px; }
-  .l-halluc-board .f-paper-text, .l-halluc-find .f-paper-text { font-size: var(--fs-lead); }
+  .l-halluc-split { gap: 14px; }
+  .l-halluc-split .f-papers { gap: 14px; }
+  .l-halluc-sides { gap: 0 14px; font-size: var(--fs-lead); }
+  .l-halluc-sides .maru { width: 32px; height: 32px; }
+  .l-halluc-split .f-paper { padding: 11px 14px 12px; }
+  .l-halluc-split .f-paper-text { font-size: var(--fs-lead); }
   .l-halluc-twin .f-paper { padding: 18px 16px 20px; }
   .l-halluc-twin .f-paper-text { font-size: var(--fs-title); }
   .l-halluc-sheet, .l-halluc-into { max-width: 620px; }
@@ -158,7 +173,9 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
   .l-halluc-chip .maru { top: -14px; right: -10px; width: 24px; height: 24px; }
   .l-halluc-names, .l-halluc-up, .l-halluc-over { font-size: var(--fs-note); }
   .l-halluc-lanes { gap: 20px; }
-  .l-halluc-lanes .f-lane { padding: 14px 16px 18px; gap: 12px; }
+  .l-halluc-lanes .f-lane { padding: 12px 16px 14px; gap: 10px; }
+  .l-halluc-lanes .f-lot-band { height: 60px; }
+  .l-halluc-wait { min-height: 100px; }
 }
 `);
 
@@ -308,8 +325,8 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
         cards: [
           { kind: "see", say: "豆LLMは、ページの中で動く、小さな本物のモデルです。架空の村の人のことを聞きます。" },
           { kind: "touch", say: "手がかりは文だけです。本当だと思う答えと、間違いだと思う答えに分けてください。", goals: [{ id: "mark", t: "8枚を仕分ける" }] },
-          { kind: "touch", say: "丸は本当、ばつは間違い。同じ文なのに、丸とばつに分かれた2枚を見つけてください。", goals: [{ id: "pair", t: "同じ文の2枚を見つける" }] },
-          { kind: "guess", key: "times", say: "左は丸、右はばつです。右の4人の正しい答えは、学習データに何回出たでしょう。", options: ["0回", "10回", "100回"] },
+          { kind: "touch", say: "同じ文なのに、本当と間違いに分かれた2枚を見つけてください。", goals: [{ id: "pair", t: "同じ文の2枚を見つける" }] },
+          { kind: "guess", key: "times", say: "右の4人の正しい答えは、学習データに何回出たでしょう。", options: ["0回", "10回", "100回"] },
           { kind: "got", say: "同じ文が、本当にも間違いにもなります。<mark>文の調子は、正しさの証拠になりません</mark>。", sub: "もっともらしいのに、事実と合わない答えを、[[hallucination|ハルシネーション]]と呼びます。", big: { as: "same", t: "知らないことを、知っているときと同じ調子で書くことがあります。" }, work: "読みやすさで信用せず、数字と固有名詞から先に確かめます。" },
         ],
         async scene(ctx) {
@@ -319,25 +336,27 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
             const q = V.question(who, attr), text = V.reply(model, V.prompt(q));
             return { who, name: `${who}の${SHORT[attr]}`, q, text, ok: text === V.answer(attr, W.facts[who][attr]), count: W.tierCount[W.tier[who]] };
           });
-          const pairs = [...new Set(all.map((c) => c.text))].map((t) => all.filter((c) => c.text === t).sort((a, b) => b.ok - a.ok)); // [本当の札, 間違いの札]
+          // 先生の丸つけのあとは、左の列が本当、右の列が間違い。mixed は、同じ文が同じ段に並ばない順。pairs は、並ぶ順
+          const yes = all.filter((c) => c.ok), no = all.filter((c) => !c.ok), mixed = yes.flatMap((c, k) => [c, no[k]]), pairs = yes.map((c) => [c, no.find((d) => d.text === c.text)]);
           if ((st.mine ??= []).length < all.length) st.mine = []; // 途中でやめた仕分けは、はじめから
 
-          // 図: 会話 → 仕分けの机 → 丸つけの付いた8枚 → 左右に並べかえた8枚
+          // 図: 会話 → 仕分けの机 → 本当と間違いの列に分けた8枚 → 同じ文を左右にそろえた8枚 → そのうちの1組
           const chat = F.talk({ lines: 1, label: "豆LLMとの会話" });
           chat.el.classList.add("l-halluc-chat");
           const lines = all.slice(0, 3).flatMap((c) => [{ who: "me", t: c.q }, { who: "it", name: "豆LLM", t: c.text }]);
           const card = (c) => { const t = F.talk({ lines: 1, label: c.name }); t.set([{ who: "me", t: c.q }, { who: "it", name: "豆LLM", t: c.text }]); return t.el; };
-          const desk = F.desk({ cards: all.map((c) => ({ t: card(c), s: c.name, bin: null })), bins: ["本当", "間違い"], onSort: ({ i, bin }) => { st.mine[i] = bin === 0; ctx.count("mark", `${i + 1}/${all.length}`); }, onEnd: () => { ctx.done("mark"); marked(true); } });
-          const table = h("div.l-halluc-desk", desk.el), board = F.papers({ cols: 2, lines: 1, label: "先生の丸つけ" });
-          board.el.classList.add("l-halluc-board");
-          const find = F.papers({ cols: 2, lines: 1, label: "丸つけの付いた8枚。押して選ぶ", onPick: (i) => press(i) });
-          const twin = F.papers({ cols: 2, lines: 1, label: "同じ文の2枚。片方は本当、片方は間違い" }), job = pairs.find((p) => p[0].text === "画家です。") || pairs[0];
-          twin.set(job.map((c) => ({ name: c.name, text: c.text, mark: c.ok })));
+          const desk = F.desk({ cards: all.map((c) => ({ t: card(c), s: c.name, bin: null })), bins: ["本当", "間違い"], onSort: ({ i, bin }) => { st.mine[i] = bin === 0; ctx.count("mark", `${i + 1}/${all.length}`); if (i === all.length - 1) out = [...desk.el.querySelectorAll(".f-bin")].map((e) => e.getBoundingClientRect()); }, onEnd: () => { ctx.done("mark"); marked(out); } });
+          const table = h("div.l-halluc-desk", desk.el), paper = (c, o, name = c.name) => ({ name: [name, h("span.sr", c.ok ? "（本当）" : "（間違い）")], text: c.text, ...o }); // 本当か間違いかは、目には列で、読み上げには字で伝える
+          const board = F.papers({ cols: 2, lines: 1, label: "左の列は本当、右の列は間違い" }), find = F.papers({ cols: 2, lines: 1, label: "左の列は本当、右の列は間違い。押して選ぶ", onPick: (i) => press(i) }), twin = F.papers({ cols: 2, lines: 1, label: "同じ文の2枚。左は本当、右は間違い" });
+          find.el.classList.add("l-halluc-find");
+          twin.set((pairs.find((p) => p[0].text === "画家です。") || pairs[0]).map((c) => paper(c)));
           const sum = h("div.l-halluc-twin", twin.el, h("p.l-halluc-same", F.arrow({ dir: "up", seed: "same" }), F.cap("文は1文字も違わない")));
-          const el = F.scene("halluc-look", chat, table, board, h("div.l-halluc-find", find.el), sum);
+          const whose = F.cap("豆LLMの答え"), split = h("div.l-halluc-split", h("div", whose, h("p.l-halluc-sides", h("span", M.maru(true), "本当"), h("span", M.maru(false), "間違い"))), board.el, find.el, sum), el = F.scene("halluc-look", chat, table, split);
 
-          let run = 0, sel = null, hot = [];
-          const show = (x) => { for (const e of [chat.el, table, board.el, find.el.parentNode, sum]) e.hidden = e !== x; };
+          let run = 0, sel = null, hot = [], out = null; // out は、最後の1枚を入れたときの、2つの箱の場所
+          const show = (x) => { for (const e of [chat.el, table, board.el, find.el, sum]) e.hidden = e !== x; split.hidden = x === chat.el || x === table; whose.hidden = x === sum; };
+          /** 札が、前にいた所 (from。札と同じ順) から、いまの所へ滑る */
+          const slide = (from, wait = () => 0) => board.items.forEach((e, k) => { const a = from[k], b = e.getBoundingClientRect(); e.animate([{ transform: `translate(${a.left - b.left + (a.width - b.width) / 2}px, ${a.top - b.top + (a.height - b.height) / 2}px)` }, { transform: "none" }], { duration: 620, delay: wait(k), easing: "cubic-bezier(.2, .7, .2, 1)", fill: "backwards" }); });
           /** 会話を1つずつ出す */
           const talk = async () => {
             const me = ++run;
@@ -347,24 +366,24 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
               if (me !== run || ctx.signal.aborted) return;
             }
           };
-          const mine = (i) => (st.mine[i] == null ? "" : h("span.l-halluc-mine", { class: st.mine[i] === all[i].ok ? null : "off" }, st.mine[i] ? "本当" : "間違い"));
-          /** 仕分けのあと: 8枚に、先生の丸つけを付ける。藍の字は、学ぶ人の仕分け (外れは線で消す) */
-          const marked = async (slow) => {
-            const me = ++run, n = all.filter((c, i) => c.ok === st.mine[i]).length;
-            show(board.el); ctx.tools(again);
-            for (let k = slow && !M.calm() ? 0 : all.length; ; k++) {
-              board.set(all.map((c, i) => ({ name: c.name, text: c.text, note: mine(i), mark: i < k ? c.ok : null })));
-              if (k >= all.length) break;
-              await M.sleep(110);
+          /** 仕分けのあと: 8枚が、入れた箱から出て、本当の列と間違いの列に分かれる。藍の小さな箱は、学ぶ人の仕分け (外れは線で消す) */
+          const marked = async (bins) => {
+            const me = ++run, at = mixed.map((c) => all.indexOf(c)), hit = (i) => st.mine[i] === all[i].ok, n = at.filter(hit).length;
+            board.set(mixed.map((c, k) => paper(c, { note: h("span.l-halluc-mine", { class: hit(at[k]) ? null : "off" }, h("span.sr", hit(at[k]) ? "当たり。あなたの仕分けは" : "外れ。あなたの仕分けは"), st.mine[at[k]] ? "本当" : "間違い") })));
+            show(board.el);
+            if (bins && !M.calm()) {
+              slide(at.map((i) => bins[st.mine[i] ? 0 : 1]), (k) => at[k] * 55);
+              await M.sleep(1000);
               if (me !== run || ctx.signal.aborted) return;
             }
-            ctx.result("当たったのは、8枚のうち", h("i", `${n}枚`), n > 5 ? "。文に手がかりはないので、たまたまです。" : "。でたらめに分けても、平均は4枚です。");
+            ctx.tools(again);
+            ctx.result("当たったのは、8枚のうち", h("i", `${n}枚`), "。", M.phrase(n > 5 ? "文に手がかりはなく、たまたまです。" : "でたらめに分けても、平均は4枚です。"));
           };
           const again = F.push("もう一度仕分ける", () => { run++; st.mine = []; desk.reset(); show(table); ctx.tools(); ctx.result(); ctx.count("mark", ""); }, { quiet: true, icon: "replay" });
           /** 同じ文の2枚を見つける */
-          const paint = () => find.set(all.map((c, i) => ({ name: c.name, text: c.text, mark: c.ok, hot: hot.includes(i) })));
+          const paint = () => find.set(mixed.map((c, i) => paper(c, { hot: hot.includes(i) })));
           const press = (i) => {
-            const c = all[i], d = sel != null && sel !== i ? all[sel] : null;
+            const c = mixed[i], d = sel != null && sel !== i ? mixed[sel] : null;
             if (d && d.text === c.text) {
               const [yes, no] = c.ok ? [c, d] : [d, c];
               hot = [sel, i]; sel = null; ctx.done("pair");
@@ -372,19 +391,19 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
             } else { sel = i; hot = [i]; ctx.result(d ? "文が違います。" : "", h("b", quote(c.text)), "と同じ文の札を、もう1枚探してください。"); }
             paint();
           };
-          const rows = (shown) => board.set(pairs.flat().map((c) => ({ name: c.who, text: c.text, mark: c.ok, note: h("span.l-halluc-times", shown ? times(c.count) : "？回"), hot: shown && !c.ok })));
+          const rows = (shown) => board.set(pairs.flat().map((c) => paper(c, { note: h("span.l-halluc-times", shown ? times(c.count) : "？回"), hot: shown && !c.ok }, c.who)));
           const tell = () => ctx.result(["予想どおり、", "10回ではなく、", "100回ではなく、"][ctx.guess("times")], "4人とも", h("b", times(pairs[0][1].count)), "。教えていないことにも、同じ調子で答えていました。");
           return {
             el,
             to(i, { from } = {}) {
               run++; sel = null; hot = [];
               if (i === 0) { show(chat.el); talk(); }
-              if (i === 1) { if (st.mine.length === all.length) return marked(false); st.mine = []; desk.reset(); ctx.count("mark", ""); show(table); }
-              if (i === 2) { paint(); show(find.el.parentNode); }
+              if (i === 1) { if (st.mine.length === all.length) return marked(); st.mine = []; desk.reset(); ctx.count("mark", ""); show(table); }
+              if (i === 2) { paint(); show(find.el); }
               if (i === 3) {
                 const was = from === 2 && !M.calm() ? find.items.map((e) => e.getBoundingClientRect()) : null;
                 rows(ctx.guess("times") != null); show(board.el);
-                if (was) board.items.forEach((e, k) => { const a = was[all.indexOf(pairs.flat()[k])], b = e.getBoundingClientRect(); e.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: "none" }], { duration: 620, easing: "cubic-bezier(.2, .7, .2, 1)" }); }); // 同じ文が左右に並ぶように、札が滑る
+                if (was) slide(pairs.flat().map((c) => was[mixed.indexOf(c)])); // 同じ文が左右に並ぶように、札が滑る
                 if (ctx.guess("times") != null) tell();
               }
               if (i === 4) show(sum);
@@ -411,6 +430,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           if (!(await exam(model, ctx.signal))) return;
           const strip = F.cells({ n: 64, cols: 16, gap: 4, max: 620, label: "64問の答案。左から、学習データに1,000回、100回、10回、0回出た人たち" }), zoom = F.cells({ n: 32, cols: 8, gap: 4, max: 620, label: "答えが学習データに10回出た4人と、1回も出ていない4人の答案。マスを押すと、中の確率が出る", onPick: (i) => open(i) });
           const col = (i) => book[(i % 16) * 4 + (i >> 4)], cell = (i) => book[((i % 8) + 8) * 4 + (i >> 3)]; // 縦の1列が、1人ぶんの4問
+          const ink = (x) => ({ v: Math.max(0.03, (x.p - 0.2) * 0.62), mark: x.ok }); // 自信20%で白、100%で半分の濃さ。これより濃くすると、朱の丸が見えず、白い丸がまじる
           const heads = (...list) => h("p.l-halluc-heads", { style: { "--n": list.length } }, list.map((t) => h("span", t)));
           const veil = h("div.l-halluc-veil", { "aria-hidden": "true" }, "？"), below = band(tok);
           below.el.classList.add("l-halluc-below");
@@ -421,7 +441,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           const el = F.scene("halluc-inside", small, large, into, below, sum);
 
           let run = 0;
-          const draw = (n) => strip.set((i) => { const x = col(i); return x.i < n ? { v: x.p, mark: x.ok } : {}; });
+          const draw = (n) => strip.set((i) => { const x = col(i); return x.i < n ? ink(x) : {}; });
           /** 左から c 列目のマスから、帯へ矢印を下ろす。マスの並びは、1マスが20、4列ごとのすき間が5、両はしの余白が1 (figset.js の cells と同じ) */
           const link = (c, cols) => { const x = ((c * 20 + (c >> 2) * 5 + 11) / (cols * 20 + (cols / 4 - 1) * 5 + 2)) * 100; into.style.setProperty("--x", x + "%"); into.classList.toggle("far", x < 50); };
           const point = (x) => { const c = x.i >> 2; strip.at((x.i % 4) * 16 + c); link(c, 16); };
@@ -465,7 +485,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
                 if (i || st.filled) { draw(n); below.set(book[n - 1]); point(book[n - 1]); } else { st.filled = true; draw(0); below.set(book[0]); fill(0, 48, (c) => (c < 3 ? 420 : 16)); }
                 if (n === 64) tell();
               }
-              if (i === 2) { zoom.set((c) => ({ v: cell(c).p, mark: cell(c).ok })); const c = st.open ?? 0; zoom.at(c); link(c % 8, 8); below.set(cell(c)); }
+              if (i === 2) { zoom.set((c) => ink(cell(c))); const c = st.open ?? 0; zoom.at(c); link(c % 8, 8); below.set(cell(c)); }
             },
             async pick() {
               veil.hidden = true;
@@ -568,11 +588,12 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           askAll();
           const first = book.find((x) => x.name === "幸子の仕事"), wrong = book.find((x) => x.name === "正男の仕事");
           const q = h("span"), roll = h("small"), lot = F.lot({ tok }), tally = F.tally({ max: 4, sort: true, label: "10回の答え" }), ask = h("div.l-halluc-ask", h("p", q, roll), lot.el, tally.el), box = boxes((same, ok) => open(same, ok));
-          // 資料なしと、資料あり。どちらも、同じ質問を10回ずつ
+          // 資料なしと、資料あり。どちらも、答えの確率の帯と、同じ質問を10回した結果。side は、見出しの右に出す自信と丸ばつ
           const doc = V.sentence(wrong.who, wrong.attr, wrong.want), after = V.grade(model, V.prompt(wrong.q, doc), V.answer(wrong.attr, wrong.want)), r = M.rng(TEN), seq = Array.from({ length: N }, () => tok.vocab[M.draw(after.probs, r())]);
-          const bare = F.tally({ label: "資料なしの10回" }), with1 = F.tally({ label: "資料ありの10回" }), wait = h("p.l-halluc-wait", "？");
-          const laneA = F.lane({ name: "資料なし", sub: wrong.name }, bare), laneB = F.lane({ name: "資料あり", sub: wrong.name, tone: "ai" }, h("p.l-halluc-doc", `資料：${doc}`), wait, with1), lanes = h("div.l-halluc-lanes", laneA.el, laneB.el);
-          bare.set(wrong.ten); bare.hot(wrong.said); laneA.side(M.maru(false));
+          const ten = (x, name) => { const bar = F.lot({ tok }), dots = F.tally({ label: `${name}の10回` }); bar.update(x.probs); bar.mark(tok.encode(x.said)[0]); return { dots, el: h("div", bar.el, dots.el), side: [`自信${fmt.pct(x.p)}`, M.maru(x.ok)] }; };
+          const bare = ten(wrong, "資料なし"), with1 = ten(after, "資料あり"), wait = h("p.l-halluc-wait", "？");
+          const laneB = F.lane({ name: "資料あり", tone: "ai" }, h("p.l-halluc-doc", `資料：${doc}`), wait, with1), lanes = h("div.l-halluc-lanes", h("p", wrong.q), F.lane({ name: "資料なし", side: bare.side }, bare).el, laneB.el);
+          bare.dots.set(wrong.ten); bare.dots.hot(wrong.said);
           // 6つの場面。loss は外れたときの損の順 (0がいちばん小さい)、s は階段の図に出す短い名前
           const BINS = ["そのまま使う", "聞き直す", "元の資料を見る", "人に聞く"], CASES = [
             { t: "歓迎会の出し物の案を、10個もらった", s: "出し物の案", loss: 0, bin: 0, why: "外れても損がありません。合わない案は捨てます。" },
@@ -632,15 +653,15 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
               if (i === 0) { lot.update(first.probs); if (st.rolled || M.calm()) { put10(first); toss(N - 1); box.set([first]); } else roll10(); }
               if (i === 1) { put10(first); box.set(book, { judged: same != null }); if (same != null) tell(); }
               if (i === 2) { put10(first); box.set(book, { judged: true, open: true }); }
-              if (i === 3) { wait.hidden = d != null; with1.el.hidden = d == null; laneB.side(d == null ? "" : M.maru(true)); if (d != null) { with1.set({ [seq[0]]: N }); with1.hot(seq[0]); tellDoc(); } }
+              if (i === 3) { wait.hidden = d != null; with1.el.hidden = d == null; laneB.side(d == null ? "" : with1.side); if (d != null) { with1.dots.set({ [seq[0]]: N }); with1.dots.hot(seq[0]); tellDoc(); } }
               if (i === 4) { if (st.cases.length === CASES.length) sorted(); else sort(); }
             },
             async pick(key) {
               const me = ++run;
               if (key === "same") { box.set(book, { judged: true, fresh: true }); return tell(); }
-              wait.hidden = true; with1.el.hidden = false; with1.reset([]);
-              for (const w of seq) { with1.add(w); if (!M.calm()) await M.sleep(70); if (me !== run || ctx.signal.aborted) return; }
-              with1.hot(seq[0]); laneB.side(M.maru(true)); tellDoc();
+              wait.hidden = true; with1.el.hidden = false; with1.dots.reset([]);
+              for (const w of seq) { with1.dots.add(w); if (!M.calm()) await M.sleep(70); if (me !== run || ctx.signal.aborted) return; }
+              with1.dots.hot(seq[0]); laneB.side(with1.side); tellDoc();
             },
           };
         },

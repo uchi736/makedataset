@@ -30,7 +30,11 @@ export default {
   },
   find: {
     twin: async (t) => { for (let i = 0; i < 3; i++) await t.tap(".l-rag-q button", 0); }, // 健太 → 花子 → 太郎 → 山本
-    second: async (t) => { await t.tap(".l-rag-q button", 1); }, // 山本の、好きな食べ物
+    second: async (t) => { // 山本の、好きな食べ物。順位の絵と、結果の1文が合うかも見る
+      await t.tap(".l-rag-q button", 1); await says(t, "合わせると2位です。1位は、どちらでも上のほうにいた、本山の文です。");
+      const x = await t.page.locator(".l-rag-ranks").getAttribute("aria-label"), want = "答えの文は、キーワード検索で7位、ベクトル検索で1位、合わせると2位。本山の文は、キーワード検索で1位、ベクトル検索で2位、合わせると1位。";
+      if (!x.includes(want)) throw new Error(`順位の絵が、結果の文と合わない「${x}」`);
+    },
   },
   count: {
     turn: async (t) => { await t.tap(".l-rag-col", 9); await says(t, "10件では、"); for (const i of [4, 7]) await t.tap(".l-rag-col", i); }, // はじめに選ばれている列を押しても、結果が出る

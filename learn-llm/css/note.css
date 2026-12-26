@@ -349,7 +349,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-say { font: 600 var(--fs-say)/1.62 var(--head); word-break: auto-phrase; text-wrap: wrap; }
 .card-say:focus, .card-result:focus { outline: none; }
 .card-say .term { border-bottom-width: 2px; }
-.card-sub { font-size: var(--fs-note); line-height: 1.7; color: var(--ink2); }
+.card-sub { font-size: var(--fs-note); line-height: 1.7; color: var(--ink2); word-break: auto-phrase; }
 .card-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .card-tools:empty, .card-picks:empty, .card-goals:empty, .card-got:empty { display: none; }
 .card-goals { display: flex; flex-wrap: wrap; gap: 2px 16px; }
