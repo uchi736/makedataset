@@ -319,7 +319,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
   M.lesson("reason", {
     keywords: ["推論モデル", "思考の連鎖", "多数決"],
     goals: ["途中を書かせると、正解が増える理由を説明できる", "答えの割れ方から、あやしい答えに気づける", "考えさせる問いと、すぐ答えさせる問いを選べる"],
-    tomorrow: ["手順の多い相談は、考える量の段を上げる。軽い用事は下げる。", "計算や比較を頼むときは、式と根拠も書いてもらい、そこから確かめる。", "大事な答えは、新しい会話でもう一度聞き、割れないかを見る。"],
+    tomorrow: ["手順の多い相談は、考える量の段を上げる。軽い用事は下げる。", "計算や比較を頼むときは、式と根拠も書いてもらい、そこから確かめる。", "大事な答えは、新しい会話で3回聞き、割れないかを見る。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -732,7 +732,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           const levels = F.scene("reason-levels");
           /** 段の図。上に伸びる棒が費用、下の100個の丸が、解けた割合 (朱 = 解けた、白 = 解けなかった) */
           const drawLevels = (open) => put(levels, h("div.l-reason-levels",
-            h("p.f-cap", h("span", "1件の費用"), h("span", "Claude Opusの社内測定")),
+            h("p.f-cap", h("span", "1件の費用"), h("span", "Claude Opus 5.5の社内測定")),
             LEVEL.map(([name, , cost], i) => { const ask = i === LAST && !open, t = cost.toFixed(2) + "ドル"; return h("div.l-reason-lev", { class: ask ? "ask" : i === LAST ? "on" : null, style: { "--v": cost / LEVEL[LAST][2] }, role: "img", "aria-label": `${name}：1件の費用は${ask ? "まだ見せていない" : t}` }, ask ? F.blank({ small: true, wait: true }) : [h("span", t), h("i")]); }),
             LEVEL.map(([name]) => h("b", name)),
             h("p.f-cap", h("span", "解けた割合"), h("span", "丸1つ = 1%")),
@@ -792,7 +792,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             },
           };
         },
-        more: { title: "「推論」には、意味が2つある", html: `<p>推論モデルの「推論」は、筋道を立てて考えること（reasoning）です。[[no:scale]]に出る[[inference|推論（使うときの計算）]]は、学習の済んだモデルを動かすこと（inference）で、意味が違います。</p><p>この節で問いを選んだのは、モデルではなくアプリです。書いたトークンの確率をかけ合わせた、答えの確率を見ました。先に書かせた答えも、書いた量に入れています。</p><p>考えさせても、モデルの知らない事実は増えません。</p><p>考える量の図は、プログラミングの課題で測った値です。「特に高い」は、1回だけの測定です。</p>` },
+        more: { title: "「推論」には、意味が2つある", html: `<p>推論モデルの「推論」は、筋道を立てて考えること（reasoning）です。[[no:scale]]に出る[[inference|推論（使うときの計算）]]は、学習の済んだモデルを動かすこと（inference）で、意味が違います。</p><p>この節で問いを選んだのは、モデルではなくアプリです。書いたトークンの確率をかけ合わせた、答えの確率を見ました。先に書かせた答えも、書いた量に入れています。</p><p>考えさせても、モデルの知らない事実は増えません。</p><p>考える量の図は、プログラミングの課題の値です（2026年12月）。「特に高い」は、1回だけの測定です。</p>` },
       },
     ],
 

@@ -244,7 +244,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
 } }
 `);
 
-  /* 1・2節の8人。学習で紹介文を読んだ回数が、2人ずつ違う (1項目につき1,000回・100回・10回・0回)。例には、残りの人を使う */
+  /* 1・2節の8人。学習データに紹介文が出てくる回数が、2人ずつ違う (1項目につき1,000回・100回・10回・0回)。例には、残りの人を使う */
   const PEOPLE = ["健太", "美咲", "五郎", "千代", "次郎", "和子", "正男", "洋子"];
   const facts = (w) => M.data.world.facts[w], first = (tok, a) => new Set(M.data.world.values[a].map((v) => tok.encode(v)[0]));
   /** めあての横に、進み具合を書く。済んだあとは書きかえない (丸の横の数が、あとの操作で減ると、できていないように見える) */
@@ -521,7 +521,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           const frame = (press) => {
             if (hand === press) return;
             hand = press;
-            put(list, h("span.top", "学習で読んだ数"), ATTRS.map((a) => h("span.top", NAME[a])), PEOPLE.map((w, i) => [i % 2 === 0 && h("span.l-prompt-read", { style: { "grid-row": `${i + 2} / span 2` } }, fmt.int(READ[i / 2]) + "回"), h(press ? "button.f-tk.l-prompt-who" : "span.f-tk.l-prompt-who", { type: press ? "button" : null, style: { "grid-row": i + 2, "grid-column": 2 }, onclick: press ? () => give(w) : null }, w), ATTRS.map((a, k) => { const e = cells[w][a]; e.style.gridRow = i + 2; e.style.gridColumn = k + 3; return e; })]));
+            put(list, h("span.top", "学習に出た回数"), ATTRS.map((a) => h("span.top", NAME[a])), PEOPLE.map((w, i) => [i % 2 === 0 && h("span.l-prompt-read", { style: { "grid-row": `${i + 2} / span 2` } }, fmt.int(READ[i / 2]) + "回"), h(press ? "button.f-tk.l-prompt-who" : "span.f-tk.l-prompt-who", { type: press ? "button" : null, style: { "grid-row": i + 2, "grid-column": 2 }, onclick: press ? () => give(w) : null }, w), ATTRS.map((a, k) => { const e = cells[w][a]; e.style.gridRow = i + 2; e.style.gridColumn = k + 3; return e; })]));
           };
           /** 名簿を描く。upto は埋まっているマスの数、marks は丸とばつの数 (32なら全部) */
           const drawList = (upto = 32, marks = 0, fresh) => {
@@ -937,7 +937,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             },
           };
         },
-        more: { title: "「一歩ずつ考えて」や強い命令は要るか", html: `<p>「一歩ずつ考えて」と書く方法が、以前からよく紹介されています。Claudeの公式の「よくある質問」には、そう頼む必要はもうないとあります（2026年12月）。OpenAIの公式文書も、[[reasoning|推論モデル]]には避けるよう勧めています（[[ch:reason]]）。</p><p>「必ずこのツールを使うこと」のような強い命令は、Claude Opusの一部の版では効きすぎることがあります。Anthropicの公式文書は、言い方をやわらげるよう勧めています。</p><p>前から使っている言い方は、1つ外して答えを比べます。変わらなければ消します。</p>` },
+        more: { title: "「一歩ずつ考えて」や強い命令は要るか", html: `<p>「一歩ずつ考えて」と書く方法が、以前からよく紹介されています。Claudeの公式の「よくある質問」には、そう頼む必要はもうないとあります（2026年12月）。OpenAIの公式文書も、[[reasoning|推論モデル]]には避けるよう勧めています（[[ch:reason]]）。</p><p>「必ずこのツールを使うこと」のような強い命令は、Claude Opus 4.5と4.6では効きすぎることがあります。Anthropicの公式文書は、言い方をやわらげるよう勧めています。</p><p>前から使っている言い方は、1つ外して答えを比べます。変わらなければ消します。</p>` },
       },
     ],
 
