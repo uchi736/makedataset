@@ -11,6 +11,7 @@
 .f-care-path { --stop: 57px; --pile: 50px; }
 .f-care-trace { --cell: 12px; --cols: 42px; }
 .f-care-trace.low { --cols: 36px; }
+@media (max-width: 380px) and (max-height: 679px) { .f-care-trace { --cell: 10px; --cols: 36px; gap: 8px; } }
 .f-care-red { --row: 44px; --gut: 30px; }
 .f-care-path, .f-care-trace { --care-mini: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='20'%3E%3Cpath d='M2.500 2.500h8l4 4v11h-12zM5.500 9.500h6M5.500 13h6' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E"); }
 .l-care-doc { width: 24px; height: 30px; flex: none; overflow: visible; }

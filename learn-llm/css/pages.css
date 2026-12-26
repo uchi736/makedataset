@@ -233,6 +233,12 @@ a.road-line:hover > b { color: var(--ai); }
 .q-foot > .btn, .q-foot > .f-push { min-height: 50px; justify-content: center; }
 .verdict { display: grid; gap: 3px; font-size: var(--fs-note); line-height: 1.7; max-height: 42vh; overflow-y: auto; }
 .verdict:empty { display: none; }
+/* 幅360前後で、縦も短い電話: 丸つけの帯を詰めて、答えたところを隠さない */
+@media (max-width: 380px) and (max-height: 679px) {
+  .question.settled .q-foot { gap: 7px; padding-block: 7px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .q-foot > .btn, .q-foot > .f-push { min-height: 46px; }
+  .verdict { line-height: 1.58; }
+}
 .verdict-head { display: flex; align-items: center; gap: 9px; font: 600 var(--fs-lead)/1.3 var(--head); color: var(--shu-ink); }
 .verdict-head.ng { color: var(--ink); }
 

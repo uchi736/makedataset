@@ -523,6 +523,20 @@ dialog.leaf[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); anim
   .deck-card, .deck-nav { padding-inline: 13px; }
   .f-tk { padding-inline: 6px; }
 }
+/* 幅360前後で、縦も短い電話: 図の下が隠れないように、まわりの余白を詰める。字と押す所の大きさは変えない */
+@media (max-width: 380px) and (max-height: 679px) {
+  .deck { --nav-h: calc(54px + env(safe-area-inset-bottom, 0px)); }
+  .deck-top { padding-top: 0; }
+  .deck-segs { padding-bottom: 3px; }
+  .deck-stage { padding-top: 12px; }
+  .stage-sheet { padding-top: 13px; }
+  .deck-card { gap: 5px; padding-block: 7px 2px; }
+  .f-picks { gap: 6px; }
+  .f-pick { min-height: 44px; }
+  .deck-nav { padding-block: 3px calc(5px + env(safe-area-inset-bottom, 0px)); }
+  .deck-go { min-height: 46px; }
+  .f-tk.blank { min-width: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .draw path.go { stroke-dashoffset: 0; animation: none; }
   .f-tk.blank.wait, .f-tk.new, .f-box.run, .f-box.busy, .f-reply-said.new, .f-win-frame.sent, .card-in, dialog.leaf[open] { animation: none !important; }
