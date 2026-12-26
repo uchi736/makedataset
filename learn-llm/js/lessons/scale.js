@@ -356,7 +356,7 @@
           const bars = (upTo, fresh, line) => {
             const top = 4, U = line ? 48 : 62, tall = line ? 92 : 112, wide = 27; // まとめの図 (line) は、低く描く
             below.setAttribute("viewBox", `0 0 ${W} ${tall}`);
-            below.setAttribute("aria-label", "損失: " + recs.slice(0, upTo).map((r) => `${cnt(r.params)}は${r.val.toFixed(2)}`).join("、") + (upTo < 7 ? "。残りは、まだ分からない" : ""));
+            below.setAttribute("aria-label", "損失：" + recs.slice(0, upTo).map((r) => `${cnt(r.params)}は${r.val.toFixed(2)}`).join("、") + (upTo < 7 ? "。残りは、まだ分からない" : ""));
             put(below, s("rect.soil", { x: 0, y: -12, width: W, height: tall + 12 }), recs.map((r, i) => {
               const x = COL[i], hh = r.val * U;
               if (i >= upTo) return s("g", s("rect.wait", { x: x - wide / 2, y: top, width: wide, height: 34 }), s("text", { x, y: top + 23, "text-anchor": "middle" }, "？"));

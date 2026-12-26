@@ -66,8 +66,6 @@
 
   /* ------------------------------------------------ 章の札 */
 
-  /** まだ、もとの版の形のままの章。作り直したら、ここから消す */
-  const REDO = "eval".split(" ");
   M.entry = (l) => {
     const r = store.lesson(l.id), read = M.readSteps(l), here = M.openLesson()?.id === l.id && (store.done() > 0 || r.at);
     const full = r.done && r.total && r.score >= r.total;
@@ -79,7 +77,6 @@
         r.done ? h("span.entry-state", h("span.sr", "終了"), r.total ? `テスト ${r.score}/${r.total}` : "終えました")
           : read || r.at ? h("span.entry-state", { "aria-label": `途中。${l.n}節のうち${read}節を読みました` }, h("span.entry-dots", { "aria-hidden": "true" }, Array.from({ length: l.n }, (_, k) => h("i", { class: k < read ? "done" : null }))), here ? "続きはここ" : "途中")
           : h("span.entry-state", `約${l.min}分`),
-        REDO.includes(l.id) && h("span.entry-redo", "作り直し中"),
         h("span.entry-words", l.words.map((w) => h("i", w))))));
   };
   const toc = () => h("div.hm-toc", { id: "toc" }, M.course.map((p, i) => h("section.hm-part", { id: `toc-${i + 1}` },
