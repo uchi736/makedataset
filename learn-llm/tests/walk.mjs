@@ -5,6 +5,7 @@
 //   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
 //   ・「さわる」のめあてが、手順どおりの操作で本当に済む (手順は tests/walk/<章>.mjs に書く)
 //   ・動きの途中で次々に進んでも、誤りが出ず、図と文が正しい状態になる
+//   ・指で画面を縦に送ろうとして図に触れても、図の値やめあてが変わらない (幅390のとき)
 // 手順の書き方 (tests/walk/<章>.mjs):
 //   export default { 節のid: { めあてのid: async (t) => { … } } }
 //   t.tap(選択子, 何番目) 押す / t.drag(選択子, 0〜100の値) つまみ / t.type(選択子, 文) / t.wait(ミリ秒) / t.until(選択子) / t.page (Playwright のページ) / t.done(めあて) もう済んだか
@@ -29,6 +30,25 @@ const measure = () => {
   const tiny = [...document.querySelectorAll(".deck-main *")].filter((e) => seen(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => `${name(e)} ${getComputedStyle(e).fontSize}`);
   const text = (q) => ($(q)?.innerText || "").replace(/\s+/g, "");
   return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
+};
+
+/** 画面を縦に送ろうとした指が、図のあちこちに触れる。図の値と、めあてと、結果の文が変わったら、その場所を返す (ページの中で動く)。
+    縦に動かすためのつまみ (touch-action: none) は、別にする */
+const swipe = async () => {
+  const main = document.querySelector(".deck-main"), b = document.querySelector(".stage-body").getBoundingClientRect(), bad = [];
+  const now = () => [[...main.querySelectorAll("input, [aria-valuetext]")].map((e) => (e.value ?? "") + "/" + (e.getAttribute("aria-valuetext") || "")), [...main.querySelectorAll("[data-goal]")].map((e) => e.className), main.querySelector(".card-result")?.textContent || ""].join("|");
+  for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.25, 0.6]) {
+    const x = b.left + b.width * fx, y = b.top + Math.min(b.height, innerHeight - b.top) * fy, e = document.elementFromPoint(x, y);
+    if (!e?.closest(".stage-body")) continue;
+    let own = false;
+    for (let n = e; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).touchAction === "none") own = true;
+    if (own) continue;
+    const was = now(), send = (type, dy) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y - dy }));
+    send("pointerdown", 0); for (const dy of [8, 20, 40]) send("pointermove", dy); send("pointercancel", 40);
+    await Mame.sleep(20);
+    if (now() !== was) bad.push(`${Math.round(fx * 100)}%, ${Math.round(fy * 100)}%`);
+  }
+  return bad;
 };
 
 /** 節を1つ、1枚ずつ進む (only は節の番号。0から) */
@@ -73,6 +93,7 @@ async function walk(id, size, only) {
         await p.waitForTimeout(500);
         if ((await look("予想のあと")).locked) say("予想を選んでも、次へ進めない");
       }
+      if (c.kind === "touch" && size[0] === 390) for (const x of await p.evaluate(swipe)) { say(`指で画面を縦に送ろうとしただけで、図の値が変わる (図の ${x} の所)`); break; }
       for (const g of c.goals) {
         const t = {
           page: p, wait: (ms) => p.waitForTimeout(ms), until: (q, ms = 12000) => p.waitForSelector(q, { timeout: ms }),
