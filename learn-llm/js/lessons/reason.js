@@ -783,7 +783,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           const levels = F.scene("reason-levels");
           /** 段の図。上に伸びる棒が費用、下の100個の丸が、解けた割合 (朱 = 解けた、白 = 解けなかった) */
           const drawLevels = (open) => put(levels, h("div.l-reason-levels",
-            h("p.f-cap", h("span", "1件の費用"), h("span", "Claude Opus 5.5の社内測定")),
+            h("p.f-cap", h("span", "1件の費用"), h("span", "Claude Opusの社内測定（2026年）")),
             LEVEL.map(([name, , cost], i) => { const ask = i === LAST && !open, t = cost.toFixed(2) + "ドル"; return h("div.l-reason-lev", { class: ask ? "ask" : i === LAST ? "on" : null, style: { "--v": cost / LEVEL[LAST][2] }, role: "img", "aria-label": `${name}：1件の費用は${ask ? "まだ見せていない" : t}` }, ask ? F.blank({ small: true, wait: true }) : [h("span", t), h("i")]); }),
             LEVEL.map(([name]) => h("b", name)),
             h("p.f-cap", h("span", "解けた割合"), h("span", "丸1つ = 1%")),
