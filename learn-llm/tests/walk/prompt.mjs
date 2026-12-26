@@ -5,7 +5,7 @@ export default {
     back: async (t) => { await t.tap("button.l-prompt-line", 3); }, // 問いの形の例を、すぐ上に置く
   },
   narrow: {
-    mask: async (t) => { for (const k of ["何", "猫", "画家"]) await t.tap(`button.f-bar:has(.f-tk:text-is("${k}"))`); }, // 食べ物ではない3枚を外す
+    mask: async (t) => { for (const k of ["何", "猫", "画家"]) await t.tap(`button.l-prompt-chip:has(b:text-is("${k}"))`); }, // 食べ物ではない3枚を、選べなくする
     fill: async (t) => { for (const k of [6, 7]) await t.tap("button.l-prompt-who", k); }, // ばつのある2人に、紹介文を渡す
   },
   story: {
