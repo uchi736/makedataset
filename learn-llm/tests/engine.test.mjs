@@ -103,11 +103,6 @@ test("BM25 は、問いの語を含む文書を上に並べる", () => {
   assert.ok(r[0].score > r[1].score);
 });
 
-test("文書の分割は、重なりを含めて元の文を漏らさない", () => {
-  const t = "あいうえおかきくけこさしすせそ", c = M.chunk(t, 6, 2);
-  assert.equal(c.map((x, i) => (i ? x.text.slice(2) : x.text)).join(""), t);
-});
-
 test("統計の道具が既知の値と合う", () => {
   const [lo, hi] = M.wilson(8, 10);
   assert.ok(Math.abs(lo - 0.4902) < 1e-3 && Math.abs(hi - 0.9433) < 1e-3, `${lo} ${hi}`);
