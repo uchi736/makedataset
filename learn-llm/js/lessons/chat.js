@@ -101,7 +101,7 @@ button.l-chat-pen.tail { font-size: var(--fs-tick); }
 .l-chat-ask { word-break: auto-phrase; }
 .l-chat-seg em { font-style: normal; color: var(--shu-ink); }
 .l-chat-seg em.hot { background: var(--shu); color: var(--on-ai); word-break: auto-phrase; }
-.l-chat-mk { padding: 0 1px; border: 1px dashed var(--pencil2); border-radius: 3px; font-size: 13px; color: var(--ai); white-space: nowrap; }
+.l-chat-mk { padding: 0 1px; border: 1px dashed var(--pencil2); border-radius: 3px; font-size: var(--fs-tick); color: var(--ai); white-space: nowrap; }
 .l-chat-mk.shu { border-color: var(--shu); color: var(--shu-ink); }
 .l-chat-head { padding: 2px 3px 3px; border: 2px solid var(--ai); background: var(--ai-wash); line-height: 1.3; }
 .l-chat-put { display: flex; align-items: center; justify-content: space-between; margin-top: 1px; white-space: nowrap; }

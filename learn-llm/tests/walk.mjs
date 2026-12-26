@@ -110,6 +110,12 @@ async function walk(id, size, only) {
         await p.waitForTimeout(300);
         await look(`めあて ${g} のあと`);
       }
+      if (c.kind === "got" && (await p.locator(".got-fold").count())) { // 「大きなモデルでは」を押すと、理由が開いて、下のボタンに隠れない
+        await p.locator(".got-fold summary").click(); await p.waitForTimeout(600);
+        const hid = await p.evaluate(() => { const t = document.querySelector(".got-fold > p").getBoundingClientRect(); return t.height ? Math.round(t.bottom - document.querySelector(".deck-nav").getBoundingClientRect().top) : 999; });
+        if (hid > 2) say(hid === 999 ? "「大きなモデルでは」を押しても、理由が開かない" : `「大きなモデルでは」を開いても、理由の下${hid}pxが隠れる`);
+        await look("理由を開いたあと");
+      }
       if (i < s.cards.length - 1) await next();
     }
     // 急いで進む人: 動きの途中で、待たずに次へ進む。戻って、もう一度進んでも同じ状態になる

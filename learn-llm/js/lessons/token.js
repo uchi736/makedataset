@@ -234,7 +234,8 @@ button.l-token-name:hover:not(:disabled) b { background: var(--ai-wash); }
 .l-token-zig path { vector-effect: non-scaling-stroke; }
 .l-token-rolls.print .l-token-roll { animation: l-token-print calc(var(--n) * 62ms) linear; }
 @keyframes l-token-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -8px 0); } }
-.l-token-roll .over { color: var(--ink2); background: var(--hatch-shu), var(--shu-wash); }
+.l-token-roll .over { color: var(--ink2); background: var(--hatch-ink), var(--sheet); text-decoration: line-through; text-decoration-color: var(--pencil2); } /* 入りきらない行は、3章の「渡していない行」と同じ印 */
+.l-token-roll p.over { background: linear-gradient(var(--sheet) 0 0) 0 0 / 38px 100% no-repeat, var(--hatch-ink), var(--sheet); } /* 字の所は、斜線を抜く */
 .l-token-cap { position: absolute; left: -4px; right: -4px; top: calc(24px + var(--at) * var(--row)); height: 44px; margin-top: -22px; touch-action: none; cursor: ns-resize; }
 .l-token-cap::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: var(--ai); }
 .l-token-cap span { position: absolute; right: 0; top: 6px; height: 32px; padding: 0 11px; border-radius: 16px; background: var(--ai); color: var(--on-ai); font: 700 var(--fs-note)/32px var(--mono); }
