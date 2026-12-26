@@ -48,6 +48,7 @@
 
   /** [[ch:chat]] はその章の番号と題に、[[no:chat]] は番号だけに直す。どちらも押すと開く。章の並びを変えても、番号は付いてくる。
       KEEP は、途中で行を折らない言葉 (言葉の切れ目の計算が、まちがえて途中で折ることのある言葉) */
+  const SIDE = "(min-width: 700px), (min-width: 600px) and (max-height: 559px)"; // 図とカードを横に並べる画面 (css/note.css と同じ条件)
   const rich0 = M.rich, KEEP = /(豆LLM|赤い線|間違[いえうっ]|方眼紙|きのこ|手がかり|でたらめ|ときどき|見落と[さしす]|落として)(?![^<]*>)/g;
   M.rich = (html) => rich0(String(html).replace(/\[\[(ch|no):([\w-]+)\]\]/g, (_, how, id) => (M.no(id) ? `<a class="ch" href="#l-${id}"><span class="ch-no">${M.no(id)}章</span>${how === "ch" ? `「${M.meta(id).title}」` : ""}</a>` : "（準備中の章）"))).replace(KEEP, '<span class="keep">$1</span>');
   /** 同じ言葉を、飾りのない文 (結果の一文) でも折らないようにする */
@@ -76,7 +77,6 @@
   /** 節を終えたか: めあてを全部済ませた (めあてのない節は、「分かる」まで読んだ) */
   const passed = (id, def, k) => { const st = def.steps[k - 1], g = goalsOf(st), t = store.lesson(id).tasks; return g.length ? g.every((x) => t[x]) : read(id, def, k); };
   M.deck.passed = passed; M.deck.read = read;
-  const platform = () => h("span.platform", h("claude-comment"), h("claude-share"));
   const ring = () => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }, s("circle", { cx: 12, cy: 12, r: 8.5 }), s("path", { pathLength: 100, d: "M15 3.2C8 2 3 6.5 3.6 12.6c.6 5.6 6.3 8.6 11.5 6.5 5-2 6.5-8.7 3-12.8C15.5 3.5 10.5 3 7 5.4" }));
 
   /** 開く紙。下から出て、Esc か外側を押すと閉じる。中の用語の印は、その場で説明を開く */
@@ -110,16 +110,18 @@
     const ask = h("button.btn.sub.ask", { type: "button", hidden: true, "aria-label": "質問する", onclick: scr.ask }, "質問", h("span", "する"));
     M.ask?.ready.then((ok) => (ask.hidden = !ok));
     const stepName = (k) => (k > total ? "確認テスト" : `${k}節 ${def.steps[k - 1].title}${def.steps[k - 1].deep ? "（発展）" : ""}`);
-    const steps = () => h("nav.deck-steps", { "aria-label": "この章の節" }, all.map((k) => h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, "aria-label": stepName(k), title: stepName(k) }, h("b", k > total ? "テスト" : k))));
+    const spoken = (k) => stepName(k) + ({ done: "、済み", read: "、読んだ" }[mark(k)] || ""); // 丸の色と点線の意味を、読み上げにも伝える
+    const steps = () => h("nav.deck-steps", { "aria-label": "この章の節" }, all.map((k) => h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, "aria-label": spoken(k), title: stepName(k) }, h("b", k > total ? "テスト" : k))));
     const mapBody = () => [
       h("p.leaf-q", M.phrase(meta.q)),
       def.keywords?.length && h("p.deck-keys", { "aria-label": "この章で出てくる言葉" }, def.keywords.map((k) => h("span", k))),
-      h("ol.map-list", all.map((k) => h("li", h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, onclick: (e) => e.currentTarget.closest("dialog")?.close() }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), h("small", k > total ? `${def.quiz.length}問` : def.steps[k - 1].deep ? "発展" : ""))))),
+      h("ol.map-list", all.map((k) => h("li", h("a", { href: to(k), class: mark(k), "aria-current": k === n ? "step" : null, "aria-label": spoken(k), onclick: (e) => e.currentTarget.closest("dialog")?.close() }, h("b", k > total ? "テ" : k), h("span", k > total ? "確認テスト" : def.steps[k - 1].title), h("small", k > total ? `${def.quiz.length}問` : def.steps[k - 1].deep ? "発展" : ""))))),
+      all.some(mark) && h("p.map-key", { "aria-hidden": "true" }, h("i.done"), "済んだ節", h("i.read"), "読んだだけの節"),
       h("h3", "この章でできるようになること"), h("ul.map-goals", def.goals.map((g) => h("li", g))),
       again && fig.push("この節を最初からやり直す", (e) => { e.currentTarget.closest("dialog")?.close(); again(); }, { quiet: true, icon: "replay" }),
     ];
-    const map = h("button.deck-map", { type: "button", "aria-haspopup": "dialog", "aria-label": n > total ? `この章の地図を開く（いま確認テスト）` : `この章の地図を開く（いま${n}節。全部で${total}節）`, onclick: () => leaf(`${no}章 ${meta.title}`, mapBody()) }, fig.icon("list"), n > total ? "テスト" : `${n}/${total}`);
-    return { stepName, top: h("header.deck-top", h("a.deck-back", { href: "#toc", "aria-label": "目次へ戻る" }, M.arrow(true)), h("p.deck-name", h("b", `${no}章`), h("span", M.fold(meta.title))), store.live(steps, scr.signal), h("div.deck-tools", platform(), ask, map), segs) };
+    const map = h("button.deck-map", { type: "button", "aria-haspopup": "dialog", "aria-label": n > total ? `この章の地図を開く（いま確認テスト）` : `この章の地図を開く（いま${n}節。全部で${total}節）`, onclick: () => leaf(`${no}章 ${meta.title}`, mapBody()) }, fig.icon("list"), n > total ? "テスト" : `${n}節`);
+    return { stepName, top: h("header.deck-top", h("a.deck-back", { href: "#toc", "aria-label": "目次へ戻る" }, M.arrow(true)), h("p.deck-name", h("b", `${no}章`), h("span", M.fold(meta.title))), store.live(steps, scr.signal), h("div.deck-tools", ask, map), segs) };
   }
 
   /* ------------------------------------------------ カードで進む節 */
@@ -203,7 +205,7 @@
       guess: (k) => st.guess[k],
       reveal(el) {
         requestAnimationFrame(() => {
-          if (signal.aborted || !el?.isConnected || matchMedia("(min-width: 700px)").matches) return; // 幅が広いときは、カードは横にあるので隠れない
+          if (signal.aborted || !el?.isConnected || matchMedia(SIDE).matches) return; // 横に並べる形では、カードは図の横にあるので隠れない
           const b = el.getBoundingClientRect(), cut = getComputedStyle(card).position === "sticky" ? card.getBoundingClientRect().top : innerHeight - nav.offsetHeight;
           if (b.bottom > cut - 8) scrollBy({ top: b.bottom - cut + 14, behavior: M.calm() ? "instant" : "smooth" });
         });
@@ -274,7 +276,7 @@
     const page = document.documentElement.style, watch = new ResizeObserver(() => {
       root.style.setProperty("--card-h", card.offsetHeight + "px");
       root.style.setProperty("--acts-h", nav.offsetHeight + "px");
-      page.scrollPadding = matchMedia("(max-width: 699px)").matches ? `64px 0 ${card.offsetHeight + nav.offsetHeight + 8}px` : "80px 0 24px";
+      page.scrollPadding = matchMedia(SIDE).matches ? "80px 0 24px" : `64px 0 ${card.offsetHeight + nav.offsetHeight + 8}px`;
     });
     watch.observe(card); watch.observe(nav);
     signal.addEventListener("abort", () => { watch.disconnect(); page.scrollPadding = ""; }, { once: true });

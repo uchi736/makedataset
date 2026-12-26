@@ -24,7 +24,8 @@
     document.body.append(pop);
     const b = btn.getBoundingClientRect(), r = pop.getBoundingClientRect(), W = document.documentElement.clientWidth;
     pop.style.left = Math.max(12, Math.min(W - r.width - 12, b.left - 16)) + scrollX + "px";
-    pop.style.top = (b.bottom + 10 + r.height > innerHeight - 70 && b.top - r.height - 10 > 60 ? b.top - r.height - 10 : b.bottom + 10) + scrollY + "px";
+    const under = b.bottom + 10, over = b.top - r.height - 10, low = innerHeight - r.height - 12; // 言葉の下、上、画面の下の端。下にも上にも入りきらないときは、画面の下の端にそろえる
+    pop.style.top = (under <= low ? under : over > 60 ? over : Math.max(12, low)) + scrollY + "px";
     pop.focus({ preventScroll: true });
   }
   document.addEventListener("click", (e) => {

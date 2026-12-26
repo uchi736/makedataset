@@ -22,14 +22,15 @@ let cards = 0, done = 0;
 
 /** いまの画面を測る (ページの中で動く) */
 const measure = () => {
-  const $ = (q) => document.querySelector(q), box = (e) => e?.getBoundingClientRect(), body = box($(".stage-body")), card = box($(".deck-card")), nav = box($(".deck-nav")), wide = innerWidth >= 700, got = $(".deck").dataset.kind === "got";
+  const $ = (q) => document.querySelector(q), box = (e) => e?.getBoundingClientRect(), body = box($(".stage-body")), card = box($(".deck-card")), nav = box($(".deck-nav")), wide = card.left >= body.right, got = $(".deck").dataset.kind === "got";
   const seen = (e) => { const r = box(e); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const name = (e) => (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 14) || e.className;
+  // hide は、図の下が隠れている量。低い画面 (横に持った電話や、大きく拡大した画面) でカードが図の横にあるときは、図だけを送って見られるので数えない
   // 押す所は44px以上。文の中の印 (用語・章) と、札の列の中の札は、行の高さに合わせて36pxまで
   const small = [...document.querySelectorAll(".deck-main button, .deck-main a, .deck-main input, .deck-main select")].filter((e) => seen(e) && !e.matches(".term, .ch, input[type=range]") && !e.closest(".f-vocab-grid, .deck-rail")).filter((e) => { const r = box(e), min = e.matches(".f-tk, .f-bar button, .f-bar *") ? 36 : 43.5; return r.height < min || r.width < Math.min(min, 40); }).map((e) => `${name(e)} ${Math.round(box(e).width)}×${Math.round(box(e).height)}`);
   const tiny = [...document.querySelectorAll(".deck-main *")].filter((e) => seen(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => `${name(e)} ${getComputedStyle(e).fontSize}`);
   const text = (q) => ($(q)?.innerText || "").replace(/\s+/g, "");
-  return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
+  return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got || (wide && innerHeight < 560) ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
 };
 
 /** 画面を縦に送ろうとした指が、図のあちこちに触れる。図の値と、めあてと、結果の文が変わったら、その場所を返す (ページの中で動く)。

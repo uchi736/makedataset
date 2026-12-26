@@ -37,14 +37,16 @@
   let ctl, first = true, shown;
   let screen = null; // いま出ている画面。{ at: 描いたときの #, kept: 組み立てに使った写し, ask: 質問を開く手だて, more: 画面ごとに引き継ぐものを出す関数 }。まだ描いていないか、読み込めなかったときは null
   let touched = false; // 描いてから、学ぶ人が画面に触れたか
+  let homeY = 0; // 表紙を離れたときの位置
   async function render() {
-    const at = location.hash, to = parse(), same = shown === "home" && to.page === "home";
+    const at = location.hash, to = parse(), same = shown === "home" && to.page === "home", left = shown === "lesson" ? screen?.lesson : null; // left: 直前に開いていた章
+    if (shown === "home" && !same) homeY = scrollY;
     M.closePop?.();
     if (!same) {
       ctl?.abort();
       ctl = new AbortController();
       // ページに渡すもの。signal: ほかの画面へ移ると止まる / kept: 引き継いだ写し。答案 (sheet) と画面ごとの追加 (more) は、組み立てるときに使う。ページは ask と more を足せる
-      const scr = { at, signal: ctl.signal, kept: pending?.at === at ? pending : null };
+      const scr = { at, lesson: to.page === "lesson" ? to.arg.id : null, signal: ctl.signal, kept: pending?.at === at ? pending : null };
       let el, ok = true;
       try { el = await M.pages[to.page](to.arg, scr); } catch (e) {
         console.error(e); ok = false;
@@ -53,11 +55,16 @@
       if (scr.signal.aborted) return;
       shown = ok ? to.page : null; screen = ok ? scr : null; touched = false;
       put(app, el);
-      document.title = to.page === "lesson" ? `${M.meta(to.arg.id).title} | さわってわかるLLM` : "さわってわかるLLM";
+      const head = app.querySelector("h1[tabindex]"), name = to.page === "lesson" ? M.meta(to.arg.id).title : to.page === "home" ? "" : head?.textContent;
+      document.title = (name ? name + " | " : "") + "さわってわかるLLM";
       scrollTo(0, 0);
-      if (!first) app.querySelector("h1, h2")?.focus({ preventScroll: true });
+      if (!first) head?.focus({ preventScroll: true });
     } else screen.at = at; // 表紙の中だけの移動
-    if (to.toc) (document.getElementById(to.toc) || document.getElementById("toc"))?.scrollIntoView({ behavior: first || M.calm() ? "auto" : "smooth" });
+    const card = to.page === "home" && left && app.querySelector(`.entry[href^="#l-${left}"]`);
+    if (card && (to.toc === "toc" || !to.toc)) { // 章から戻ったら、見ていた所に出る。ブラウザーの「戻る」なら離れたときの位置、「←」ならその章の札
+      card.focus({ preventScroll: true });
+      if (to.toc) card.scrollIntoView({ block: "center", behavior: "instant" }); else scrollTo({ top: homeY, behavior: "instant" });
+    } else if (to.toc) (document.getElementById(to.toc) || document.getElementById("toc"))?.scrollIntoView({ behavior: first || M.calm() ? "auto" : "smooth" });
     else if (same) scrollTo({ top: 0, behavior: M.calm() ? "auto" : "smooth" });
     first = false;
     restore();

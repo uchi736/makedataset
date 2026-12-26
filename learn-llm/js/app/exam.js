@@ -9,14 +9,14 @@
   function explain(meta, ex) {
     if (!ex) return null;
     const box = ui.text({ label: ex.prompt, rows: 4, placeholder: "書けるところまででかまいません", value: words.get(meta.id), onInput: (v) => words.set(meta.id, v) });
-    const out = h("div.stack");
+    const out = h("div.stack"), model = h("div.stack"); // Claude の講評と模範解答は、並べて読めるように、別々の場所に出す
     const show = fig.push("模範解答と見比べる", () => {
-      put(out, h("div.check", h("p", "書けていた項目に印を付けてください。"), ex.points.map((p) => h("label", h("input", { type: "checkbox" }), h("span", p)))), h("details.more", { open: true }, h("summary", h("b", "模範解答")), h("div.prose", h("p", ex.model))));
+      put(model, h("div.check", h("p", "書けていた項目に印を付けてください。"), ex.points.map((p) => h("label", h("input", { type: "checkbox" }), h("span", p)))), h("details.more", { open: true }, h("summary", h("b", "模範解答")), h("div.prose", h("p", ex.model))));
       show.remove();
     }, { quiet: true });
     const row = h("div.row", show);
     M.ask?.ready.then((ok) => ok && row.append(M.ask.reviewButton({ meta, ex, box, out })));
-    return h("section.end-box", h("h2", "自分の言葉で説明する"), box.el, row, out);
+    return h("section.end-box", h("h2", "自分の言葉で説明する"), box.el, row, out, model);
   }
 
   /** 次の行き先。道の終わり (1章のあとも) では、残りの道を、だれ向けかを添えて並べる。全部の章の終わりでは、それを知らせる */
@@ -38,7 +38,7 @@
     scr.more = () => ({ words: words.get(meta.id) || "" }); // 解き直している途中で読み直しても、書いた説明を失わない
     const rest = h("div.end-rest", { hidden: true });
     const sheet = M.sheet({
-      title: "確認テスト", kept,
+      title: "確認テスト", kept, keep: meta.id,
       items: def.quiz.map((q) => ({ q, card: `${meta.id}/${q.id}` })),
       onDone: (n) => store.finish(meta.id, n, def.quiz.length),
       end: () => {
@@ -49,7 +49,7 @@
           explain(meta, def.explain),
           h("section.end-box", h("h2", "この章の要点"), h("ol.end-points", def.steps.map((x) => h("li", { html: M.rich(x.cards.at(-1).say) })))),
           def.sources?.length && h("section.end-box.sources", h("h2", "出典"), h("ul", def.sources.map((x) => h("li", x.u ? h("a", { href: x.u, target: "_blank", rel: "noopener" }, x.t) : x.t)))));
-        return h("div.row", fig.push("もう一度解く", () => M.rerender(), { quiet: true, icon: "replay" }));
+        return h("div.row", fig.push("もう一度解く", () => { M.forgetSheet(meta.id); M.rerender(); }, { quiet: true, icon: "replay" }));
       },
     });
     return h("main.exam", h("h1.sr", { tabindex: "-1" }, `${meta.title}の確認テスト`), sheet, rest);

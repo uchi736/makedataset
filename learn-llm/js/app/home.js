@@ -34,7 +34,7 @@
     };
     return h("section.hm-hero",
       h("h1", { tabindex: "-1", "aria-label": "LLMは、次に来る言葉を当てています。" }, h("span", "LLMは、"), h("span", "次に来る言葉を"), h("span", "当てています。")),
-      h("p.hm-lead", M.phrase("小さな本物のLLM「豆LLM」が、"), M.phrase("この画面の中で動いています。")),
+      h("p.hm-lead", M.phrase("チャットAIの中身を、"), M.phrase("小さな本物「豆LLM」で学ぶ教材です。")),
       h("div.hm-stage", M.ink(h("div.stage-sheet", { role: "group", "aria-label": "図 豆LLMに続きを書かせる" }, body), { seed: "home" })),
       store.live(go, signal));
   };
@@ -60,7 +60,7 @@
   const progress = () => {
     const n = store.done(), all = M.flat.length, rest = M.flat.filter((l) => !store.lesson(l.id).done);
     return h("section.hm-road", { "aria-label": "進み具合" },
-      h("div.hm-road-head", h("h2", "道すじ"), h("p.progress", n ? `${n}章を終えました。${rest.length ? `残り${rest.length}章・約${span(sum(rest))}` : "全部の章が終わりました"}` : `全${all}章。1章のあとは、好きな道から進めます`)),
+      h("div.hm-road-head", h("h2", "道すじ"), h("p.progress", n ? `${n}章を終えました。${!rest.length ? "全部の章が終わりました" : n === 1 ? "次は、好きな道から進めます" : `残りは${rest.length}章です`}` : `全${all}章。1章のあとは、好きな道から進めます`)),
       M.road());
   };
 

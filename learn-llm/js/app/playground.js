@@ -40,7 +40,7 @@
     const showDoc = (on) => { on &&= !!kind.ask; if (!on) doc.set(""); doc.el.hidden = !on; docKey.querySelector("span").textContent = on ? "資料を外す" : "資料も渡す"; docKey.setAttribute("aria-expanded", String(on)); };
 
     /* ---- 豆LLM */
-    const pick = ui.select({ label: "モデル", options: MODELS, value: kind.v, onChange: (v) => { kind = MODELS.find((m) => m.v === v); setup(); } });
+    const pick = ui.select({ label: "モデル", options: MODELS, value: kind.v, onChange: (v) => { const was = kind; kind = MODELS.find((m) => m.v === v); if (!was.ask === !kind.ask) { ready(); warn(); } else setup(); } }); // 質問どうし、書き出しどうしなら、打った文を残す。同じ文で、モデルを比べられる
     const temp = ui.slider({ label: "温度", min: 0, max: 2, step: 0.1, value: 0.7, show: (v) => (v ? fmt.fixed(v, 1) : "いつも1位") });
     const topP = ui.slider({ label: "top-p", min: 0.1, max: 1, step: 0.05, value: 1, show: (v) => fmt.fixed(v, 2) });
     const tip = h("p"), box = h("div.pl-box", h("p.pl-name", M.bean(), "豆LLM"), pick.el, h("div.pl-dials", tip, temp.el, topP.el, h("p", { html: M.rich("[[temperature|温度]]も[[topp|top-p]]も、低いほど、いつも同じ答えに近づきます。") })));
@@ -117,13 +117,13 @@
       const bars = fig.bars({ tok, n: 5 }), rank = h("p.pl-said", { role: "status" }), was = h("small", { hidden: true }, "縦の線は、設定をかける前"), lens = h("div.pl-lens", { role: "list", "aria-label": "層ごとの、いちばんの予想" });
       const shade = (at) => { const w = new Float64Array(at + 1); for (let k = 0; k < H; k++) if (head < 0 || head === k) for (let j = 0; j <= at; j++) w[j] += run.att[layer][k][at][j]; const top = Math.max(...w); return Array.from(w, (v) => v / top); };
       const paint = () => {
-        const at = i - 1, raw = M.softmax(run.all[at]), p = T > 0 ? M.filter(M.softmax(run.all[at], T), { topP: P }) : raw, mine = i >= from, no = raw.reduce((n, v) => n + (v > raw[ids[i]]), 1), y = paper.scrollTop;
+        const at = i - 1, raw = M.softmax(run.all[at]), p = T > 0 ? M.filter(M.softmax(run.all[at], T), { topP: P }).map((v, k) => v + raw[k] * 1e-9) : raw, mine = i >= from, no = raw.reduce((n, v) => n + (v > raw[ids[i]]), 1), y = paper.scrollTop;
         put(paper, ui.chips(list, { active: i, weights: shade(at), fresh, off: (k) => k > i, label: "調べる言葉を選ぶ", onPick: (k) => { if (!k) return; i = k; paint(); } }));
         paper.scrollTop = y;
         paper.querySelector(".chip").disabled = true; // 〔始〕の前には何もないので、選べない
         bars.update(mine ? p : raw, { hot: ids[i], was: mine ? raw : null });
         was.hidden = !bars.el.querySelector(".f-bar-track b:not([hidden])");
-        put(rank, mine ? "豆LLMが選んだ" : "あなたが渡した", h("b", `「${list[i]}」`), `は、${no}位（${fig.pct(raw[ids[i]])}）の予想でした。`);
+        put(rank, mine ? "豆LLMが選んだ" : "あなたが渡した", h("b", `「${list[i]}」`), `は、${no}位（${fig.pct((mine ? p : raw)[ids[i]])}）の予想でした。`);
         put(lens, run.resid.map((x, l) => { const [b] = M.top(M.softmax(m.unembed(x[at])), 1); return h("div", { role: "listitem", class: b.id === ids[i] ? "hot" : null }, h("span", l ? `${l}層目` : "層の前"), fig.tk(tok.vocab[b.id], "sm"), h("span.f-bar-track", h("i", { style: { width: b.p * 100 + "%" } })), h("span.f-bar-val", fmt.pct(b.p, 0))); }));
       };
       const seg = (name, opts, value, on) => ui.seg({ label: name, options: opts, value, onChange: (v) => { on(v); paint(); } });

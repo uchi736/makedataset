@@ -32,7 +32,7 @@
     const settle = (ok, detail) => {
       if (settled) return;
       settled = true;
-      const mine = el.contains(document.activeElement); // 押した選択肢は押せなくなるので、読み上げと Tab の続きを、丸つけの所へ移す
+      const mine = el.contains(document.activeElement) || document.activeElement === document.body; // 押した選択肢は押せなくなり、「答え合わせ」は消えるので、読み上げと Tab の続きを、丸つけの所へ移す
       put(verdict, h("p.verdict-head", { class: ok ? "ok" : "ng" }, M.mark(ok, 38), ok ? "正解" : "不正解"), detail, q.why && h("p", { html: M.rich(q.why) }));
       el.classList.add("settled");
       done(ok);
@@ -104,6 +104,7 @@
         put(slots, chosen.map((x) => h("li", x.t)));
         btns.forEach((b, i) => (b.hidden = chosen.includes(items[i])));
         undo.disabled = !chosen.length; send.disabled = chosen.length !== items.length;
+        if (slots.isConnected && document.activeElement === document.body) (btns.find((b) => !b.hidden) || send).focus({ preventScroll: true }); // 押した札は消えるので、選択を残りの札へ移す
       };
       paint();
       body = [h("p.note", q.note || "起こる順に押してください。"), slots, h("div.row", btns), h("div.row", send, undo)];
@@ -143,6 +144,10 @@
   };
 
   let open = null;
+  const left = new Map(); // ほかの画面へ移ったときの答案 (このページを開いているあいだだけ)。戻ったら続きから出す
+  M.leftSheet = (keep) => left.get(keep);
+  /** 残してある答案を捨てる。初めから解き直すときに呼ぶ */
+  M.forgetSheet = (keep) => left.delete(keep);
   /** 画面に出ている答案 {title, cards, marks}。解き終えたものも含む。なければ null */
   M.openSheet = () => (open?.paper.isConnected ? { title: open.title, cards: open.cards, marks: open.marks } : null);
   /** 引き継いだ答案 kept の正誤のうち、いまの問題の並びにそのまま当てはまる分。
@@ -155,13 +160,16 @@
 
   /** 何問か続けて解く答案用紙。items: [{card, q, from}] / end(正解数) が返す要素を最後に見せる
       kept: 読み直しの前の答案 (M.openSheet の形)。続きから始める。全問に答えてあれば、結果を見せる
+      keep: 答案を残しておく名前。付けると、ほかの画面へ移って戻ったときも続きから始める
       onAnswer(正否, 番号): 引き継いだ分も含めて、1問ごとに呼ぶ / onDone(正解数): 学ぶ人が最後の1問に答えたときに1度だけ呼ぶ */
-  M.sheet = ({ title, items, end, onAnswer = () => {}, onDone = () => {}, kept }) => {
+  M.sheet = ({ title, items, end, onAnswer = () => {}, onDone = () => {}, kept, keep }) => {
+    kept ??= left.get(keep);
     const paper = h("div.sheet"), score = h("div.score", { "aria-hidden": "true" }), body = h("div.sheet-body"), marks = [];
     const head = h("div.sheet-head", { class: items.length > 8 ? "many" : null }, h("p.sheet-title", M.phrase(title)), h("ol.sheet-dots", { "aria-label": `全部で${items.length}問` }, items.map((_, i) => h("li", h("span.sr", `${i + 1}問目 まだ`)))), score);
     const next = ui.button("次の問題へ", () => (marks.length < items.length ? show(marks.length) : finish()));
-    open = { paper, title, cards: items.map((x) => x.card), marks };
-    const mark = (i, ok) => { marks.push(ok); const li = head.querySelectorAll("li")[i]; li.className = ok ? "ok" : "ng"; li.firstChild.textContent = `${i + 1}問目 ${ok ? "正解" : "不正解"}`; onAnswer(ok, i); };
+    const cards = items.map((x) => x.card);
+    open = { paper, title, cards, marks };
+    const mark = (i, ok) => { marks.push(ok); const li = head.querySelectorAll("li")[i]; li.className = ok ? "ok" : "ng"; li.firstChild.textContent = `${i + 1}問目 ${ok ? "正解" : "不正解"}`; if (keep) left.set(keep, { title, cards, marks }); onAnswer(ok, i); };
     const show = (i) => {
       const it = items[i];
       const el = M.question(it.q, { no: i + 1, done: (ok) => {

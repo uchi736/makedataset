@@ -112,7 +112,7 @@
     if (!a.width || !b.width) return;
     const g = to.cloneNode(true);
     g.classList.remove("new"); g.classList.add("f-fly");
-    Object.assign(g.style, { position: "fixed", left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px", margin: "0", zIndex: "70", pointerEvents: "none" });
+    Object.assign(g.style, { position: "fixed", left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px", margin: "0", zIndex: "19", pointerEvents: "none" });
     document.body.append(g);
     to.style.visibility = "hidden";
     try { await g.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: "none" }], { duration: ms, easing: "cubic-bezier(.3, .7, .2, 1)" }).finished; } catch {}

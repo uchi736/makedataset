@@ -70,7 +70,12 @@
   function open({ meta, def, step, no }) {
     close();
     const key = meta.id, log = logOf(key);
-    const list = h("div.talk", { "aria-live": "polite" });
+    const list = h("div.talk", { "aria-live": "polite" }), here = h("p.drawer-here");
+    let own = false; // 学ぶ人が、一覧を自分で送ったか
+    for (const e of ["wheel", "touchmove", "keydown"]) list.addEventListener(e, () => { own = true; }, { passive: true });
+    /** いまの質問を、一覧のいちばん上に出す。答えが長くなっても、頭から読める。学ぶ人が自分で送ったあとは、動かさない */
+    const follow = () => { const q = [...list.querySelectorAll(".me")].at(-1); if (q && !own) list.scrollTop += q.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; };
+    const grow = new ResizeObserver(follow);
     const box = ui.text({ label: "質問", rows: 2, value: drafts.get(key), placeholder: step ? `「${step.title}」について聞きたいこと` : "聞きたいこと", onInput: (v) => { drafts.set(key, v); mine.add(key); } });
     const send = ui.button("送る", () => (waiting.has(key) ? waiting.get(key).ctl.abort() : go()));
     /** 打たずに聞ける質問。答えをもらったあとは、続きの頼み方に替わる */
@@ -80,15 +85,23 @@
     const mode = () => {
       const wait = waiting.has(key);
       send.textContent = wait ? "止める" : "送る";
-      put(quick, (log.some((m) => m.role === "assistant") ? MORE : QUICK).map(([t, q]) => h("button", { type: "button", disabled: wait, onclick: () => go(q) }, t)));
+      put(quick, (log.some((m) => m.role === "assistant") ? MORE : QUICK).map(([t, q]) => h("button", { type: "button", disabled: wait, onclick: (e) => { go(q); if (!e.detail) box.input.focus(); } }, t))); // 押した札は押せなくなるので、キーボードで押したときは、選択を欄へ移す
     };
     /** 打ちかけの文が外で変わったら (答えの来なかった質問が戻ったときなど)、欄に映す */
     const fill = () => { const t = drafts.get(key) || ""; if (box.value !== t) box.set(t); };
     /** やり取りを一覧に映す。答えを待っていれば、その答えの欄を最後に付ける */
     const paint = () => {
       put(list, log.length ? log.map((m) => h("p", { class: m.role === "user" ? "me" : "it" }, m.content)) : h("p.note", "下の札を押すか、質問を書いて送ってください。答えには、間違いが混ざることがあります。"));
-      if (waiting.has(key)) list.append(waiting.get(key).el);
-      mode(); list.scrollTop = 1e9;
+      const w = waiting.get(key);
+      grow.disconnect(); own = false; here.textContent = now()?.t || "";
+      if (w) { list.append(w.el); grow.observe(w.el); }
+      mode(); follow();
+    };
+    /** いま画面に出ている文。カードなら文と結果の一文、確認テストなら問題と選択肢。引き出しの陰に隠れるので、引き出しの上にも出す */
+    const now = () => {
+      const t = (q) => document.querySelector(q)?.textContent.replace(/\s+/g, "") || "", quiz = t(".question .q-text"), say = t(".deck-card .card-say");
+      if (quiz) return { t: `いまの問題：${quiz}`, more: "選択肢：", rest: [...document.querySelectorAll(".question :is(.option-text, .q-part, .sort-row > p, .order-out span, .q-body .btn.sub:not([hidden]))")].map((e) => (e.getAttribute("aria-label") || e.textContent).trim()).join("／") };
+      return say ? { t: `いまのカード：${say}`, more: "図のそばに出ている結果：", rest: t(".deck-card .card-result") } : null;
     };
     /** 節の中身を、カードの順に書き出す。先生役は図を見られないので、文と、めあてと、もう一歩を渡す */
     const NAME = { see: "見る", guess: "予想する", touch: "さわる", got: "分かる" };
@@ -103,6 +116,8 @@
       mine.add(key); log.push({ role: "user", content: q }); if (!given) drafts.set(key, ""); waiting.set(key, w);
       fill(); paint();
       const recent = log.slice(-9), first = recent.findIndex((m) => m.role === "user"), turns = recent.slice(first).map((m) => ({ ...m }));
+      const at = now();
+      if (at) turns.at(-1).content = `（${at.t}${at.rest ? ` ${at.more}${at.rest}` : ""}）\n${turns.at(-1).content}`; // どのカードを見て聞いているか
       turns[0].content = about() + "\n\n質問：" + turns[0].content;
       const r = await M.ask.run(turns, w.el, w.ctl.signal);
       waiting.delete(key);
@@ -112,11 +127,17 @@
       if (drawer?.key === key) drawer.settle();
     };
     const back = document.activeElement;
-    const el = h("aside.drawer", { role: "dialog", "aria-label": "Claudeに質問する" }, h("div.drawer-head", h("h2", "Claudeに質問する"), h("button.close", { type: "button", "aria-label": "閉じる", onclick: () => { waiting.get(key)?.ctl.abort(); close(); back?.focus?.(); } })), list, h("form", { onsubmit: (e) => { e.preventDefault(); send.click(); } }, quick, box.el, send));
+    const el = h("aside.drawer", { role: "dialog", "aria-label": "Claudeに質問する" }, h("div.drawer-head", h("h2", "Claudeに質問する"), h("button.close", { type: "button", "aria-label": "閉じる", onclick: () => { waiting.get(key)?.ctl.abort(); close(); back?.focus?.(); } })), here, list, h("form", { onsubmit: (e) => { e.preventDefault(); send.click(); } }, quick, box.el, send));
     box.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); } });
-    el.addEventListener("keydown", (e) => { if (e.key === "Escape") el.querySelector(".close").click(); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") return el.querySelector(".close").click();
+      if (e.key !== "Tab") return;
+      // Tab は、引き出しの中で回す。後ろの画面は隠れているので、選択を出さない
+      const all = [...el.querySelectorAll("button, textarea")].filter((x) => !x.disabled), end = e.shiftKey ? all[0] : all.at(-1);
+      if (document.activeElement === end) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0]).focus(); }
+    });
     // settle: 答えが届いたか、受け取れなかったとき。一覧には、質問と、答えか断りの文を出したままにする / sync: 写しが届いて、やり取りが入れかわったとき
-    drawer = { el, key, settle: () => { mode(); fill(); list.scrollTop = 1e9; }, sync: () => { paint(); fill(); } };
+    drawer = { el, key, settle: () => { grow.disconnect(); mode(); fill(); follow(); }, sync: () => { paint(); fill(); } };
     document.body.append(el); paint(); box.input.focus();
   }
   const close = () => { drawer?.el.remove(); drawer = null; };

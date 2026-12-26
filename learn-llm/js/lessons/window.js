@@ -556,13 +556,14 @@
           const tell = (k) => {
             const v = ZONE.map((_, z) => tally.hit.slice(z * WIDE, (z + 1) * WIDE).reduce((a, b) => a + b, 0)), top = M.argmax(v), rest = v.reduce((a, b) => a + b, 0) - v[top];
             fig.hot(top * WIDE, (top + 1) * WIDE);
+            if (tally.n < SHEETS) return ctx.result(k === top && "予想どおり、", `いちばんよく読めているのは${ZONE[top]}の${WIDE}行です。残りの紙も、いま測っています。`); // 割合は、測り終えてから言う (途中の数字は、あとで変わる)
             const part = (hit, rows) => h("b", fmt.pct(hit / (rows * tally.n), 0)), best = `いちばんよく読めたのは${ZONE[top]}の${WIDE}行で、`;
             if (k === top) ctx.result("予想どおり、" + best, part(v[top], WIDE), `です。ほかの${ROWS - WIDE}行は`, part(rest, ROWS - WIDE), "でした。");
             else ctx.result(`${ZONE[k]}の${WIDE}行は`, part(v[k], WIDE), `だけです。${best}`, part(v[top], WIDE), "でした。");
           };
-          /** 測り終えるのを待つ。計算の遅い端末では、4秒たったら、10枚分以上の結果で先に伝える */
+          /** 測り終えるのを待つ。計算の遅い端末では、4秒たったら、5枚分以上の結果で、どこが読めているかだけを先に伝える (この紙の並びでは、1枚目からあとの順位は変わらない) */
           const enough = async (alive) => {
-            for (const t0 = performance.now(); tally.n < SHEETS && !(tally.n >= 10 && performance.now() - t0 > 4000); ) { await M.sleep(80); if (!alive()) return false; }
+            for (const t0 = performance.now(); tally.n < SHEETS && !(tally.n >= 5 && performance.now() - t0 > 4000); ) { await M.sleep(80); if (!alive()) return false; }
             return true;
           };
           const reveal = async (k) => {

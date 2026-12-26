@@ -155,7 +155,7 @@ button.chip:hover { border-color: var(--ai); }
 .chip.active { border-color: var(--ai); box-shadow: inset 0 0 0 2px var(--ai); }
 .chip.fresh { border-color: var(--shu); box-shadow: inset 0 -3px 0 var(--shu); }
 .chip.active.fresh { border-color: var(--ai); box-shadow: inset 0 0 0 2px var(--ai), inset 0 -6px 0 var(--shu); }
-.chip.off { opacity: .4; }
+.chip.off { opacity: .65; } /* 字と地の明るさの差が4.5倍を下回らない薄さ */
 .chip.deep { color: var(--deep); }
 .chip-sub { font: 400 14px/1.3 var(--mono); color: var(--ink2); }
 .chip[style*='--w'] .chip-sub, .chip.mark[style*='--w'] { color: var(--ink); }
@@ -209,10 +209,12 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 
 /* ---------------------------------------------------------------- Claudeに質問する引き出し */
 
-.drawer { position: fixed; z-index: 45; right: 0; top: 0; bottom: 0; width: min(460px, 100vw); background: var(--panel); border-left: 1.5px solid var(--ai); display: grid; grid-template-rows: auto 1fr auto; box-shadow: -14px 0 40px rgb(0 0 0 / .14); }
+.drawer { position: fixed; z-index: 45; right: 0; top: 0; bottom: 0; width: min(460px, 100vw); background: var(--panel); border-left: 1.5px solid var(--ai); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; box-shadow: -14px 0 40px rgb(0 0 0 / .14); }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 20px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { font-size: 20px; }
-.talk { overflow-y: auto; padding: 18px 20px; display: grid; gap: 16px; align-content: start; }
+.drawer-here { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 10px 20px 0; padding-left: 10px; border-left: 3px solid var(--line); font-size: 14.5px; line-height: 1.6; color: var(--ink2); }
+.drawer-here:empty { display: none; }
+.talk { grid-row: 3; overflow-y: auto; padding: 18px 20px; display: grid; gap: 16px; align-content: start; }
 .talk .me { justify-self: end; max-width: 88%; background: var(--ai-wash); padding: 10px 14px; border-radius: 4px; white-space: pre-wrap; }
 .talk .it { white-space: pre-wrap; line-height: 1.85; }
 .talk .it.wait { color: var(--ink2); }
@@ -220,7 +222,7 @@ mark { background: none; color: inherit; font-weight: 700; text-decoration: unde
 .drawer-quick button { min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--ai); border-radius: 22px; background: none; color: var(--ai); font: 600 16px/1.3 var(--head); }
 .drawer-quick button:hover:not(:disabled) { background: var(--ai-wash); }
 .drawer-quick button:disabled { opacity: .45; }
-.drawer form { padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.drawer form { grid-row: 4; padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); display: grid; gap: 10px; }
 
 @media (max-width: 420px) { body { font-size: 16.5px; } .btn { padding-inline: .95em; } .stat strong { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }

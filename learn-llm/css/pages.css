@@ -9,6 +9,7 @@
 .hm-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 6px; }
 .hm-hero h1 { font: 600 clamp(31px, 8.6vw, 40px)/1.32 var(--head); letter-spacing: 0; }
 .hm-hero h1 span { display: inline-block; }
+@media (min-width: 700px) and (max-width: 899px) { .hm-hero h1 { font-size: 36px; } } /* 1行に収めて、はじめのボタンを1画面目に入れる */
 .hm-lead { color: var(--ink2); font-size: var(--fs-note); line-height: 1.6; }
 .hm-stage { min-width: 0; }
 .hm-stage .stage-sheet { padding: 12px 10px 10px; }
@@ -310,11 +311,13 @@ a.road-line:hover > b { color: var(--ai); }
 .menu-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 14px 0; border-top: 1.4px dashed var(--pencil2); }
 .menu-row h2 { font-size: var(--fs-lead); }
 .menu-row .note { font-size: var(--fs-tick); }
+.menu-none { color: var(--ink2); font-size: var(--fs-note); }
 .rev { display: grid; gap: 8px; margin: 0 0 16px; }
 .rev-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, 1.4vw, 16px); max-width: 620px; }
 .rev-box { position: relative; display: grid; grid-template-rows: 74px auto auto; justify-items: center; font: 400 var(--fs-tick)/1.4 var(--text); color: var(--ink2); }
 .rev-box b { font: 600 var(--fs-lead)/1.4 var(--head); color: var(--ink); }
-.rev-cards { width: 100%; display: flex; flex-direction: column-reverse; justify-content: start; gap: 2px; padding: 4px; border: 1.8px solid var(--pencil); border-top: 0; border-radius: 0 0 6px 8px; background: var(--sheet); }
+.rev-name { font-size: var(--fs-tick); line-height: 1.5; color: var(--ink2); }
+.rev-cards { width: 100%; display: flex; flex-direction: column-reverse; justify-content: flex-start; gap: 2px; padding: 4px; border: 1.8px solid var(--pencil); border-top: 0; border-radius: 0 0 6px 8px; background: var(--sheet); }
 .rev-cards i { flex: none; height: 5px; border-radius: 2px; background: var(--shu); }
 .rev-box + .rev-box::before { content: ""; position: absolute; left: calc(clamp(5px, 1.4vw, 16px) / -2 - 4px); top: 32px; width: 8px; height: 8px; border: solid var(--pencil); border-width: 1.8px 1.8px 0 0; transform: rotate(45deg); z-index: 1; }
 .rev figcaption { font-size: var(--fs-tick); color: var(--ink2); }
@@ -354,7 +357,9 @@ a.road-line:hover > b { color: var(--ai); }
 .see-one { display: inline-block; }
 @media (min-width: 760px) { .words > div { grid-template-columns: minmax(0, 15em) minmax(0, 1fr); } }
 
-.rec-day { display: block; font-size: var(--fs-tick); color: var(--ink2); }
+.rec-go { display: grid; align-content: center; min-height: 48px; color: inherit; text-decoration: none; }
+.rec-go span:first-child { color: var(--ai); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.rec-day { font-size: var(--fs-tick); color: var(--ink2); }
 .page .stats { display: flex; flex-wrap: wrap; gap: 8px 34px; }
 
 /* 実験台: 渡す → 豆LLM → 返る の1枚の図。広い画面では、左が渡す側、右が返る側 */
