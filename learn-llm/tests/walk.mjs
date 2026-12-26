@@ -37,6 +37,7 @@ const measure = () => {
 const swipe = async () => {
   const main = document.querySelector(".deck-main"), b = document.querySelector(".stage-body").getBoundingClientRect(), bad = [];
   const now = () => [[...main.querySelectorAll("input, [aria-valuetext]")].map((e) => (e.value ?? "") + "/" + (e.getAttribute("aria-valuetext") || "")), [...main.querySelectorAll("[data-goal]")].map((e) => e.className), main.querySelector(".card-result")?.textContent || ""].join("|");
+  for (let i = 0, last = ""; i < 6; ) { await Mame.sleep(150); const x = now(); i = x === last ? i + 1 : 0; last = x; } // その場の計算が続いているあいだは、触れなくても値が変わる
   for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.25, 0.6]) {
     const x = b.left + b.width * fx, y = b.top + Math.min(b.height, innerHeight - b.top) * fy, e = document.elementFromPoint(x, y);
     if (!e?.closest(".stage-body")) continue;
@@ -46,7 +47,7 @@ const swipe = async () => {
     const was = now(), send = (type, dy) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y - dy }));
     send("pointerdown", 0); for (const dy of [8, 20, 40]) send("pointermove", dy); send("pointercancel", 40);
     await Mame.sleep(20);
-    if (now() !== was) bad.push(`${Math.round(fx * 100)}%, ${Math.round(fy * 100)}%`);
+    if (now() !== was) bad.push(`${Math.round(fx * 100)}%, ${Math.round(fy * 100)}%。「${now().split("|").filter((x, i) => x !== was.split("|")[i]).join(" ").slice(0, 60)}」になる`);
   }
   return bad;
 };
@@ -93,7 +94,7 @@ async function walk(id, size, only) {
         await p.waitForTimeout(500);
         if ((await look("予想のあと")).locked) say("予想を選んでも、次へ進めない");
       }
-      if (c.kind === "touch" && size[0] === 390) for (const x of await p.evaluate(swipe)) { say(`指で画面を縦に送ろうとしただけで、図の値が変わる (図の ${x} の所)`); break; }
+      if (c.kind === "touch" && size[0] === 390) for (const x of await p.evaluate(swipe)) { say(`指で画面を縦に送ろうとしただけで、図の値が変わる (図の ${x})`); break; }
       for (const g of c.goals) {
         const t = {
           page: p, wait: (ms) => p.waitForTimeout(ms), until: (q, ms = 12000) => p.waitForSelector(q, { timeout: ms }),

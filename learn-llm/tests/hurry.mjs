@@ -25,6 +25,7 @@ const snap = () => {
     const tag = e.tagName.toLowerCase(), name = tag + "." + (e.getAttribute("class") || "").trim().split(/\s+/).sort().join(".");
     parts.add(name);
     if (blink.some((x) => x.contains(e))) { out.push(name + " | " + text); continue; }
+    if (/^約?[\d.,]+(ミリ)?秒$/.test(text)) { out.push(name + " | " + text.replace(/[\d.,]+(ミリ)?秒/, "測った時間")); continue; } // その場で測る計算の時間は、開くたびに変わる
     out.push([tag, text, n(b.x - a.x), n(b.y - a.y), n(b.width), n(b.height), (+c.opacity).toFixed(1), svg ? c.fill.replace(/"[^"]*"/, "") + c.stroke : c.color + c.backgroundColor + c.borderTopColor, e.value ?? "", e.getAttribute("aria-pressed") ?? ""].join(" | "));
   }
   return { fig: out.join("\n"), parts: [...parts].sort().join("\n"), result: document.querySelector(".card-result")?.innerText.trim() || "" };

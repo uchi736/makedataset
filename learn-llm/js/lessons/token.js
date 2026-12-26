@@ -721,12 +721,9 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
             spots.forEach((x, k) => { if (x.r !== r) return; const d = Math.abs(e.clientX - x.R.getBoundingClientRect().left); if (d < gap) { gap = d; best = k; } });
             return best;
           };
-          let down = false;
-          const live = () => ctx.at === 2;
-          page.addEventListener("pointerdown", (e) => { if (!live()) return; down = true; point(near(e)); });
-          page.addEventListener("pointermove", (e) => { if (live() && (down || e.pointerType === "mouse")) { const k = near(e); if (k !== at) point(k); } });
-          page.addEventListener("pointerup", (e) => { if (!live() || !down) return; down = false; choose(near(e)); });
-          page.addEventListener("pointercancel", () => (down = false));
+          const live = () => ctx.at === 2, byFinger = (e) => { const k = near(e); if (k !== at) point(k); };
+          const finger = F.drag(page, byFinger, { can: live, end: (e) => { if (e.type === "pointerup" && live()) choose(near(e)); } });
+          page.addEventListener("pointermove", (e) => { if (live() && e.pointerType === "mouse" && !e.buttons) byFinger(e); });
           page.addEventListener("keydown", (e) => {
             if (!live()) return;
             const n = spots.length, r = spots[at]?.r ?? 0, row = (d) => { const to = spots.findIndex((x) => x.r === r + d); return to < 0 ? at : to; };
@@ -756,7 +753,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
           return {
             el: h("div", el, tree),
             to(i) {
-              me++; down = false; at = -1;
+              me++; finger.stop(); at = -1;
               el.hidden = i === 3; tree.hidden = i !== 3; shelf.hidden = i !== 2;
               page.classList.toggle("touch", i === 2); page.setAttribute("tabindex", i === 2 ? 0 : -1);
               page.setAttribute("role", i === 2 ? "slider" : "img"); page.setAttribute("aria-label", i === 2 ? "お話の本文。左右の矢印キーで組を選び、エンターキーで決める" : `お話の本文。${STORY.join("")}`);
