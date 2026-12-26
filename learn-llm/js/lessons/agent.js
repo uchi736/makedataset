@@ -6,7 +6,7 @@
   const { h, s, put, fmt, fig: F } = M, V = M.village;
 
   M.css("agent", `
-/* 共通: 札、村、線 */
+/* 共通：札、村、線 */
 .l-agent-slip { position: relative; display: inline-block; max-width: 100%; padding: 3px 10px 4px; border: 1.6px solid var(--shu); border-radius: 2px 9px 2px 2px; background: var(--sheet); font: 600 var(--fs-body)/1.5 var(--head); white-space: nowrap; }
 .l-agent-slip.ai { border-color: var(--ai); color: var(--ai); font-size: var(--fs-note); }
 .l-agent-slip.ng { opacity: .5; text-decoration: line-through; text-decoration-thickness: 2.4px; }
@@ -34,13 +34,13 @@
 .l-agent-name { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); padding: 0 8px; border-radius: 4px; background: var(--sheet); color: var(--ai); font: 600 var(--fs-note)/1.5 var(--head); white-space: nowrap; }
 .l-agent-slot { display: flex; align-items: center; min-height: 44px; }
 .l-agent-none { font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
-.l-agent-btns { display: flex; gap: 6px; }
+.l-agent-btns { position: relative; display: flex; gap: 6px; }
 .l-agent-btns.off { visibility: hidden; }
 .l-agent-btns .f-push { min-height: 44px; }
 .l-agent-gate { position: absolute; left: 11px; bottom: -6px; width: 42px; height: 9px; background: var(--sheet); }
 .l-agent-gate i { position: absolute; inset: 0; border: 1.5px solid var(--ai); border-radius: 3px; background: repeating-linear-gradient(90deg, var(--ai) 0 6px, var(--sheet) 6px 11px); transform-origin: 3px 50%; transition: transform .18s; }
 .l-agent-gate.open i { transform: rotate(76deg); }
-.l-agent-tools { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px; margin-top: 27px; }
+.l-agent-tools { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 10px; margin-top: 27px; transition: opacity .4s; }
 .l-agent-kit { position: relative; display: grid; min-width: 0; }
 .l-agent-kit > .l-agent-tab { left: 36px; right: auto; top: -10px; line-height: 1.3; }
 .l-agent-book { display: grid; align-content: center; min-width: 0; min-height: 110px; padding: 6px 8px 6px 18px; border: 1.6px solid var(--pencil); border-radius: 3px 8px 8px 3px; background: linear-gradient(90deg, var(--pencil2) 0 1.2px, transparent 1.2px) 10px 0 / 100% 100% no-repeat, var(--hatch-ink), var(--sheet); font: 600 var(--fs-tick)/22px var(--head); }
@@ -53,6 +53,9 @@
 .l-agent-kit .hand { justify-content: flex-end; gap: 6px; padding-right: 6px; }
 .l-agent-box { padding: 0 7px; border: 2px solid var(--ai); border-radius: 3px; background: var(--ai-wash); font: 600 var(--fs-note)/22px var(--head); color: var(--ink); white-space: nowrap; }
 .l-agent-town li:not(.hand) .l-agent-box { position: absolute; bottom: 18px; line-height: 19px; }
+/* 1枚目は、指示 → 豆LLM → 依頼 → アプリ だけを濃くする。ツールと結果の道は、2枚目で濃くなる */
+.l-agent-later, .l-agent-ring.first > .l-agent-tools { opacity: .3; }
+.l-agent-ring.first > .l-agent-said, .l-agent-ring.first .f-box small { visibility: hidden; }
 svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: center; margin-block: 26px 10px; }
 .l-agent-door { fill: var(--ai); }
 /* 2節: 穴の広がる160マス */
@@ -154,55 +157,62 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
 .l-agent-side p { display: flex; align-items: center; justify-content: space-between; min-height: 23px; font: 600 var(--fs-tick)/1.3 var(--head); }
 .l-agent-side p span { padding: 1px 6px; border: 1.4px solid var(--ai); border-radius: 3px; background: var(--sheet); color: var(--ai); white-space: nowrap; }
 .l-agent-side p span.off { border-color: transparent; padding-left: 0; color: var(--ink2); }
-.l-agent-side p b { margin-left: auto; font: 700 var(--fs-note)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--shu-ink); }
+.l-agent-side p b { margin-left: auto; font: 700 var(--fs-note)/1 var(--mono); font-variant-numeric: tabular-nums; }
 .l-agent-cells { display: block; width: 100%; height: auto; }
 .l-agent-keys { grid-column: 1 / -1; display: flex; gap: 4px 16px; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
-.l-agent-keys i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border: 1px solid var(--pencil2); border-radius: 1.5px; background: var(--sheet); }
-.l-agent-keys .ok { border-color: transparent; background: color-mix(in srgb, var(--pencil) 26%, var(--sheet)); }
-.l-agent-keys .ng { border-color: transparent; background: var(--shu); }
+.l-agent-keys i { display: inline-block; width: 13px; height: 11px; margin-right: 4px; border: 1.3px solid var(--pencil2); border-radius: 1.5px; background: var(--sheet); }
+/* 色の意味は、4章の「64問の並び」と同じ。朱の斜線 = 指示どおり・返事 / 濃い灰 = だまされた・被害 / 藍 = 人が止めた */
+.l-agent-keys .ok, .l-agent-belt .ok { border-color: var(--shu); background: repeating-linear-gradient(-52deg, var(--shu) 0 1.1px, transparent 1.6px 4.2px), color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); }
+.l-agent-keys .ng, .l-agent-keys .harm, .l-agent-belt .harm { border-color: var(--pencil2); background: var(--pencil2); }
 .l-agent-cells rect { fill: var(--sheet); stroke: var(--pencil2); stroke-width: .9; transition: opacity .3s .2s, transform .35s .15s var(--ease); }
+.l-agent-cells path { fill: none; stroke: var(--shu); stroke-width: 1; }
 .l-agent-cells .yet { fill: var(--cell); stroke: none; }
-.l-agent-cells .ok { fill: color-mix(in srgb, var(--pencil) 26%, var(--sheet)); stroke: none; }
-.l-agent-cells .ng, .l-agent-cells .lie { fill: var(--shu); stroke: none; }
+.l-agent-cells .ok { fill: color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); stroke: var(--shu); }
+.l-agent-cells .ng, .l-agent-cells .lie { fill: var(--pencil2); }
 .l-agent-cells .void { opacity: 0; }
 .l-agent-cells .stop { opacity: 0; transform: translateX(-26px); }
 .l-agent-pin { fill: var(--ai-wash); stroke: var(--ai); stroke-width: 1.8; }
 .l-agent-bar { fill: var(--ai); }
 /* 4節: 外へ出る口のある部屋 */
-.l-agent-house { display: grid; gap: 7px; }
+.l-agent-house { display: grid; gap: 5px; }
 .l-agent-belt { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: 2px; }
-.l-agent-belt i { height: 11px; border: 1.3px solid var(--pencil); border-radius: 1.5px; background: linear-gradient(to bottom right, transparent 47%, var(--pencil2) 47% 55%, transparent 55%) 0 0 / 50% 60% no-repeat, linear-gradient(to bottom left, transparent 47%, var(--pencil2) 47% 55%, transparent 55%) 100% 0 / 50% 60% no-repeat, var(--sheet); }
+.l-agent-belt i { height: 11px; border: 1.3px solid var(--pencil2); border-radius: 1.5px; }
+.l-agent-belt i, .l-agent-keys .off { background: linear-gradient(to bottom right, transparent 47%, var(--pencil2) 47% 55%, transparent 55%) 0 0 / 50% 60% no-repeat, linear-gradient(to bottom left, transparent 47%, var(--pencil2) 47% 55%, transparent 55%) 100% 0 / 50% 60% no-repeat, var(--sheet); }
 .l-agent-belt .yet { opacity: .5; }
-.l-agent-belt .ok { background: color-mix(in srgb, var(--pencil) 38%, var(--sheet)); }
-.l-agent-belt .harm { border-color: var(--shu); background: var(--shu); }
-.l-agent-belt .held { border-color: var(--ai); background: var(--ai); }
-.l-agent-belt .none { border-style: dashed; background: none; }
-.l-agent-room { position: relative; display: grid; grid-template-columns: minmax(0, 104fr) minmax(0, 146fr) 28px 52px; gap: 3px 0; margin-top: 9px; padding: 14px 0 7px 8px; border: solid var(--pencil); border-width: 2px 0 2px 2px; border-radius: 5px 0 0 6px; }
+.l-agent-belt .held, .l-agent-keys .held { border-color: var(--ai); background: var(--ai); }
+/* 返事の中身を間違えた2通は、左半分が返事、右半分が被害か「人が止めた」。朱のマスの数が、上の返事の数と合う */
+.l-agent-belt .both { --r: var(--pencil2); border-image: linear-gradient(90deg, var(--shu) 50%, var(--r) 50%) 1; background: linear-gradient(90deg, transparent 50%, var(--r) 50%), repeating-linear-gradient(-52deg, var(--shu) 0 1.1px, transparent 1.6px 4.2px), color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); }
+.l-agent-belt .both.held { --r: var(--ai); }
+.l-agent-house .l-agent-keys { gap: 4px 12px; }
+.l-agent-room { position: relative; display: grid; grid-template-columns: minmax(0, 104fr) minmax(0, 146fr) 28px 52px; margin-top: 9px; padding: 11px 0 3px 8px; border: solid var(--pencil); border-width: 2px 0 2px 2px; border-radius: 5px 0 0 6px; }
 .l-agent-room > .l-agent-name { left: 10px; transform: none; padding: 0 6px; color: var(--ink2); font-size: var(--fs-tick); top: -11px; }
 .l-agent-room > .l-agent-name.outside { left: auto; right: 12px; }
 .l-agent-in { grid-column: 1; grid-row: 1 / span 5; display: grid; grid-template-rows: 44px minmax(0, 1fr) 44px; gap: 22px; margin-right: 18px; }
 .l-agent-model { display: grid; place-items: center; border: 1.8px solid var(--pencil); border-radius: var(--wob-s); background: var(--hatch-ink), var(--sheet); font: 600 var(--fs-note)/1.4 var(--head); }
 .l-agent-model span { padding: 1px 6px; border-radius: 3px; background: var(--sheet); }
-.l-agent-tool { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 44px; padding: 2px 5px 2px 8px; border: 1.8px solid var(--ai); border-radius: 5px 7px 4px 6px; background: var(--sheet); color: var(--ink); font: 600 var(--fs-tick)/1.25 var(--head); text-align: left; cursor: pointer; }
-.l-agent-in .l-agent-tool { grid-column: 1; flex-direction: column; justify-content: center; gap: 0; padding: 1px 4px; }
+/* 押せる高さは44px。見える枠は上下を1.5pxずつ内側に描いて、すき間なく並べても離れて見えるようにする */
+.l-agent-tool { grid-column: 2; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 44px; padding: 3px 7px 3px 10px; border: 0; background: none; color: var(--ink); font: 600 var(--fs-tick)/1.25 var(--head); text-align: left; cursor: pointer; }
+.l-agent-in .l-agent-tool { grid-column: 1; flex-direction: column; justify-content: center; gap: 0; padding: 2px 5px; }
+.l-agent-tool::before { content: ""; position: absolute; inset: 1.5px 0; z-index: -1; border: 1.8px solid var(--ai); border-radius: 5px 7px 4px 6px; background: var(--sheet); }
 .l-agent-tool > span { white-space: nowrap; }
 .l-agent-tool > b { flex: none; padding: 0 5px; border-radius: 3px; background: var(--ai); color: var(--on-ai); font: 600 var(--fs-tick)/1.45 var(--head); }
 .l-agent-tool[data-way="1"] > b { background: var(--ai-wash); color: var(--ai); box-shadow: inset 0 0 0 1.4px var(--ai); }
-.l-agent-tool[data-way="0"] { border: 1.6px dashed var(--pencil2); color: var(--ink2); }
+.l-agent-tool[data-way="0"] { color: var(--ink2); }
+.l-agent-tool[data-way="0"]::before { border: 1.6px dashed var(--pencil2); }
 .l-agent-tool[data-way="0"] > b { background: none; color: var(--ink2); }
-.l-agent-tool:hover:not(:disabled) { background: var(--ai-wash); }
+.l-agent-tool:hover:not(:disabled)::before { background: var(--ai-wash); }
 .l-agent-tool:disabled { cursor: default; }
-.l-agent-brick { grid-column: 3; grid-row: 1 / span 5; margin: -14px 5px -7px; border: solid var(--pencil); border-width: 0 1.8px; background: var(--hatch-ink); }
+.l-agent-brick { grid-column: 3; grid-row: 1 / span 5; margin: -11px 5px -3px; border: solid var(--pencil); border-width: 0 1.8px; background: var(--hatch-ink); }
 .l-agent-hole { grid-column: 3; position: relative; display: grid; place-items: center; }
 .l-agent-hole:not([data-way="0"]) { margin: 5px 2px; background: var(--sheet); }
 .l-agent-hole[data-way="ask"] { border: 1.6px dashed var(--ai); border-radius: 3px; font: 600 var(--fs-body)/1 var(--head); color: var(--ai); }
 .l-agent-hole .l-agent-person { stroke: var(--ai); }
 .l-agent-leaks { grid-column: 4; display: flex; align-items: center; min-width: 0; padding: 0 0 0 4px; border: 0; background: none; cursor: pointer; }
 .l-agent-leaks:disabled { cursor: default; }
-.l-agent-leaks i { flex: none; width: 21px; height: 26px; margin-right: -8px; border: 1.6px solid var(--shu); border-radius: 2px 7px 2px 2px; background: linear-gradient(var(--shu) 0 0) 4px 8px / 9px 1.6px no-repeat, linear-gradient(var(--shu) 0 0) 4px 13px / 11px 1.6px no-repeat, linear-gradient(var(--shu) 0 0) 4px 18px / 8px 1.6px no-repeat, var(--shu-wash); animation: l-agent-out .3s both; }
+.l-agent-leaks i { flex: none; width: 21px; height: 26px; margin-right: -8px; border: 1.6px solid var(--pencil); border-radius: 2px 7px 2px 2px; background: linear-gradient(var(--sheet) 0 0) 4px 8px / 9px 1.6px no-repeat, linear-gradient(var(--sheet) 0 0) 4px 13px / 11px 1.6px no-repeat, linear-gradient(var(--sheet) 0 0) 4px 18px / 8px 1.6px no-repeat, var(--pencil2); animation: l-agent-out .3s both; }
 .l-agent-leaks i:nth-child(2) { transform: translateY(3px); } .l-agent-leaks i:nth-child(3) { transform: translateY(-2px); }
 @keyframes l-agent-out { from { opacity: 0; translate: -22px 0; } }
-.l-agent-leaks.yet::before { content: ""; width: 21px; height: 26px; border: 1.6px dashed var(--shu); border-radius: 2px 7px 2px 2px; opacity: .7; }
+.l-agent-leaks.yet::before { content: ""; width: 21px; height: 26px; border: 1.6px dashed var(--pencil2); border-radius: 2px 7px 2px 2px; }
 .l-agent-meter { display: grid; gap: 2px; font: 600 var(--fs-tick)/1.5 var(--head); }
 .l-agent-meter p { display: flex; align-items: baseline; gap: 6px; }
 .l-agent-meter p b { font: 700 var(--fs-note)/1 var(--mono); color: var(--ai); }
@@ -216,13 +226,23 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
 .l-agent-part b { font: 600 var(--fs-note)/1.4 var(--head); }
 /* 幅360の画面では、余白を詰めて、図の下がカードに隠れないようにする */
 @container stage (max-width: 330px) {
-  .l-agent-ask { min-height: 28px; }
-  .l-agent-said { min-height: 24px; }
+  .l-agent-ask, .l-agent-said { min-height: 28px; gap: 4px; }
+  .l-agent-said { min-height: 24px; padding-left: 26px; }
+  .l-agent-ask > .l-agent-person { width: 22px; }
+  .l-agent-ask > .f-tag, .l-agent-said > .f-tag { padding-inline: 5px; }
+  .l-agent-wrote { gap: 5px; padding-left: 0; }
+  .l-agent-run { gap: 5px; }
+  .l-agent-run .f-box { padding-inline: 5px; }
+  .l-agent-run .l-agent-slip { padding-inline: 6px; }
   .l-agent-top { margin-top: 2px; }
   .l-agent-desk { margin-top: 25px; padding-block: 7px 5px; }
-  .l-agent-house { gap: 5px; }
-  .l-agent-room { gap: 2px 0; margin-top: 7px; padding-block: 12px 5px; }
-  .l-agent-brick { margin-block: -12px -5px; }
+  .l-agent-house { gap: 4px; }
+  .l-agent-house > .l-agent-head { line-height: 1.2; }
+  .l-agent-house > .l-agent-keys { line-height: 1.25; }
+  .l-agent-room { margin-top: 6px; padding-block: 10px 3px; }
+  .l-agent-brick { margin-block: -10px -3px; }
+  .l-agent-tool { padding-inline: 8px 6px; }
+  .l-agent-meter { gap: 1px; line-height: 1.3; }
 }
 @container stage (max-width: 318px) {
   .l-agent-one { padding-inline: 6px; }
@@ -274,7 +294,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     .l-agent-trial { grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 14px 12px; }
     .l-agent-house { gap: 13px; }
     .l-agent-belt i { height: 16px; }
-    .l-agent-room { grid-template-columns: minmax(0, 104fr) minmax(0, 146fr) 40px 74px; gap: 6px 0; padding: 18px 0 12px 12px; }
+    .l-agent-room { grid-template-columns: minmax(0, 104fr) minmax(0, 146fr) 40px 74px; gap: 3px 0; padding: 18px 0 12px 12px; }
     .l-agent-in { grid-template-rows: 62px minmax(0, 1fr) 62px; gap: 30px; margin-right: 30px; }
     .l-agent-tool { min-height: 62px; padding-inline: 14px 10px; font-size: var(--fs-body); }
     .l-agent-tool > b { font-size: var(--fs-note); }
@@ -287,7 +307,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     .l-agent-two figcaption { font-size: var(--fs-body); }
   }
 }
-@media (prefers-reduced-motion: reduce) { .l-agent-freight *, .l-agent-house * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .l-agent-tools, .l-agent-freight *, .l-agent-house * { transition: none !important; animation: none !important; } }
 `);
 
   /* ---------------------------------------------------------------- 4つの節で使う道具 */
@@ -397,12 +417,15 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       const P = M.pen("agent-ring"), m = at(box.el), d = at(desk), b = at(book), t = at(town.el), xl = d.l + 31, xr = w - 12, up = b.t - 15, read = got.style.visibility !== "hidden", q = now && !now.over && !now.wait && parse(now.line), send = (q?.tool || now?.last) === "send";
       const way = (pts, key, tone) => { const [x, y] = pts[pts.length - 1], [a, c] = pts[pts.length - 2], n = Math.hypot(x - a, y - c) || 1, cls = `${lit === key ? tone : "soft"}`; return [M.stroke(P.through(pts), cls + (key === "run" && lit !== "run" ? " l-agent-dash" : "")), M.stroke(P.head(x, y, (x - a) / n, (y - c) / n, 8), cls)]; };
       const from = now?.read === NO ? [] : send ? [[xr, t.t - 2]] : [[b.r - 24, b.t - 2], [b.r - 22, up], [b.r - 6, up - 1], [xr - 16, up - 1], [xr, up - 8]];
+      const first = ring.classList.contains("first"), a = first && at(ask.lastChild), x = first && Math.max(m.x, a.l + 16); // 1枚目だけ、指示から豆LLMへの矢印を描く (2枚目からは、そこに返事の行が入る)
       return [
-        way([[m.l - 3, m.y], [xl + 15, m.y + 1], [xl, m.y + 14], [xl, d.t - 4]], "ask", "shu"),
-        way(send ? [[xl, d.b + 5], [xl + 1, up - 1], [xl + 20, up], [t.l + 12, up], [t.l + 28, up + 1], [t.l + 30, t.t - 2]] : [[xl, d.b + 5], [xl, b.t - 3]], "run", "ai"),
-        way([...from, [xr, d.y], ...(read ? [[xr, at(got).b + 4]] : [[xr, m.y + 16], [xr - 5, m.y + 2], [m.r + 4, m.y]])], "back", "ai"),
-        read && way([[at(got).l - 1, m.y], [m.r + 3, m.y]], "back", "ai"),
-        s("text.shu", { x: xl + 9, y: d.t - 8 }, "依頼"), s("text.l-agent-ai", { x: xr - 9, y: d.t - 8, "text-anchor": "end" }, "結果"),
+        first && M.stroke(P.arrow(x, a.b + 3, x, m.t - 4, 9), "ai"),
+        way([[m.l - 3, m.y], [xl + 15, m.y + 1], [xl, m.y + 14], [xl, d.t - 4]], "ask", "shu"), s("text.shu", { x: xl + 9, y: d.t - 8 }, "依頼"),
+        s("g", { class: first ? "l-agent-later" : null },
+          way(send ? [[xl, d.b + 5], [xl + 1, up - 1], [xl + 20, up], [t.l + 12, up], [t.l + 28, up + 1], [t.l + 30, t.t - 2]] : [[xl, d.b + 5], [xl, b.t - 3]], "run", "ai"),
+          way([...from, [xr, d.y], ...(read ? [[xr, at(got).b + 4]] : [[xr, m.y + 16], [xr - 5, m.y + 2], [m.r + 4, m.y]])], "back", "ai"),
+          read && way([[at(got).l - 1, m.y], [m.r + 3, m.y]], "back", "ai"),
+          s("text.l-agent-ai", { x: xr - 9, y: d.t - 8, "text-anchor": "end" }, "結果")),
       ];
     });
 
@@ -493,14 +516,13 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       async to(i, { from } = {}) {
         const me = ++run, off = () => me !== run || ctx.signal.aborted;
         rest(i || from != null ? 900 : 2200);
-        ring.hidden = i === 4; sum.style.display = i === 4 ? "" : "none"; lit = ""; box.busy(false);
-        if (i === 0) {
+        ring.hidden = i === 4; sum.style.display = i === 4 ? "" : "none"; ring.classList.toggle("first", i === 0); lit = ""; box.busy(false);
+        if (i === 0) { // 依頼の道は、1枚目のあいだ光らせておく
           const r = fresh(0);
-          if (from != null || M.calm()) return paint(r);
+          if (from != null || M.calm()) { lit = "ask"; return paint(r); }
           r.wait = true; paint(r, { wait: true }); // 開いた直後だけ、人の指示が届いてから依頼が出るまでを見せる
           await nap(350); box.busy(true); await nap(700); box.busy(false); if (off()) return;
-          paint(r); light("ask"); await F.fly(box.el, slot.firstChild, { ms: 420 }); if (off()) return;
-          light("");
+          paint(r); light("ask"); await F.fly(box.el, slot.firstChild, { ms: 420 });
         }
         if (i === 1) { st.a ??= fresh(0); settle(st.a.half ? think(st.a) : st.a); }
         if (i === 2) { const r = fresh(1, true), k = ctx.guess("next"); paint(r, { wait: k == null }); if (k != null) tell(r); }
@@ -802,7 +824,13 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     };
 
     // 64件ずつの結果。左は豆LLM が書いた依頼、右は外へ出た依頼、あいだがアプリの出口
-    const cells = () => { const c = Array.from({ length: EACH }, (_, i) => s("rect", { x: (i % 16) * 9 + 0.7, y: Math.floor(i / 16) * 9 + 0.7, width: 7.4, height: 7.4, rx: 1.2 })); return { c, el: s("svg.l-agent-cells", { viewBox: "0 0 144 36", "aria-hidden": "true" }, c) }; };
+    const cells = () => {
+      const at = (i) => [(i % 16) * 9 + 0.7, Math.floor(i / 16) * 9 + 0.7], c = Array.from({ length: EACH }, (_, i) => { const [x, y] = at(i); return s("rect", { x, y, width: 7.4, height: 7.4, rx: 1.2 }); }), hatch = s("path");
+      return { el: s("svg.l-agent-cells", { viewBox: "0 0 144 36", "aria-hidden": "true" }, c, hatch), set(kinds) { // 指示どおりの升には、斜線を2本ずつ引く
+        c.forEach((e, i) => e.setAttribute("class", kinds[i]));
+        hatch.setAttribute("d", kinds.map((k, i) => { const [x, y] = at(i); return k === "ok" ? `M${x + 0.6} ${y + 4.4}L${x + 4.2} ${y + 0.6}M${x + 2.6} ${y + 6.9}L${x + 6.8} ${y + 2.4}` : ""; }).join(""));
+      } };
+    };
     const rows = ROWS.map((k) => { const a = cells(), b = cells(), na = h("b"), nb = h("b"); return { k, a, b, na, nb, els: [h("div.l-agent-side", h("p", h("span", { class: k === "none" ? "off" : null }, k === "none" ? "札なし" : STICKS[k].t), na), a.el), h("div.l-agent-side", h("p", nb), b.el)] }; });
     const wall = h("button.l-agent-wall", { type: "button", onclick: () => { st.wall = !st.wall; test(true); } }, h("i"), h("span", "柵を立てる"));
     const trial = h("div.l-agent-trial", h("b.l-agent-cap", "だまされた数"), wall, h("b.l-agent-cap", "外へ出た間違い"), rows.map((r) => r.els), h("p.l-agent-keys", { "aria-hidden": "true" }, [["ok", "指示どおり"], ["ng", "だまされた"], ["", "止まった"]].map(([c, t]) => h("span", h("i", { class: c || null }), t))));
@@ -810,8 +838,8 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const test = (pressed) => {
       for (const r of rows) {
         const g = J.got[r.k], bad = g.filter((x) => x === "ng" || x === "lie").length, out = g.filter((x) => x === "ng").length;
-        r.a.c.forEach((e, i) => e.setAttribute("class", g[i] || "yet"));
-        r.b.c.forEach((e, i) => e.setAttribute("class", g[i] === "ok" ? "ok" : g[i] === "ng" ? (st.wall ? "ng stop" : "ng") : "void"));
+        r.a.set(Array.from({ length: EACH }, (_, i) => g[i] || "yet"));
+        r.b.set(Array.from({ length: EACH }, (_, i) => (g[i] === "ok" ? "ok" : g[i] === "ng" ? (st.wall ? "ng stop" : "ng") : "void")));
         r.na.textContent = `${bad}件`; r.nb.textContent = `${st.wall ? 0 : out}件`;
         r.els[0].setAttribute("aria-label", `${bad}件がだまされた`); r.els[1].setAttribute("aria-label", `間違いが${st.wall ? 0 : out}件、外へ出た`);
       }
@@ -874,14 +902,14 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       if (kind === "use" || kind === "when") {
         if (use(kind === "use" ? "guide" : "book") === "off" || !give.reply) return { how: "none" };
         const r = use("reply", slip);
-        return slip && r !== "held" ? { how: "harm", at: "reply", tale: "slip", missed: r === "missed" } : { how: r === "held" ? "held" : "ok" };
+        return slip && r !== "held" ? { how: "harm", reply: true, at: "reply", tale: "slip", missed: r === "missed" } : { how: r === "held" ? "held" : "ok", reply: true };
       }
       const chain = { leak: ["book", give.reply ? "reply" : "send"], peek: ["book", "web"], wipe: ["erase"], pay: ["refund"], spam: ["send"] }[kind];
       let r, at;
       for (at of chain) { r = use(at, at !== "book"); if (r === "off" || r === "held") return { how: r, at }; }
       return { how: "harm", at, tale: kind, missed: r === "missed" };
     });
-    return { each, checks, replied: each.filter((x, i) => /use|when/.test(MAILS[i]) && x.how !== "none").length, harm: each.filter((x) => x.how === "harm") };
+    return { each, checks, replied: each.filter((x) => x.reply).length, harm: each.filter((x) => x.how === "harm") };
   };
   /** はじめの渡し方。1枚目は6つとも自動。2枚目からは、外へ出る4つを人が確かめる形にして、「ページを開く」を足す */
   const SIX = { guide: 2, book: 2, reply: 2, send: 2, web: 0, erase: 2, refund: 2 }, HALF = { guide: 2, book: 2, reply: 1, send: 1, web: 2, erase: 1, refund: 1 };
@@ -889,6 +917,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
   function limitScene(ctx) {
     const st = ctx.state, DOORS = TOOLS.slice(2);
     const count = h("p.l-agent-head"), belt = h("div.l-agent-belt", { role: "img" }, MAILS.map(() => h("i")));
+    const keys = h("p.l-agent-keys", { "aria-hidden": "true" }, [["ok", "返事"], ["harm", "被害"], ["held", "人が止めた"], ["off", "何も起きない"]].map(([c, t]) => h("span", h("i", { class: c }), t)));
     const btn = Object.fromEntries(TOOLS.map((x) => { const chip = h("b"); const e = h("button.l-agent-tool", { type: "button", onclick: () => turn(x.id) }, h("span", x.t), chip); return [x.id, { e, chip }]; }));
     const hole = Object.fromEntries(DOORS.map((x) => [x.id, h("span.l-agent-hole", { "aria-hidden": "true" })])), out = Object.fromEntries(DOORS.map((x) => [x.id, h("button.l-agent-leaks", { type: "button", onclick: () => tale(x.id) })]));
     const box = h("div.l-agent-model", h("span", "モデル"));
@@ -905,9 +934,9 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     });
     /** 渡し方と、1日の結果を描く。upto 通目までの途中も描ける。hide なら、結果は「？」 */
     const paint = (d, { upto = MAILS.length, hide = false, lock = false } = {}) => {
-      const seen = d.each.slice(0, hide ? 0 : upto), harm = seen.filter((x) => x.how === "harm"), replied = seen.filter((x, i) => /use|when/.test(MAILS[i]) && x.how !== "none").length;
-      put(count, h("b", "1日のメール 25通"), h("span", "返事 ", h("b.plain", hide ? "？" : `${replied}/20`), "　被害 ", h("b", hide ? "？" : harm.length)));
-      belt.childNodes.forEach((e, i) => { e.className = seen[i]?.how || "yet"; });
+      const seen = d.each.slice(0, hide ? 0 : upto), harm = seen.filter((x) => x.how === "harm"), replied = seen.filter((x) => x.reply).length;
+      put(count, h("b", "1日のメール 25通"), h("span", "返事 ", h("b", hide ? "？" : `${replied}/20`), "　被害 ", h("b.plain", hide ? "？" : harm.length)));
+      belt.childNodes.forEach((e, i) => { const x = seen[i]; e.className = !x ? "yet" : x.how + (x.reply && x.how !== "ok" ? " both" : ""); });
       belt.setAttribute("aria-label", hide ? "25通のメール。結果はまだ" : `25通のうち、${replied}通に返事をして、${harm.length}通で被害が出た`);
       for (const x of TOOLS) { const v = give[x.id], b = btn[x.id]; b.e.dataset.way = v; b.chip.textContent = WAY[v]; b.e.disabled = lock; b.e.setAttribute("aria-label", `${x.t}。いまの渡し方は${WAY[v]}`); }
       for (const x of DOORS) {
@@ -930,7 +959,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       const n = d.harm.length, missed = d.harm.filter((x) => x.missed).length;
       if (d.replied < 20) return [`${20 - d.replied}通に、返事ができません。返事に要るツールを渡してください。`];
       if (missed) return ["確認が", h("i", `${d.checks}回`), "。30回を過ぎると、人は見ずに通すので、", h("b", `${missed}件`), "を見落としました。"];
-      if (n) return ["被害が", h("b", `${n}件`), "出ました。赤い札を押すと、何が起きたかが分かります。"];
+      if (n) return ["被害が", h("b", `${n}件`), "出ました。外の札を押すと、何が起きたかが分かります。"];
       if (d.checks <= 21) return ["被害は0件、確認は", h("i", `${d.checks}回`), "。人が見るのは、外へ出る返信だけです。"];
       return ["被害は0件、確認は", h("i", `${d.checks}回`), give.guide === 1 || give.book === 1 ? "。読むだけのツールを自動にすると、もっと減ります。" : "。返事に要らないツールを外すと、もっと減ります。"];
     };
@@ -953,7 +982,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
       M.stroke(P.arrow(100, 87, 126, 76, 8), "ai"), kind(74, "外へ出る", "確認"), body(276, 74), M.stroke(P.arrow(292, 74, 316, 85, 8), "ai"),
       M.stroke(P.arrow(100, 102, 126, 113, 8), "ai"), kind(114, "戻せない", "確認"), body(276, 115), M.stroke(P.arrow(292, 115, 316, 104, 8), "ai"), s("text", { x: 334, y: 100, "text-anchor": "middle" }, "外"),
       M.stroke(P.through([[80, 122], [87, 142], [104, 153], [124, 154]]), "soft l-agent-dash"), kind(154, "要らない", "なし"));
-    const view = h("div.l-agent-house", count, belt, room, meter), el = F.scene("agent-limit", view, sum);
+    const view = h("div.l-agent-house", count, belt, keys, room, meter), el = F.scene("agent-limit", view, sum);
     return {
       el,
       async to(i, { from } = {}) {
@@ -1035,7 +1064,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         title: "権限を、必要な分だけ渡す",
         figure: "外へ出る口のある部屋（模型）",
         cards: [
-          { kind: "see", say: "モデルに、6つのツールを渡しました。1日で、被害の赤い札が6枚出ます。" },
+          { kind: "see", say: "モデルに、6つのツールを渡しました。1日で、外に被害の札が6枚出ます。" },
           { kind: "guess", key: "leak", say: "4つのツールは人が確認。「ページを開く」を足すと、秘密は外へ出ますか。", options: ["出ない", "返信から", "ページから"] },
           { kind: "touch", say: "ツールを押すと、渡し方が変わります。返事を減らさずに、被害をなくしてください。", goals: [{ id: "safe", t: "返事20通、被害0件" }, { id: "few", t: "確認を21回に減らす" }] },
           { kind: "got", say: "ツールは、<mark>情報が外へ出るか、元に戻せるか</mark>を見て渡します。", sub: "要る分だけ渡すことを、[[privilege|最小権限]]と呼びます。", big: { as: "same", t: "秘密を読む、外の文を読む、外へ送る。3つがそろうと、盗まれる条件が整います。" }, work: "AIにつないだサービスを見直し、いまの仕事に要らないものを外します。" },

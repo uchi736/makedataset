@@ -7,6 +7,7 @@
 
   M.css("reason", `
 .l-reason-ask { display: flex; align-items: baseline; gap: 10px; font: 700 var(--fs-lead)/1.3 var(--mono); color: var(--ai); }
+.l-reason-ask span { flex: none; }
 .l-reason-ask small { margin-left: auto; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
 .l-reason-sign { flex: none; display: block; width: 26px; height: 26px; }
 .l-reason-sign .maru { display: block; width: 26px; height: 26px; }
@@ -14,8 +15,8 @@
 /* 1節 マス目と、桁ごとの折れ線 */
 .l-reason-track { padding: 3px 9px 9px; border: 1.4px solid var(--pencil2); border-radius: var(--wob); background: var(--sheet); }
 .l-reason-track-head { display: flex; align-items: center; gap: 8px; min-height: 28px; font: 600 var(--fs-note)/1.3 var(--head); }
-.l-reason-track-head::before { content: ""; width: 18px; border-top: 5px solid var(--pencil2); border-radius: 3px; }
-.l-reason-track.shu .l-reason-track-head::before { border-top: 3px solid var(--shu); }
+.l-reason-track-head::before { content: ""; width: 24px; height: 16px; background: radial-gradient(circle, var(--sheet) 0 3.4px, var(--pencil2) 4px 7px, transparent 7.6px), linear-gradient(var(--pencil2) 0 0) center / 100% 5px no-repeat; } /* 下のグラフの、点と線の見本 */
+.l-reason-track.shu .l-reason-track-head::before { background: radial-gradient(circle, var(--shu) 0 5px, transparent 5.6px), linear-gradient(var(--shu) 0 0) center / 100% 2.6px no-repeat; }
 .l-reason-track-head b { font-weight: 600; }
 .l-reason-track-head small { margin-left: auto; font: 400 var(--fs-tick)/1.3 var(--mono); }
 .l-reason-cells { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); padding: 0 1px 1px 0; }
@@ -33,7 +34,6 @@
 .l-reason-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .l-reason-lines path { fill: none; stroke: var(--shu); stroke-width: 2.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .l-reason-lines path.lo { stroke: var(--pencil2); stroke-width: 6; }
-.l-reason-lines path.yet { stroke-width: 1.6; stroke-dasharray: 3 6; }
 .l-reason-gain { position: absolute; inset: 0; background: var(--hatch-shu); opacity: .55; }
 .l-reason-digits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .l-reason-digit { position: relative; min-width: 0; padding: 0; border: 0; border-radius: var(--wob-s); background: none; color: var(--ink); }
@@ -66,7 +66,7 @@
 .l-reason-line i { font-style: normal; font-weight: 700; padding: 1px 3px; border-radius: 3px; background: var(--ai); color: var(--on-ai); }
 .l-reason-line span { border-bottom: 2px solid var(--shu); }
 .l-reason-line.typing::after { content: ""; display: inline-block; width: 7px; height: 15px; margin-left: 2px; background: var(--shu); vertical-align: -2px; }
-.l-reason-sum { --w: 74px; position: relative; display: grid; grid-template-columns: 36px repeat(var(--n), var(--w)); justify-content: center; }
+.l-reason-sum { --w: min(74px, (100cqw - 36px) / var(--n)); position: relative; display: grid; grid-template-columns: 36px repeat(var(--n), var(--w)); justify-content: center; }
 .l-reason-side, .l-reason-place { position: relative; display: grid; grid-template-rows: 20px 28px 28px 32px 50px 16px 34px; justify-items: center; align-items: center; min-width: 0; }
 .l-reason-side { justify-items: start; font: 600 var(--fs-tick)/1.2 var(--head); color: var(--ink2); }
 .l-reason-side b { grid-row: 3; font: 700 var(--fs-lead)/1 var(--mono); color: var(--ai); }
@@ -125,6 +125,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
 .l-reason-miss { position: relative; font-weight: 700; }
 .l-reason-miss svg { position: absolute; inset: -2px -6px; width: calc(100% + 12px); height: calc(100% + 4px); overflow: visible; pointer-events: none; }
 .l-reason-miss path { fill: none; stroke: var(--pencil); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.l-reason-thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .l-reason-votes { display: grid; align-content: start; min-height: 130px; }
 .f-reason-vote.big .l-reason-paper { padding: 9px 62px 12px 14px; }
 .f-reason-vote.big .l-reason-paper > p + p { padding-top: 6px; font-size: var(--fs-lead); line-height: 1.5; }
@@ -138,6 +139,9 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
 .l-reason-vote > span i.new { animation: l-reason-drop .3s var(--ease); }
 .l-reason-vote.top { font-weight: 700; }
 .l-reason-vote.top > span i { background: var(--shu); }
+.l-reason-vote.rest { opacity: .6; } /* まだ解かせていない回 */
+.l-reason-vote.rest > span { grid-column: 2 / -1; }
+.l-reason-vote.rest > span i { border: 1.3px dashed var(--shu); }
 .l-reason-vote small { font: inherit; font-size: var(--fs-tick); text-align: right; }
 .l-reason-vote .maru { width: 22px; height: 22px; }
 .l-reason-trend { position: relative; height: 108px; margin: 22px 13px 0; border-bottom: 1.6px solid var(--pencil2); }
@@ -166,12 +170,25 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
 .l-reason-score b { font: 700 var(--fs-title)/1.15 var(--mono); color: var(--shu-ink); }
 .l-reason-score b small { font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); }
 .l-reason-field { --u: 2.15px; position: relative; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); align-items: end; height: calc(54 * var(--u) + 20px); padding: 0 13px; }
-.l-reason-pillar { display: grid; justify-items: center; align-content: end; min-width: 0; height: 100%; background: linear-gradient(var(--no, transparent), var(--no, transparent)) top / 100% calc(100% - 20px) no-repeat; }
-.l-reason-pillar.ng { --no: color-mix(in srgb, var(--pencil2) 24%, transparent); }
+.l-reason-pillar { position: relative; display: grid; justify-items: center; align-content: end; min-width: 0; height: 100%; }
 .l-reason-pillar i { width: calc(100% - 2px); border: 1px solid var(--shu); border-bottom: 0; transition: height .35s var(--ease); }
 .l-reason-pillar i.t { height: calc(var(--t) * var(--u)); background: var(--hatch-shu), var(--sheet); }
 .l-reason-pillar i.no { height: 0; border-width: 0; }
 .l-reason-pillar i.a { height: calc(var(--a) * var(--u)); background: var(--shu); }
+.l-reason-pillar.ng i { border-color: var(--pencil2); } /* 間違えた問いは灰。4章の「64問の並び」と同じ */
+.l-reason-pillar.ng i.t { background: var(--hatch-ink), var(--sheet); }
+.l-reason-pillar.ng i.a { background: var(--pencil2); }
+/* 1枚目は、答えの確率を点の高さで見せる。棒 (書いた量) は、2枚目から立てる */
+.f-reason-when[data-at="0"] .l-reason-pillar i { height: 0; border-width: 0; }
+.f-reason-when[data-at="0"] .l-reason-pillar:not(.yet)::before { content: ""; position: absolute; left: calc(50% - .7px); bottom: 20px; height: calc((100% - 28px) * var(--p)); border-left: 1.4px solid var(--line); }
+.f-reason-when[data-at="0"] .l-reason-pillar:not(.yet)::after { content: ""; position: absolute; left: calc(50% - 4.5px); bottom: calc(15.5px + (100% - 28px) * var(--p)); width: 9px; height: 9px; border-radius: 50%; background: var(--shu); }
+.f-reason-when[data-at="0"] .l-reason-pillar.ng::after { background: var(--pencil2); }
+.l-reason-full, .l-reason-tall { display: none; position: absolute; left: 13px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
+.f-reason-when[data-at="0"] .l-reason-full { display: block; right: 13px; top: 8px; border-top: 1.4px dashed var(--pencil2); }
+.f-reason-when[data-at="1"].low .l-reason-tall { display: flex; align-items: center; gap: 5px; bottom: calc(26px + 7 * var(--u)); font-size: var(--fs-note); color: var(--ink); }
+.l-reason-field > .f-tk.blank { display: none; position: absolute; left: 50%; top: 24%; translate: -50% 0; }
+.f-reason-when[data-at="1"].low .l-reason-field > .f-tk.blank { display: grid; }
+.l-reason-tall svg { width: 11px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .l-reason-pillar span { display: grid; place-items: center; width: 100%; height: 20px; border-top: 1.6px solid var(--pencil2); }
 .l-reason-pillar .maru { width: 11px; height: 11px; }
 .l-reason-pillar .maru path { stroke-width: 9; }
@@ -193,9 +210,28 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
 .l-reason-dots i { aspect-ratio: 1; border-radius: 50%; background: var(--shu); }
 .l-reason-dots i.no { border: 1.3px solid var(--pencil2); background: none; }
 
+/* 1枚目は押す物がないので、狭い画面では紙が空く。画面の高さに合わせて、図を縦に伸ばす (--g は、足す高さ。広い画面では、紙が図に合う) */
+@media (max-width: 699px) {
+  .f-reason-read.top, .f-reason-vote.top, .f-reason-when[data-at="0"] { --g: clamp(0px, 100svh - 572px, 170px); }
+  .f-reason-read.top .l-reason-line { padding: calc(6px + .07 * var(--g)) 10px; font-size: var(--fs-body); }
+  .f-reason-read.top .l-reason-sum { --w: min(102px, (100cqw - 37px) / 3); }
+  .f-reason-read.top .l-reason-side, .f-reason-read.top .l-reason-place { grid-template-rows: calc(22px + .04 * var(--g)) calc(34px + .13 * var(--g)) calc(34px + .13 * var(--g)) calc(38px + .16 * var(--g)) calc(58px + .3 * var(--g)) calc(18px + .06 * var(--g)) calc(40px + .14 * var(--g)); }
+  .f-reason-read.top .l-reason-sum::after { top: calc(91px + .3 * var(--g)); }
+  .f-reason-read.top :is(.l-reason-place > i, .l-reason-side > b, .l-reason-box, .l-reason-out) { font-size: var(--fs-title); }
+  .f-reason-read.top .l-reason-up { width: 44px; height: 30px; font-size: var(--fs-lead); }
+  .f-reason-read.top .l-reason-box { width: 72px; height: calc(54px + .3 * var(--g)); }
+  .f-reason-read.top .l-reason-arc { left: -32px; top: calc(93px + .3 * var(--g)); width: 56px; height: calc(58px + .16 * var(--g)); }
+  .f-reason-when[data-at="0"] .l-reason-field { height: calc(204px + var(--g)); }
+}
+@media (min-width: 350px) and (max-width: 699px) {
+  .f-reason-vote.top .l-reason-ask, .f-reason-vote.top .l-reason-paper > p + p { font-size: var(--fs-title); }
+  .f-reason-vote.top .l-reason-paper > p + p { line-height: calc(34px + .2 * var(--g)); }
+  .f-reason-vote.top .l-reason-vote { height: 32px; }
+}
 /* 背の低い携帯の画面では、図を少し低くして、いちばん下の名前まで見せる */
 @media (max-width: 699px) and (max-height: 650px) {
   .l-reason-graph { height: 134px; }
+  .f-reason-vote.big:not(.top) .l-reason-paper > p + p { line-height: 1.35; }
   .l-reason-levels { --h: 84px; }
 }
 /* 図とカードが左右に並ぶ画面では、まとめの図も大きく */
@@ -297,9 +333,9 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
     let had = new Set();
     /** data: 桁 → {lo, hi} (まだの桁は、ない) / now: 選んだ桁 / ask: 「？」を点滅させる桁 / press: 押せるか */
     const set = ({ data, now, ask, press }) => {
-      const open = D.filter((d) => data.has(d)), seg = open.slice(1).map((d, i) => [open[i], d]), draw = (k, join) => seg.filter(([a, b]) => (b - a === 1) === join).map(([a, b]) => `M${X(a)} ${Y(data.get(a)[k])}L${X(b)} ${Y(data.get(b)[k])}`).join("");
-      put(art, ["lo", "hi"].flatMap((k) => [s("path", { class: k, d: draw(k, true) }), s("path", { class: k + " yet", d: draw(k, false) })]));
-      put(gain, seg.filter(([a, b]) => b - a === 1).map(([a, b]) => h("i.l-reason-gain", { style: { "clip-path": `polygon(${[[a, "hi"], [b, "hi"], [b, "lo"], [a, "lo"]].map(([d, k]) => `${X(d)}% ${Y(data.get(d)[k])}%`).join(", ")})` } })));
+      const seg = D.filter((d) => data.has(d) && data.has(d + 1)).map((d) => [d, d + 1]); // となりどうしを調べた所だけ、線で結ぶ。まだの桁をまたぐ線は、答えが決まっているように見える
+      put(art, ["lo", "hi"].map((k) => s("path", { class: k, d: seg.map(([a, b]) => `M${X(a)} ${Y(data.get(a)[k])}L${X(b)} ${Y(data.get(b)[k])}`).join("") })));
+      put(gain, seg.map(([a, b]) => h("i.l-reason-gain", { style: { "clip-path": `polygon(${[[a, "hi"], [b, "hi"], [b, "lo"], [a, "lo"]].map(([d, k]) => `${X(d)}% ${Y(data.get(d)[k])}%`).join(", ")})` } })));
       band.style.setProperty("--k", D.indexOf(now));
       btn.forEach((b, i) => {
         const d = D[i], r = data.get(d), fresh = !had.has(d) && had.size && !M.calm() ? " drop" : "";
@@ -308,7 +344,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
         b.setAttribute("aria-pressed", d === now);
         b.setAttribute("aria-label", `${d}桁。` + (r ? `答えだけは${r.lo}問、途中も書くと${r.hi}問が正解` : "まだ解かせていない"));
       });
-      had = new Set(open);
+      had = new Set(data.keys());
     };
     return { el, set };
   };
@@ -330,7 +366,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
         cards: [
           { kind: "see", say: "ページの中で動く、足し算だけを学んだ小さな本物のモデルです。2通りの書き方で解かせます。" },
           { kind: "guess", key: "five", say: "3桁の30問は、どちらも全問正解でした。5桁を答えだけで解くと、正解は？", options: ["約27問", "約15問", "約3問"] },
-          { kind: "touch", say: "桁を押して成績を調べ、「答えだけ」の線が落ち始める桁を見つけてください。", goals: [{ id: "fall", t: "落ち始める桁を見つける" }] },
+          { kind: "touch", say: "桁を押して調べ、「答えだけ」の成績が落ち始める桁を見つけてください。", goals: [{ id: "fall", t: "落ち始める桁を見つける" }] },
           { kind: "got", say: "1トークンごとの計算の量は、ほぼ同じ。<mark>途中を書いた分だけ、多く計算できます</mark>。", sub: "この書かせ方を、[[cot|思考の連鎖（Chain-of-Thought）]]と呼びます。", big: { as: "partly", t: "[[reasoning|推論モデル]]は、頼まなくても途中を書きます。効果が大きいのは、計算や論理の問いです。" }, work: "計算や手順の多い相談ほど、考えさせる値打ちがあります。" },
         ],
         async scene(ctx) {
@@ -536,7 +572,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             el,
             to(i) {
               run++;
-              main.hidden = i === 4; sum.hidden = i !== 4; knob.el.hidden = i !== 2 && i !== 3; main.classList.toggle("big", i < 2);
+              main.hidden = i === 4; sum.hidden = i !== 4; knob.el.hidden = i !== 2 && i !== 3; main.classList.toggle("big", i < 2); main.classList.toggle("top", i === 0);
               if (i === 4) return;
               key = i === 3 ? "b" : "a"; ab = SUMS[key]; cut = i === 3 ? st.b?.cut ?? 0 : 0;
               if (i === 0) return void type(null, 0);
@@ -578,21 +614,34 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           const slip = (i, text) => { const good = C.steps(...ps[i]); return text.split("→")[0].split("、").findIndex((t, k) => t !== good[k]); };
 
           // 答案: 問い、書いた途中、答え。間違えた式を、鉛筆の丸で囲む
-          const ask = h("p.l-reason-ask"), work = h("p"), sign = h("span.l-reason-sign"), paper = h("div.l-reason-paper", ask, work, sign);
-          const drawPaper = (i, x, name) => {
+          const ask = h("p.l-reason-ask"), work = h("p"), sign = h("span.l-reason-sign"), thread = s("svg.l-reason-thread.pen-svg", { "aria-hidden": "true" }), paper = h("div.l-reason-paper", ask, work, sign, thread);
+          let miscopy = -1; // 囲んだ式で写し間違えた数字が、問いの何番目の数か。線を引かないときは -1
+          /** 写し間違えた数字から、囲んだ式まで、鉛筆の線で結ぶ */
+          const tie = () => {
+            const from = ask.querySelectorAll("u")[miscopy], ring = work.querySelector(".l-reason-miss svg");
+            if (!from || !ring || !paper.clientWidth) return put(thread);
+            const P = M.pen("miscopy"), b = paper.getBoundingClientRect(), p = from.getBoundingClientRect(), q = ring.getBoundingClientRect(), x = p.left + p.width / 2 - b.left, y = p.bottom - b.top + 3, X = q.right - b.left + 9, Y = q.top + q.height / 2 - b.top;
+            put(thread, M.stroke(P.through([[x, y], [x + 24, y + 20], [x + 38, (y + Y) / 2], [x + 20, Y - 14], [X + 2, Y - 1]])), M.stroke(P.head(X, Y, -1, 0.12, 9)));
+          };
+          new ResizeObserver(tie).observe(paper);
+          const drawPaper = (i, x, name, link = false) => {
             const [mid, end = ""] = x.text.split("→"), steps = mid.split("、"), miss = slip(i, x.text);
             // 間違えた式がどの位のものか、問いの数字にも下線を引く
             const num = (x) => { const t = String(x), at = t.length - 1 - miss; return miss < 0 || at < 0 ? t : [t.slice(0, at), h("u", t[at]), t.slice(at + 1)]; };
             put(ask, h("span", num(ps[i][0]), "+", num(ps[i][1])), h("small", name));
             put(work, steps.map((t, k) => h("span", h(k === miss ? "span.l-reason-miss" : "span", t, k === miss && s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: M.pen(t).ring(50, 50, 46, 44) }))), k < steps.length - 1 ? "、" : "→")), h("b", end));
             put(sign, M.maru(x.answer === right(i)));
+            const wrote = link && miss >= 0 ? steps[miss].split(/[+=]/) : [];
+            miscopy = wrote.length ? ps[i].findIndex((n, k) => String(n).at(-1 - miss) !== wrote[k]) : -1;
+            tie();
           };
           // 票: 1回が、札1枚。答えごとに並べる
           const rows = h("div.l-reason-votes", { role: "list", "aria-label": "答えごとの票" });
-          const drawVotes = (i, xs, fresh) => {
+          const drawVotes = (i, xs, fresh, rest = 0) => {
             const c = new Map(count(xs)), order = [...new Set(xs.map((x) => x.answer))], top = count(xs)[0][0], last = xs[xs.length - 1].answer;
             put(rows, order.map((a) => h("div.l-reason-vote", { class: a === top ? "top" : null, role: "listitem", "aria-label": `${a ?? "読めない答え"} ${c.get(a)}票${a === right(i) ? "（正しい答え）" : ""}` },
-              h("b", a ?? "読めない"), h("span", Array.from({ length: c.get(a) }, (_, k) => h("i", { class: fresh && a === last && k === c.get(a) - 1 ? "new" : null }))), h("small", c.get(a) + "票"), a === right(i) ? M.maru(true) : a === top && xs.length > 1 ? M.maru(false) : h("i"))));
+              h("b", a ?? "読めない"), h("span", Array.from({ length: c.get(a) }, (_, k) => h("i", { class: fresh && a === last && k === c.get(a) - 1 ? "new" : null }))), h("small", c.get(a) + "票"), a === right(i) ? M.maru(true) : a === top && xs.length > 1 ? M.maru(false) : h("i"))),
+              rest > 0 && h("div.l-reason-vote.rest", { role: "listitem", "aria-label": `あと${rest}回` }, h("b", "？"), h("span", Array.from({ length: rest }, () => h("i")))));
           };
           // 30問のマス。濃さは、15回のうち1位の答えに集まった票の数 (8票でごく薄く、15票で半分の濃さ。これより濃いと、丸の色が白に変わり、2種類の丸に見える)
           const cells = F.cells({ n: N, cols: 10, gap: 5, label: "30問の多数決の結果。濃いマスほど、票がそろった問題", onPick: (i) => open(i) });
@@ -652,10 +701,10 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             el,
             to(i) {
               run++;
-              main.hidden = i === 4; sum.hidden = i !== 4; main.classList.toggle("big", i < 2);
+              main.hidden = i === 4; sum.hidden = i !== 4; main.classList.toggle("big", i < 2); main.classList.toggle("top", i === 0);
               paper.hidden = rows.hidden = i === 3; cells.el.style.display = i < 2 ? "none" : ""; trend.hidden = knob.el.hidden = i !== 3;
               const all = votes(FIRST), done = ctx.guess("win") != null;
-              if (i === 0 || (i === 1 && !done)) { drawPaper(FIRST, all[0], "1回目の答案"); drawVotes(FIRST, all.slice(0, 1)); }
+              if (i === 0 || (i === 1 && !done)) { drawPaper(FIRST, all[0], "1回目の答案", true); drawVotes(FIRST, all.slice(0, 1), false, K - 1); }
               if (i === 1 && done) { show1(FIRST); told(); }
               if (i === 2) { show1(st.pick ?? FIRST); drawCells(); }
               if (i === 3) { cells.at(-1); if (ready()) show(); else { knob.set(st.t ?? 1); drawCells(st.t ?? 1); } }
@@ -663,7 +712,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
             },
             async pick() {
               const all = votes(FIRST), me = ++run, alive = () => me === run && !ctx.signal.aborted;
-              if (!(await play(1, K, 100, (t) => { drawPaper(FIRST, all[t - 1], `${t}回目の答案`); drawVotes(FIRST, all.slice(0, t), t > 1); }, alive))) return;
+              if (!(await play(1, K, 100, (t) => { drawPaper(FIRST, all[t - 1], `${t}回目の答案`); drawVotes(FIRST, all.slice(0, t), t > 1, K - t); }, alive))) return;
               await M.sleep(M.calm() ? 0 : 260);
               if (alive()) { show1(FIRST); told(); }
             },
@@ -679,7 +728,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
         figure: "30問の棒と、途中を書かせる範囲",
         cards: [
           { kind: "see", say: "30問を答えだけで解かせ、モデルが付けた確率の低い順に並べました。間違いは左に多めです。" },
-          { kind: "guess", key: "all", say: "棒の高さは、書いた量です。30問すべてに途中も書かせると、書く量は何倍でしょう。", options: ["約2倍", "約7倍", "約20倍"] },
+          { kind: "guess", key: "all", say: "30問すべてに途中も書かせると、書く量は何倍でしょう。", options: ["約2倍", "約7倍", "約20倍"] },
           { kind: "touch", say: "左から何問に途中も書かせるか、つまみで決めます。上限の中で、正解を最多にしてください。", goals: [{ id: "best", t: "上限の中で正解を最多にする" }] },
           { kind: "guess", key: "step", say: "Claudeの例です。[[effort|考える量]]を「特に高い」にすると、課題1件の費用は？", options: ["約0.4ドル", "約0.5ドル", "約0.7ドル"] },
           { kind: "got", say: "考えさせて正解が増えるのは、<mark>答えだけでは間違える問い</mark>だけです。", sub: "ほかは、費用だけが増えます。考えた分は、見えなくても出力トークンです。", big: { as: "partly", t: "Claudeでは、考えるかどうかはモデルが決めます。人が選ぶのは、考える量です（2026年12月）。" }, work: "軽い用事は低い段、手順の多い相談は高い段から試します。" },
@@ -699,18 +748,19 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           /** 左から k 問に、途中も書かせたときの合計。先に答えだけを書いた分も数える */
           const total = (k) => Q.reduce((s, q, i) => { const on = i < k; return { ok: s.ok + !!(on ? q.hi : q).ok, t: s.t + (on ? q.hi.t : 0), a: s.a + q.n + (on ? q.hi.a : 0) }; }, { ok: 0, t: 0, a: 0 }), size = (x) => x.t + x.a;
 
-          /** 30本の棒。1本が1問で、高さが書いた量 (斜線 = 途中、べた塗り = 答え)。下に丸つけ。藍の線より左が、途中も書かせた問題 */
+          /** 30本の棒。1本が1問で、高さが書いた量 (斜線 = 途中、べた塗り = 答え。間違えた問いは灰)。下に丸つけ。藍の線より左が、途中も書かせた問題。1枚目だけは、棒の代わりに、答えの確率を点の高さで見せる */
           const field = () => {
             const bar = Q.map(() => { const t = h("i.t"), a = h("i.a"), sign = h("span"); return { t, a, sign, el: h("div.l-reason-pillar", t, a, sign) }; });
-            const edge = h("i.l-reason-edge"), el = h("div.l-reason-field", { role: "img" }, bar.map((x) => x.el), edge);
+            const edge = h("i.l-reason-edge"), el = h("div.l-reason-field", { role: "img" }, bar.map((x) => x.el), edge, h("b.l-reason-full", "確率100%"), h("b.l-reason-tall", s("svg", { viewBox: "0 0 11 26" }, s("path", { d: "M5.500 2V24M1.800 6L5.500 2L9.200 6M1.800 20L5.500 24L9.200 20" })), "棒の高さ = 書いた量"), F.blank({ wait: true }));
             return { el, set(k, line = true) {
               bar.forEach((x, i) => {
                 const q = Q[i], on = i < k, r = on ? q.hi : q;
                 x.t.style.setProperty("--t", on ? r.t : 0); x.t.classList.toggle("no", !on); x.a.style.setProperty("--a", q.n + (on ? r.a : 0)); x.a.classList.toggle("no", !q.n);
+                x.el.classList.toggle("yet", !q.n); x.el.style.setProperty("--p", q.p ?? 0);
                 if (x.was !== r.ok) { put(x.sign, r.ok != null && M.maru(r.ok)); x.el.classList.toggle("ng", r.ok === false); x.was = r.ok; }
               });
               edge.hidden = !line; edge.style.setProperty("--k", k);
-              el.setAttribute("aria-label", `答えの確率が低い順に並べた${N}問。左から${k}問に、途中も書かせた。正解は${total(k).ok}問`);
+              el.setAttribute("aria-label", `答えの確率が低い順に並べた${N}問。${k ? `左から${k}問に、途中も書かせた` : "どれも、答えだけを書かせた"}。正解は${total(k).ok}問${k ? "" : `。間違いは、どれも左の${Math.max(...Q.map((q, i) => (q.ok === false ? i + 1 : 0)))}問の中`}`);
             },
             /** 並べかえの動き。from[i] は、いま i 番目にいる棒が、もといた場所 */
             slide(from) { const w = bar[1].el.offsetLeft - bar[0].el.offsetLeft; if (w && !M.calm()) bar.forEach((x, i) => from[i] !== i && x.el.animate([{ transform: `translateX(${(from[i] - i) * w}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.3, .1, .2, 1)" })); } };
@@ -720,6 +770,7 @@ button.l-reason-box[aria-pressed=true], .l-reason-box.now { box-shadow: 0 0 0 3p
           const main = F.scene("reason-when", h("div.l-reason-head", { style: { "--limit": LIMIT / WIDTH } }, score, stack.el), bars, axis, knob.el);
           const draw = (k, { limit, line } = {}) => {
             const x = total(k);
+            main.classList.toggle("low", !k);
             axis.style.visibility = Q === QUIZ30 ? "" : "hidden"; // 並べかえるまでは、左右に意味がない
             put(score, "正解", h("b", x.ok, h("small", "問")));
             stack.set([{ name: "書いた量（トークン）", parts: [{ t: "途中", v: x.t }, { t: "答え", v: x.a, hot: true }].filter((p) => p.v) }], { max: WIDTH, limit: limit && { v: LIMIT, t: `上限 ${LIMIT}` } });
