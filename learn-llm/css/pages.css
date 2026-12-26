@@ -375,6 +375,7 @@ a.road-line:hover > b { color: var(--ai); }
 .pl-box .field { grid-template-columns: minmax(0, 1fr); }
 .pl-box .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pl-dials { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding: 4px 12px 0; border-radius: 4px; background: var(--sheet); }
+.pl-dials > p { grid-column: 1 / -1; padding-bottom: 8px; color: var(--ink2); font-size: var(--fs-tick); line-height: 1.6; }
 .pl-out { align-content: start; }
 .pl-paper { max-height: 262px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
 .pl-paper .chip { min-height: 44px; min-width: 32px; }

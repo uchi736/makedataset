@@ -5,15 +5,15 @@
   const { h, put, ui, fmt, fig } = M;
   const STEPS = [60, 200, 600, 2000];
   const MODELS = [
-    { v: "sft", t: "指示学習のあと", ask: true },
-    { v: "base", t: "事前学習だけ" },
-    { v: "samurai", t: "侍の口調にした", ask: true },
-    ...STEPS.map((n) => ({ v: "step" + n, t: `学習の途中（${fmt.int(n)}回）` })),
+    { v: "sft", t: "指示学習のあと", ask: true, tip: "[[sft|指示学習]]をしたので、質問に答えます。" },
+    { v: "base", t: "事前学習だけ", tip: "[[pretraining|事前学習]]だけなので、渡した文の続きを書きます。" },
+    { v: "samurai", t: "侍の口調にした", ask: true, tip: "[[lora|LoRA]]の差分を足して、口調を変えました。" },
+    ...STEPS.map((n) => ({ v: "step" + n, t: `学習の途中（${fmt.int(n)}回）`, tip: `[[pretraining|事前学習]]を、${fmt.int(n)}回で止めました。` })),
   ];
   const DOC = "五郎は農家です。静香の家は海の近くにあります。";
   /** 例。[札の字, 読ませる文, 資料] */
   const TRY = {
-    ask: [["太郎の仕事", "太郎の仕事は何ですか。"], ["知らない人の動物", "正男が飼っている動物は何ですか。"], ["きつねのお話", "きつねが川へ行くお話を書いてください。"], ["あいさつ", "こんにちは。"], ["資料を渡して聞く", "五郎の仕事は何ですか。", DOC]],
+    ask: [["太郎の仕事", "太郎の仕事は何ですか。"], ["豆LLMが知らない人", "正男が飼っている動物は何ですか。"], ["きつねのお話", "きつねが川へ行くお話を書いてください。"], ["あいさつ", "こんにちは。"], ["資料を渡して聞く", "五郎の仕事は何ですか。", DOC]],
     free: [["ある日、太郎は", "ある日、太郎は"], ["雨の日の美咲", "雨の日、美咲は市場へ行きました。"], ["太郎の仕事は", "太郎の仕事は"], ["きつねは", "きつねは"]],
   };
   const WINDOW = 128, ROOM = 28; // 豆LLM の文脈の長さと、答えのためにあけておく長さ
@@ -41,9 +41,9 @@
 
     /* ---- 豆LLM */
     const pick = ui.select({ label: "モデル", options: MODELS, value: kind.v, onChange: (v) => { kind = MODELS.find((m) => m.v === v); setup(); } });
-    const temp = ui.slider({ label: "温度", min: 0, max: 2, step: 0.1, value: 0.7, show: (v) => (v ? fmt.fixed(v, 1) : "0（1位）") });
+    const temp = ui.slider({ label: "温度", min: 0, max: 2, step: 0.1, value: 0.7, show: (v) => (v ? fmt.fixed(v, 1) : "いつも1位") });
     const topP = ui.slider({ label: "top-p", min: 0.1, max: 1, step: 0.05, value: 1, show: (v) => fmt.fixed(v, 2) });
-    const box = h("div.pl-box", h("p.pl-name", M.bean(), "豆LLM"), pick.el, h("div.pl-dials", temp.el, topP.el));
+    const tip = h("p"), box = h("div.pl-box", h("p.pl-name", M.bean(), "豆LLM"), pick.el, h("div.pl-dials", tip, temp.el, topP.el, h("p", { html: M.rich("[[temperature|温度]]も[[topp|top-p]]も、低いほど、いつも同じ答えに近づきます。") })));
     const go = fig.push("書かせる", () => (ctl ? ctl.abort() : write()), { fill: true });
     const goLabel = (t) => { go.querySelector("span").textContent = t; };
 
@@ -69,7 +69,7 @@
     const ready = () => {
       clear();
       label.textContent = kind.ask ? "質問やお願い" : "書き出し";
-      docKey.hidden = !kind.ask;
+      docKey.hidden = !kind.ask; tip.innerHTML = M.rich(kind.tip);
       put(tries, (kind.ask ? TRY.ask : TRY.free).map(([name, t, d = ""]) => h("button.pl-eg", { type: "button", onclick: () => { text.set(t); doc.set(d); showDoc(!!d); warn(); write(); } }, name)));
     };
     const setup = () => { ready(); showDoc(false); text.set((kind.ask ? TRY.ask : TRY.free)[0][1]); warn(); };
@@ -124,12 +124,12 @@
         bars.update(mine ? p : raw, { hot: ids[i], was: mine ? raw : null });
         was.hidden = !bars.el.querySelector(".f-bar-track b:not([hidden])");
         put(rank, mine ? "豆LLMが選んだ" : "あなたが渡した", h("b", `「${list[i]}」`), `は、${no}位（${fig.pct(raw[ids[i]])}）の予想でした。`);
-        put(lens, run.resid.map((x, l) => { const [b] = M.top(M.softmax(m.unembed(x[at])), 1); return h("div", { role: "listitem", class: b.id === ids[i] ? "hot" : null }, h("span", l ? `${l}層目` : "入る前"), fig.tk(tok.vocab[b.id], "sm"), h("span.f-bar-track", h("i", { style: { width: b.p * 100 + "%" } })), h("span.f-bar-val", fmt.pct(b.p, 0))); }));
+        put(lens, run.resid.map((x, l) => { const [b] = M.top(M.softmax(m.unembed(x[at])), 1); return h("div", { role: "listitem", class: b.id === ids[i] ? "hot" : null }, h("span", l ? `${l}層目` : "層の前"), fig.tk(tok.vocab[b.id], "sm"), h("span.f-bar-track", h("i", { style: { width: b.p * 100 + "%" } })), h("span.f-bar-val", fmt.pct(b.p, 0))); }));
       };
       const seg = (name, opts, value, on) => ui.seg({ label: name, options: opts, value, onChange: (v) => { on(v); paint(); } });
       put(inside,
         h("div.pl-att",
-          h("p.pl-hint", "札を押すと、それを書いた瞬間が開きます。濃い札ほど、強く見ていた所です。"),
+          h("p.pl-hint", { html: M.rich("札を押すと、それを書いた瞬間が開きます。濃い札ほど、選んだ[[layer|層]]と[[head|ヘッド]]が、強く見ていた所です。") }),
           seg("層", Array.from({ length: L }, (_, k) => ({ v: k, t: k + 1 })), layer, (v) => { layer = v; }).el,
           seg("ヘッド", [{ v: -1, t: "平均" }, ...Array.from({ length: H }, (_, k) => ({ v: k, t: k + 1 }))], head, (v) => { head = v; }).el),
         rank,

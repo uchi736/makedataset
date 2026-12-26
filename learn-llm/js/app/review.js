@@ -35,7 +35,7 @@
       for (const c of Object.values(store.state.cards)) at[Math.min(at.length - 1, c.box)]++;
       return h("figure.rev", h("div.rev-boxes", { role: "img", "aria-label": `次に出すまでの間隔ごとの、問題の数。${store.gaps.map((d, i) => `${d}日後が${at[i]}問`).join("、")}` },
         store.gaps.map((d, i) => h("div.rev-box", h("div.rev-cards", Array.from({ length: Math.min(at[i], 10) }, () => h("i"))), h("b", at[i]), h("span", `${d}日後`)))),
-        h("figcaption", M.phrase("正解するたびに、右の箱へ移ります。"), M.phrase("間違えると、左端に戻ります。")));
+        h("figcaption", M.phrase("正解するたびに、問題が右の箱へ移ります。"), M.phrase("間違えると、左端に戻ります。")));
     };
     const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id).catch(() => null))?.quiz || []) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
     const menu = () => {
@@ -68,7 +68,7 @@
     };
     const old = kept?.sheet;
     if (KINDS.includes(old?.title)) begin(old.title, old.cards, old);
-    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、長く残ります。", store.live(menu, signal), stage);
+    return M.frameOf("review", "復習", "少し忘れたころに思い出すと、長く覚えていられます。", store.live(menu, signal), stage);
   };
 
   /** 間違えた問題が属する章への案内 */
