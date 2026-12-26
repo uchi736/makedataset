@@ -148,7 +148,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 1.5px va
 .stat strong { font: 700 27px/1.35 var(--mono); font-variant-numeric: tabular-nums; }
 .stat-note { font-size: 14px; color: var(--ink2); line-height: 1.5; }
 .stat-note:empty { display: none; }
-.in { padding: 14px 16px; background: var(--ai-wash); border-radius: 3px; line-height: 1.9; white-space: pre-wrap; }
+.ask-in { padding: 14px 16px; background: var(--ai-wash); border-radius: 3px; line-height: 1.9; white-space: pre-wrap; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px 4px; }
