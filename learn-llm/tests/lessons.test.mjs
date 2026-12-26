@@ -104,8 +104,7 @@ test("章の並び: 題・問い・目安・手がかりの言葉がある", () 
 });
 
 for (const { id, title } of M.flat) {
-  test(`${id}「${title}」`, (t) => {
-    if (!existsSync(join(js, "lessons", id + ".js"))) return t.skip("まだ書かれていない");
+  test(`${id}「${title}」`, () => {
     load(`lessons/${id}.js`);
     const d = defs[id];
     assert.ok(d, "M.lesson で登録されていない");
@@ -160,7 +159,6 @@ for (const { id, title } of M.flat) {
 
 test("用語集のどの言葉にも、詳しく扱う章の中に、説明を開く印が付いている", () => {
   for (const { id } of M.flat) {
-    if (!defs[id].steps.some((s) => s.cards)) continue; // まだ作り直していない章
     const seen = new Set([...readFileSync(join(js, `lessons/${id}.js`), "utf8").matchAll(/\[\[([\w-]+)\|/g)].map((m) => m[1]));
     assert.deepEqual(Object.keys(M.terms).filter((k) => M.terms[k].l === id && !seen.has(k)), [], id);
   }
