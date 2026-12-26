@@ -1,10 +1,11 @@
 // 使い方: node learn-llm/tests/walk.mjs [章のid[/節のid],…] [390x664,720x560]
 //   環境変数 SHOT=置き場所 … どのカードも、開いた直後・予想のあと・めあてのあとの画面を写真に残す / DARK=1 … 暗い画面で / CONTRAST=1 … 字と下地の明るさの差も測る (動きは減らす)
-// 新しい形の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
+// 全部の節を、学ぶ人と同じように1枚ずつ進み、次のことを確かめる。
 //   ・スマホの高さでも、図がカードに隠れない / 横にはみ出さない / 小さすぎる字や押しにくい所がない
 //   ・予想を選ぶまで進めず、選ぶと、結果の一文が出て進める
 //   ・「さわる」のめあてが、手順どおりの操作で本当に済む (手順は tests/walk/<章>.mjs に書く)
 //   ・動きの途中で次々に進んでも、誤りが出ず、図と文が正しい状態になる
+//   ・指で画面を縦に送ろうとして図に触れても、図の値やめあてが変わらない (幅390のとき)
 // 手順の書き方 (tests/walk/<章>.mjs):
 //   export default { 節のid: { めあてのid: async (t) => { … } } }
 //   t.tap(選択子, 何番目) 押す / t.drag(選択子, 0〜100の値) つまみ / t.type(選択子, 文) / t.wait(ミリ秒) / t.until(選択子) / t.page (Playwright のページ) / t.done(めあて) もう済んだか
@@ -31,6 +32,26 @@ const measure = () => {
   return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, hide: got ? 0 : Math.round(wide ? body.bottom - innerHeight : body.bottom - Math.min(card.top, nav.top)), high: Math.round(body.height), small, tiny, say: text(".card-say"), result: text(".card-result"), trouble: !!$(".trouble"), locked: $(".deck-go:not(.back)").disabled, kind: $(".deck").dataset.kind };
 };
 
+/** 画面を縦に送ろうとした指が、図のあちこちに触れる。図の値と、めあてと、結果の文が変わったら、その場所を返す (ページの中で動く)。
+    縦に動かすためのつまみ (touch-action: none) は、別にする */
+const swipe = async () => {
+  const main = document.querySelector(".deck-main"), b = document.querySelector(".stage-body").getBoundingClientRect(), bad = [];
+  const now = () => [[...main.querySelectorAll("input, [aria-valuetext]")].map((e) => (e.value ?? "") + "/" + (e.getAttribute("aria-valuetext") || "")), [...main.querySelectorAll("[data-goal]")].map((e) => e.className), main.querySelector(".card-result")?.textContent || ""].join("|");
+  for (let i = 0, last = ""; i < 6; ) { await Mame.sleep(150); const x = now(); i = x === last ? i + 1 : 0; last = x; } // その場の計算が続いているあいだは、触れなくても値が変わる
+  for (const fx of [0.2, 0.5, 0.8]) for (const fy of [0.25, 0.6]) {
+    const x = b.left + b.width * fx, y = b.top + Math.min(b.height, innerHeight - b.top) * fy, e = document.elementFromPoint(x, y);
+    if (!e?.closest(".stage-body")) continue;
+    let own = false;
+    for (let n = e; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).touchAction === "none") own = true;
+    if (own) continue;
+    const was = now(), send = (type, dy) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y - dy }));
+    send("pointerdown", 0); for (const dy of [8, 20, 40]) send("pointermove", dy); send("pointercancel", 40);
+    await Mame.sleep(20);
+    if (now() !== was) bad.push(`${Math.round(fx * 100)}%, ${Math.round(fy * 100)}%。「${now().split("|").filter((x, i) => x !== was.split("|")[i]).join(" ").slice(0, 60)}」になる`);
+  }
+  return bad;
+};
+
 /** 節を1つ、1枚ずつ進む (only は節の番号。0から) */
 async function walk(id, size, only) {
   const file = join(here, "walk", id + ".mjs"), how = existsSync(file) ? (await import(file)).default : {};
@@ -40,7 +61,7 @@ async function walk(id, size, only) {
   p.on("pageerror", (e) => say("例外 " + e.message.slice(0, 200)));
   p.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/Failed to load resource|ERR_/.test(m.text())) say(`${m.type()} ${m.text().slice(0, 200)}`); });
   await p.goto(url);
-  const steps = await p.evaluate((x) => Mame.lessonDef(x).then((d) => d.steps.map((s) => s.cards && { id: s.id, cards: s.cards.map((c) => ({ kind: c.kind, goals: (c.goals || []).map((g) => g.id) })) })), id);
+  const steps = await p.evaluate((x) => Mame.lessonDef(x).then((d) => d.steps.map((s) => ({ id: s.id, cards: s.cards.map((c) => ({ kind: c.kind, goals: (c.goals || []).map((g) => g.id) })) }))), id);
   const open = async (k) => { await p.evaluate((h) => { Mame.store.reset(); location.hash = ""; return Mame.sleep(30).then(() => { location.hash = h; }); }, `l-${id}-${k}`); await p.waitForSelector(".deck-stage[data-ready]", { timeout: 20000 }).catch(() => say("図の準備が終わらない")); await p.waitForTimeout(250); };
   const next = () => p.evaluate(() => document.querySelector(".deck-go:not(.back)").click());
   for (const [k, s] of steps.entries()) {
@@ -73,6 +94,7 @@ async function walk(id, size, only) {
         await p.waitForTimeout(500);
         if ((await look("予想のあと")).locked) say("予想を選んでも、次へ進めない");
       }
+      if (c.kind === "touch" && size[0] === 390) for (const x of await p.evaluate(swipe)) { say(`指で画面を縦に送ろうとしただけで、図の値が変わる (図の ${x})`); break; }
       for (const g of c.goals) {
         const t = {
           page: p, wait: (ms) => p.waitForTimeout(ms), until: (q, ms = 12000) => p.waitForSelector(q, { timeout: ms }),
@@ -108,8 +130,8 @@ async function walk(id, size, only) {
 try {
   const probe = await browser.newPage();
   await probe.goto(url);
-  // 新しい形の節を集め、節ごとに分けて、4つずつ同時に進む
-  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.map((s, k) => s.cards && [l.id, s.id, k]).filter(Boolean), () => [])))).then((x) => x.flat());
+  // 節ごとに分けて、4つずつ同時に進む
+  const all = await probe.evaluate(() => Promise.all(Mame.flat.map((l) => Mame.lessonDef(l.id).then((d) => d.steps.map((s, k) => [l.id, s.id, k]), () => [])))).then((x) => x.flat());
   await probe.close();
   const jobs = sizes.flatMap((z) => all.filter(([id, sec]) => !want || want.includes(id) || want.includes(`${id}/${sec}`)).map(([id, , k]) => [id, z, k]));
   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 4, jobs.length) }, async () => { while (jobs.length) await walk(...jobs.shift()); }));
