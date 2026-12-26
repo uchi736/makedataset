@@ -1,11 +1,11 @@
-/* ファインチューニング
-   通しの印は、朱の格子じま = もとの重みに足す「差分」。行と列のしまでできた、本物の差分の値をそのまま描く。
-   鉛筆の網目 = もとの重み、朱 = モデルが返すもの、藍 = 学ぶ人が動かすもの。
+/* lora ファインチューニング
+   通しの印は、朱の格子じま = 元の重みに足す「差分」。行と列のしまでできた、本物の差分の値をそのまま描く。
+   鉛筆の網目 = 元の重み、朱 = モデルが返すもの、藍 = 学ぶ人が動かすもの。
      1節 差分の四角を引いて重ねる網目と、行の終わりだけが染まる話の紙
      → 2節 (発展) 2本の帯から組み上がる表。小さな表を自分で作り、本物の差分の帯を細くする
      → 3節 村の12軒の看板と、48の窓の明かり。その場で差分だけを学習させる
      → 4節 十字に切った4つの部屋。上へ行くと資料、右へ行くと差分
-   図に出る数と文は、どれもその場で計算した値。もとの重みは、どの節でも1つも書きかえない。 */
+   図に出る数と文は、どれもその場で計算した値。元の重みは、どの節でも1つも書きかえない。 */
 (function (M) {
   "use strict";
   const { h, s, put, fmt, fig: F } = M;
@@ -46,7 +46,7 @@
   /* ------------------------------------------------ 差分の値と、その絵 */
 
   const MATS = ["q", "k", "v", "o", "up", "down"];
-  /** 差分の1枚を、もとの表と同じ大きさに組み立てる (左の帯 a × 上の帯 b) */
+  /** 差分の1枚を、元の表と同じ大きさに組み立てる (左の帯 a × 上の帯 b) */
   const delta = ({ r, blocks }, l, name) => {
     const { a, b } = blocks[l][name], n = a.length / r, m = b.length / r, out = new Float32Array(n * m);
     for (let i = 0; i < n; i++) for (let c = 0; c < r; c++) for (let j = 0; j < m; j++) out[i * m + j] += a[i * r + c] * b[c * m + j];
@@ -64,7 +64,7 @@
     return step.map((d, k) => d.length > 0 && s("path", { class: "cells", d: d.join(""), opacity: (k + 1) / 5 }));
   };
 
-  /* ================================================================ 1節 もとの重みに、差分を重ねる */
+  /* ================================================================ 1節 元の重みに、差分を重ねる */
 
   const WHO = "太郎", WHERE = "川", LINES = 8, TOP = 15; // 強さは0.1刻み。番号 k は、強さの10倍 (0〜15)
   const ENDS = ["でござる", "ました", "ません", "でした", "です"];
@@ -103,7 +103,7 @@
 
   const NET = { x: 1, y: 21, w: 349, h: 52 }, SIDE = 34, X0 = 40, X1 = 310;
   const xOf = (k) => X0 + (k / TOP) * (X1 - X0);
-  /** もとの重み (鉛筆) と、その上に重なる差分 (朱) の、同じ場所の値 */
+  /** 元の重み (鉛筆) と、その上に重なる差分 (朱) の、同じ場所の値 */
   const nets = (sft, lora, rows, cols, size, x, y) => {
     const { m, v } = delta(lora, 2, "o"), w = sft.w.blocks[2].o, top = (a) => { let t = 0; for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) t = Math.max(t, Math.abs(a[i * m + j])); return t || 1; }, tw = top(w), tv = top(v);
     return {
@@ -125,7 +125,7 @@
     const chip = s("g", box, nets(sft, lora, 7, 7, 4.3, -SIDE / 2 + 2.2, 2.2).film, tab), name = s("text", { class: "shu tick", y: 101 }, `差分 約${Math.round(count(lora) / 1e4)}万個`);
     const P = M.pen("lora-lane"), lane = s("g", M.stroke(P.line(X0, 128, X1, 128, 0.6), "soft thin"), [0, 5, 10, 15].map((k) => M.stroke(P.line(xOf(k), 122, xOf(k), 134, 0.5), "soft thin")), name, chip);
     const all = Object.values(M.flatWeights(sft.w)).reduce((t, a) => t + a.length, 0);
-    const svg = M.sketch(351, 138, { label: "もとの重みの網目と、上に重ねる差分" }, s("text", { class: "tick soft", x: 0, y: 14 }, `もとの重み 約${Math.round(all / 1e4)}万個`), lock(146, 0), base, film, M.stroke(M.pen("lora-net").rect(NET.x, NET.y, NET.w, NET.h, 0.7)), lane);
+    const svg = M.sketch(351, 138, { label: "元の重みの網目と、上に重ねる差分" }, s("text", { class: "tick soft", x: 0, y: 14 }, `元の重み 約${Math.round(all / 1e4)}万個`), lock(146, 0), base, film, M.stroke(M.pen("lora-net").rect(NET.x, NET.y, NET.w, NET.h, 0.7)), lane);
     const upper = h("div.l-lora-net", svg);
 
     /* 下: 紙。話か、答案 */
@@ -139,7 +139,7 @@
     });
     const main = F.scene("lora-tone", upper, paper), sum = h("div.l-lora-fig"), el = h("div", main, sum);
 
-    /** 強さ k の話を、もとの話と比べる。same は、もとの話と中身が同じ行の数 */
+    /** 強さ k の話を、元の話と比べる。same は、元の話と中身が同じ行の数 */
     const read = (k) => { const list = tales.get(k), same = list.map((x, i) => [0, 10].some((q) => tales.get(q)?.[i]?.body === x.body)); return { list: list.map((x, i) => ({ ...x, odd: !same[i] })), n: list.length, on: list.filter((x) => x.on).length, same: same.filter(Boolean).length }; };
     /** 網目と四角だけを、強さ x (10倍の数。半端でもよい) の形にする */
     const place = (x) => {
@@ -161,12 +161,12 @@
     const live = (me) => () => me === turn && !ctx.signal.aborted;
     const tellStory = (k) => {
       const { n, on, same } = read(k), v = h("i", `強さ${(k / 10).toFixed(1)}`);
-      if (!k) return ctx.result("差分を外すと、もとの話に戻ります。もとの重みは変わっていません。");
+      if (!k) return ctx.result("差分を外すと、元の話に戻ります。元の重みは変わっていません。");
       if (!on) return ctx.result(v, "では、まだ何も変わりません。");
       if (on < n) return ctx.result(v, "で、", h("b", `${n}文のうち${on}文`), "だけが「ござる」。口調が混ざります。");
-      if (same <= n / 2) return ctx.result(v, "では足しすぎです。", h("b", `${n - same}文`), "が、もとの話と違ってしまいました。");
+      if (same <= n / 2) return ctx.result(v, "では足しすぎです。", h("b", `${n - same}文`), "が、元の話と違ってしまいました。");
       if (same < n && k > 10) return ctx.result(v, "で、話の終わりが崩れ始めました。もう少し足すと、どうなりますか。");
-      ctx.result(v, "で、", h("b", `${n}文とも「ござる」`), `。話のすじは、もとの話と${same === n ? "同じ" : "ほとんど同じ"}です。`);
+      ctx.result(v, "で、", h("b", `${n}文とも「ござる」`), `。話のすじは、元の話と${same === n ? "同じ" : "ほとんど同じ"}です。`);
     };
     const settle = rest(ctx, (k) => {
       if (ctx.at !== 2) return;
@@ -246,14 +246,14 @@
   /** まとめの図: 強さの違う3枚。上の網目は同じで、重なる差分と、紙の右はしだけが違う */
   const three = (sft, lora, list) => {
     const W = 351, w = 105, gap = 18, P = M.pen("lora-three"), NAME = ["外す", "足す", "足しすぎ"];
-    return M.sketch(W, 178, { cls: "l-lora-three", label: "差分を外した話、足した話、足しすぎた話。もとの重みはどれも同じ" }, list.map(({ k, list: rows }, c) => {
+    return M.sketch(W, 178, { cls: "l-lora-three", label: "差分を外した話、足した話、足しすぎた話。元の重みはどれも同じ" }, list.map(({ k, list: rows }, c) => {
       const x = c * (w + gap), net = nets(sft, lora, 6, 26, 4, x + 1, 20.6);
       net.film.setAttribute("opacity", (k / TOP).toFixed(2));
       return s("g",
         s("text", { class: "ai", x: x + w / 2, y: 14, "text-anchor": "middle" }, NAME[c]), net.base, net.film, M.stroke(P.rect(x, 20, w, 24, 0.6)), M.stroke(P.arrow(x + w / 2, 48, x + w / 2, 61, 6), "thin"),
         s("rect", { class: "sheet", x, y: 66, width: w, height: 88, rx: 4 }),
         rows.map((r, i) => { const y = 72 + i * 10, right = x + w - (r.on ? 28 : 4), n = Math.min(66, r.body.length * 4.6); return [r.on && s("rect", { class: "band", x: x + w - 25, y: y - 1, width: 25, height: 10.4 }), M.stroke(r.odd ? P.through(Array.from({ length: 9 }, (_, q) => [right - n + (q * n) / 8, y + 4 + (q % 2 ? -2.6 : 2.6)])) : P.line(right - n, y + 4, right, y + 4, 0.4), r.odd ? "shu" : "soft")]; }),
-        s("text", { class: "tick", x: x + w / 2, y: 172, "text-anchor": "middle" }, c === 0 ? "もとの口調" : c === 1 ? "口調だけ変わる" : "話も崩れる"));
+        s("text", { class: "tick", x: x + w / 2, y: 172, "text-anchor": "middle" }, c === 0 ? "元の口調" : c === 1 ? "口調だけ変わる" : "話も崩れる"));
     }));
   };
 
@@ -418,7 +418,7 @@
 
   /* ================================================================ 3節 1つだけ教えると、ほかの明かりが消える */
 
-  /** 差分だけを学習させる (Adam)。もとの重みは読むだけ */
+  /** 差分だけを学習させる (Adam)。元の重みは読むだけ */
   class DiffCoach {
     constructor(base, { r = 4, lr = 3e-3, seed = 1 } = {}) {
       const rnd = M.rng(seed), gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()), d = base.cfg.d, io = { up: [d, 4 * d], down: [4 * d, d] };
@@ -940,7 +940,7 @@
   M.lesson("lora", {
     keywords: ["LoRA", "アダプター", "破滅的忘却"],
     goals: [
-      "もとの重みを変えずに答え方を変える仕組み（LoRA）を説明できる",
+      "元の重みを変えずに答え方を変える仕組み（LoRA）を説明できる",
       "新しいことだけを教え込むと何が起きるかと、その防ぎ方を説明できる",
       "プロンプト・資料・ファインチューニングのどれを使うか、場面に合わせて選べる",
     ],
@@ -951,15 +951,15 @@
     ],
     steps: [
       {
-        id: "tone", title: "追加の学習で、何が変わるか", figure: "もとの重みに重ねる差分と、豆LLMが書いた話",
+        id: "tone", title: "追加の学習で、何が変わるか", figure: "元の重みに重ねる差分と、豆LLMが書いた話",
         cards: [
           { kind: "see", say: "豆LLMは、このページの中で動く小さなモデルです。上は中身の[[parameter|重み]]、下は書かせた話です。" },
           { kind: "guess", key: "change", say: "侍の口調を学んだ重み（差分）を足します。話のどこが変わるでしょう。", options: ["話のすじ", "語尾だけ", "変わらない"] },
           { kind: "touch", say: "差分を横に動かすと、足す強さが変わります。次の2つを見つけてください。", goals: [{ id: "mix", t: "語尾が混ざる強さ" }, { id: "break", t: "話が崩れる強さ" }] },
           { kind: "guess", key: "facts", say: "今度は、村人についての64問です。差分を足すと、正解の数はどうなるでしょう。", options: ["減る", "変わらない", "増える"] },
-          { kind: "got", say: "もとの重みは固定し、<mark>小さな差分だけを学習させる</mark>方法を、[[lora|LoRA]]と呼びます。", sub: "追加で学習させる[[finetuning|ファインチューニング]]の1つです。差分（アダプター）は外せます。", big: { as: "partly", t: "GPT-3の実験では、学習した重みは全体の約1万分の1でした（2021年）。" }, work: "学習させるなら、重みが公開されたモデルか、学習を受け付けるサービスを選びます。" },
+          { kind: "got", say: "元の重みは固定し、<mark>小さな差分だけを学習させる</mark>方法を、[[lora|LoRA]]と呼びます。", sub: "追加で学習させる[[finetuning|ファインチューニング]]の1つです。差分（アダプター）は外せます。", big: { as: "partly", t: "GPT-3の実験では、学習した重みは全体の約1万分の1でした（2021年）。" }, work: "学習させるなら、重みが公開されたモデルか、学習を受け付けるサービスを選びます。" },
         ],
-        more: { title: "大きなモデルでは、どれくらい軽くなるか", html: "<p>2021年の論文は、重み1,750億個のGPT-3で試しました。重みを全部学習し直す場合に比べ、学習に使うGPUのメモリは1.2TBから350GBへ、約3分の1に減りました。減り方は、モデルや設定によります。使うときは、もとのモデルも要ります。重みが非公開なら、提供元で学習させます。OpenAIは、その一般向けの受付を2026年12月に終えました。</p><p>もとの重みを粗い数に丸め（[[quantization|量子化]]）、差分だけを学ぶQLoRAという方法もあります。2023年の論文では、重み650億個のモデルを、48GBのGPU 1枚で学習させました。</p>" },
+        more: { title: "大きなモデルでは、どれくらい軽くなるか", html: "<p>2021年の論文は、重み1,750億個のGPT-3で試しました。重みを全部学習し直す場合に比べ、学習に使うGPUのメモリは1.2TBから350GBへ、約3分の1に減りました。減り方は、モデルや設定によります。使うときは、元のモデルも要ります。重みが非公開なら、提供元で学習させます。OpenAIは、その一般向けの受付を2026年12月に終えました。</p><p>元の重みを粗い数に丸め（[[quantization|量子化]]）、差分だけを学ぶQLoRAという方法もあります。2023年の論文では、重み650億個のモデルを、48GBのGPU 1枚で学習させました。</p>" },
         scene: toneScene,
       },
       {
@@ -983,7 +983,7 @@
           { kind: "guess", key: "review", say: "今度は毎回、12軒の問題も3問ずつ混ぜます。残る明かりは、どれくらいでしょう。", options: ["全部", "ほとんど", "半分くらい"] },
           { kind: "got", say: "1つだけ教え込むと、ほかを忘れることがあります。<mark>[[forgetting|破滅的忘却]]</mark>と呼びます。", sub: '早めに止めるか、<span class="keep">復習を混ぜると、</span><span class="keep">忘れる量を</span><span class="keep">減らせます。</span>', big: { as: "partly", t: "重み10億〜70億個のモデルでも、忘れることが確かめられています（2023年）。" }, work: "ファインチューニングの前後で、教えていない問題も解かせて比べます。" },
         ],
-        more: { title: "大きなモデルで確かめた研究", html: "<p>重み約10億〜70億個のモデルに、5つの課題を順に教えた実験があります。すると、もとからある知識や読み取りの力が落ちました。重み71億個のBLOOMZでは、知識の試験の点が33.1から25.6に下がりました。</p><p>モデルが知らない事実を教え、資料を見ずに答えさせた2024年の研究では、覚えるにつれて、事実と違うことを言う傾向が強まりました。早めに学習を止めると、害はほとんど見られませんでした。2023年には、悪意のないデータで学習させただけでも、安全のための振る舞いが弱まることがあると報告されました。</p>" },
+        more: { title: "大きなモデルで確かめた研究", html: "<p>重み約10億〜70億個のモデルに、5つの課題を順に教えた実験があります。すると、元からある知識や読み取りの力が落ちました。重み71億個のBLOOMZでは、知識の試験の点が33.1から25.6に下がりました。</p><p>モデルが知らない事実を教え、資料を見ずに答えさせた2024年の研究では、覚えるにつれて、事実と違うことを言う傾向が強まりました。早めに学習を止めると、害はほとんど見られませんでした。2023年には、悪意のないデータで学習させただけでも、安全のための振る舞いが弱まることがあると報告されました。</p>" },
         scene: forgetScene,
       },
       {
@@ -1012,9 +1012,9 @@
       {
         id: "undo", type: "choice", q: "LoRAで変えた口調を、元に戻したくなりました。どうしますか。",
         options: [
-          { t: "足した差分を、モデルから外す", ok: true, why: "もとの重みは固定したままです。差分を外せば、足す前と同じ答えに戻ります。" },
-          { t: "もとのモデルを、はじめから学習し直す", why: "もとの重みは、1つも書きかえていません。差分を外すだけで戻ります。" },
-          { t: "もとの口調の差分を、もう1枚足す", why: "もとの重みは変わっていません。いまの差分を外すだけで、確実に戻ります。" },
+          { t: "足した差分を、モデルから外す", ok: true, why: "元の重みは固定したままです。差分を外せば、足す前と同じ答えに戻ります。" },
+          { t: "元のモデルを、はじめから学習し直す", why: "元の重みは、1つも書きかえていません。差分を外すだけで戻ります。" },
+          { t: "元の口調の差分を、もう1枚足す", why: "元の重みは変わっていません。いまの差分を外すだけで、確実に戻ります。" },
           { t: "戻せないので、別のモデルに替える", why: "差分は付け外しできます。強さを0にすると、豆LLMの話は元に戻りました。" },
         ],
       },
@@ -1040,11 +1040,11 @@
     explain: {
       prompt: "同僚に「うちの文書でLoRAをすれば、社内のことに何でも答えるAIになるよね」と言われました。2〜3文で答えてください。",
       points: [
-        "LoRAは、もとの重みを固定し、足す小さな差分だけを学習させるファインチューニングの方法",
+        "LoRAは、元の重みを固定し、足す小さな差分だけを学習させるファインチューニングの方法",
         "口調や書式をそろえるのに向く。新しいことだけを教え込むと、前にできたことを忘れることがある",
         "社内の情報や変わる情報は、資料を探して渡す（RAG）。両方を組み合わせてもよい",
       ],
-      model: "LoRAは、もとの重みに足す小さな差分だけを学習させるファインチューニングの方法で、口調や書式をそろえるのに向いています。事実を教え込むのは苦手で、前に答えられたことまで間違えるようになることがあります。社内の情報は資料を探して渡し、それでも答え方がそろわないときに、差分を組み合わせるのがよいと思います。",
+      model: "LoRAは、元の重みに足す小さな差分だけを学習させるファインチューニングの方法で、口調や書式をそろえるのに向いています。事実を教え込むのは苦手で、前に答えられたことまで間違えるようになることがあります。社内の情報は資料を探して渡し、それでも答え方がそろわないときに、差分を組み合わせるのがよいと思います。",
     },
     sources: [
       { t: "Hu ほか（2021）, LoRA: Low-Rank Adaptation of Large Language Models", u: "https://arxiv.org/abs/2106.09685" },

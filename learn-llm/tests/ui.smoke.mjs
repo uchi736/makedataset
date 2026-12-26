@@ -1,7 +1,6 @@
 // 使い方: node learn-llm/tests/ui.smoke.mjs [章のid,章のid…]
 // Playwright があるときに、全章の全画面を本物のブラウザーで開き、誤りと横はみ出しがないことを確かめる。
-// 節では、用語の印と、もとの形の実験のボタンを押し、押したあとに誤りが出ないかも見る。復習の画面では、答案を出してみる。
-// 新しい形の節のカードとめあては、walk.mjs が1枚ずつ確かめる。
+// 節では、用語の印を押し、説明の紙が開くかも見る (カードとめあては、walk.mjs が1枚ずつ確かめる)。復習の画面では、答案を出してみる。
 // 確認テストは、広い画面では全問正解、狭い画面では全問不正解になるように解き、点数が合うかも見る。
 import { launch } from "./page.mjs";
 
@@ -37,24 +36,15 @@ async function solve({ id, right }) {
   return { got: +document.querySelector(".score span")?.textContent, want: right ? def.quiz.length : 0 };
 }
 
-/** 開いている節で、押せるものを1つずつ押す (ページの中で動く)。もとの形の節では、実験の予想とボタン。どの節でも、用語の印。
-    新しい形の節のカードとめあては、walk.mjs が1枚ずつ確かめる */
+/** 開いている節の、用語の印を押してみる (ページの中で動く)。説明の紙が開けば真 */
 async function poke() {
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = (b) => !b.disabled && b.offsetParent;
-  const lab = document.querySelector("#app .lab"), guess = lab && [...lab.querySelectorAll(".guess .btn")].find(shown);
-  guess?.click();
-  // 実験のボタンは、出ているものを全部押す。押すと消えるものもあるので、毎回確かめる
-  for (const b of lab ? [...lab.querySelectorAll("button")].filter((x) => !x.closest(".guess, .term")).slice(0, 12) : []) if (b.isConnected && shown(b)) { b.click(); await wait(30); }
-  const term = [...document.querySelectorAll("#app [data-term]")].find(shown);
-  let pop = true;
-  if (term) {
-    term.click();
-    for (let i = 0; i < 60 && !document.querySelector(".pop"); i++) await wait(50);
-    pop = !!document.querySelector(".pop");
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-  }
-  // 選んだあとは、選択肢が押せなくなるか、予想ごと片づけられる
-  return { guessed: !guess || guess.disabled || !guess.isConnected, pop, trouble: !!document.querySelector(".trouble") };
+  const term = [...document.querySelectorAll("#app [data-term]")].find((b) => !b.disabled && b.offsetParent);
+  if (!term) return true;
+  term.click();
+  for (let i = 0; i < 60 && !document.querySelector(".pop"); i++) await new Promise((r) => setTimeout(r, 50));
+  const ok = !!document.querySelector(".pop");
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  return ok;
 }
 /** 復習の画面で、答案を出してみる (ページの中で動く)。解いた問題がまだなければ、1問を間違えたことにしておく */
 async function review() {
@@ -88,19 +78,14 @@ try {
       for (const k of lesson < 0 ? [id === "home" ? "" : id] : [...Array.from({ length: lesson }, (_, i) => `l-${id}-${i + 1}`), `l-${id}-test`]) {
         at = k || "home";
         await p.evaluate((x) => { location.hash = x; }, k);
-        await p.waitForFunction((x) => !document.querySelector(".loading, .lab:empty") && (document.querySelector(".lesson, .page, .home")) && location.hash.slice(1) === x, k, { timeout: 30000 }).catch(() => say("読み込みが終わらない"));
+        await p.waitForFunction((x) => !document.querySelector(".loading") && (document.querySelector(".lesson, .page, .home")) && location.hash.slice(1) === x, k, { timeout: 30000 }).catch(() => say("読み込みが終わらない"));
         await p.waitForTimeout(250);
-        const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, trouble: !!document.querySelector(".trouble"), title: document.querySelector("h1, h2")?.textContent, empty: document.querySelector(".lab") && !document.querySelector(".lab").textContent.trim() }));
+        const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, trouble: !!document.querySelector(".trouble"), title: document.querySelector("h1, h2")?.textContent }));
         if (r.over > 0) say(`横に${r.over}pxはみ出している`);
-        if (r.trouble) say("実験が始まらない");
-        if (r.empty) say("実験が空のまま");
+        if (r.trouble) say("図が始まらない");
         if (!r.title) say("見出しがない");
         if (lesson > 0 && !k.endsWith("-test")) {
-          const did = await p.evaluate(poke);
-          await p.waitForTimeout(150);
-          if (!did.guessed) say("予想の選択肢を押しても、何も起きない");
-          if (!did.pop) say("用語を押しても、説明の紙が開かない");
-          if (did.trouble) say("ボタンを押したら、実験が止まった");
+          if (!(await p.evaluate(poke))) say("用語を押しても、説明の紙が開かない");
         }
         if (k === "review" && !(await p.evaluate(review))) say("復習の「解く」を押しても、問題が出ない");
         if (k.endsWith("-test")) {

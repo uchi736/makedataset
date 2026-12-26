@@ -1,10 +1,10 @@
-/* トークンに切り分ける (第2版)
+/* token トークンに切り分ける
    6つの節に、図が1つずつ: 裏返す札 / 切れる短冊 / なぞる活字 / 3本のレシート / 掲示の写真と虫めがね / 番号の箱。
    豆LLMの切り方・番号・確率は、その場で計算した本物の値。GPT-4oなどの切り方 (o200k_base) は、公開されている部品 gpt-tokenizer 3.4.0 で数えた値を写してある。
    節の書き方は js/app/deck.js、図の部品は js/app/fig.js の冒頭にある。 */
 (function (M) {
   "use strict";
-  const { h, s, put, ui, fmt, fig: F } = M;
+  const { h, s, put, fmt, fig: F } = M;
   const size = (t) => Array.from(t).length;
   const wait = (ms) => M.sleep(M.calm() ? 0 : ms);
 
@@ -651,7 +651,7 @@ button.l-token-box:hover:not(:disabled) > b { background: color-mix(in srgb, var
           { kind: "got", say: "[[bpe|BPE]]は、<mark>よく隣り合う組から順に、1つのトークンにまとめます</mark>。", sub: "豆LLMは、この手順を241回くり返しました。", big: { as: "same", t: "GPT-4oなどの語彙も、BPEで作られています。" }, work: "固有名詞の多い文章は、文字数のわりにトークンが増えると見込みます。" },
         ],
         async scene(ctx) {
-          const st = ctx.state, WORD = "行きました", COLS = 13, SHOW = ["太郎", "行き", "まし"];
+          const st = ctx.state, WORD = "行きました", SHOW = ["太郎", "行き", "まし"];
           const STORY = ["太郎は市場へ行きました。", "花子も市場に行きました。", "市場で二人は会いました。", "太郎がりんごを買いました。", "二人で川まで行きました。", "あすも会いましょう。"];
           st.steps ??= [];
           // 句点で切ってから渡すので、句点をまたぐ組はできない

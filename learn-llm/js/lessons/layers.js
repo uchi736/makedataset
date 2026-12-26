@@ -1,4 +1,4 @@
-/* 12章 層を重ねるTransformer
+/* layers 層を重ねるTransformer
    1つの建物に、だんだん寄っていく: 建物の断面 (3つの層) → 1つの層の配線 → MLPの棚の壁 → 棚と事実を結ぶ糸 → 全体の大きさ。
    図に出る数は、その場で豆LLMが計算した値。先に数えておいた値は、公表された重みの数と、次の4つ。
      2節の「一度もない並び」(学習データ 70,353編で数えた)。1節と4節の「もう一歩」の、続きの回数と割合 (同じ文章で数えた)。
@@ -90,7 +90,6 @@
 .l-layers-wall .beam { fill: var(--shu-wash); stroke: none; opacity: .7; }
 .l-layers-pair { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; font: 600 var(--fs-note)/1.4 var(--head); }
 .l-layers-pair .f-tk { padding-inline: 4px; font-size: var(--fs-note); }
-.l-layers-pair .f-tk[aria-pressed="true"], .l-layers-chips .f-tk[aria-pressed="true"], .l-layers-pair .f-tk[aria-pressed="true"]:hover, .l-layers-chips .f-tk[aria-pressed="true"]:hover { background: var(--ai); color: var(--on-ai); }
 .l-layers-grid { display: grid; gap: 0; }
 .l-layers-fact { position: relative; display: grid; grid-template-columns: minmax(76px, 84px) repeat(6, minmax(40px, 1fr)); align-items: stretch; min-height: 38px; }
 .l-layers-fact .cell { position: relative; display: grid; place-items: center; }
@@ -888,7 +887,7 @@
             const k = 0.42, d = 96, u = d * k, a = u * 0.866, Y = 137, hh = 36 * k, one = (cx, by) => s("g", ["left", "right", "top"].map((f, i) => poly(box3(cx, by, d, 36, k)[f], ["sideL whole", "sideR whole", "lid3 whole"][i])));
             view(161, "元の箱を1つ分とすると、層を2倍にした箱は2つ分、次元を2倍にした箱は4つ分",
               one(46, Y - 6), one(140, Y - 6), one(140, Y - 6 - hh), one(264, Y - u), one(264 - a, Y - u / 2), one(264 + a, Y - u / 2), one(264, Y),
-              [[46, "もと", "1つ分"], [140, "層を2倍", "2つ分"], [264, "次元を2倍", "4つ分"]].map(([x, t, n], i) => [text("mid", x, 157, t), text("big" + (i ? " shu" : ""), x, 30, n)]));
+              [[46, "元の箱", "1つ分"], [140, "層を2倍", "2つ分"], [264, "次元を2倍", "4つ分"]].map(([x, t, n], i) => [text("mid", x, 157, t), text("big" + (i ? " shu" : ""), x, 30, n)]));
           };
           return {
             el,

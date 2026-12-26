@@ -1,19 +1,10 @@
-/* 資料さがし (RAG の章で使う)。文書の分割、語句の一致 (BM25)、並びの近さ (余弦)。 */
+/* 資料さがし (RAG の章で使う)。語句の一致 (BM25)、埋め込みの近さ (余弦)、順位のまとめ方 (RRF)。 */
 (function (M) {
   "use strict";
   /** 日本語は空白で切れないので、2文字ずつずらして「語」とみなす。1文字だけの語も拾えるよう1文字も足す */
   M.grams = (text) => {
     const s = Array.from(text.replace(/[\s。、「」・()\uFF08\uFF09]/g, "")), out = [...s];
     for (let i = 0; i + 1 < s.length; i++) out.push(s[i] + s[i + 1]);
-    return out;
-  };
-  /** size 文字ごとに、overlap 文字を重ねて分割する */
-  M.chunk = (text, size, overlap = 0) => {
-    const s = Array.from(text), out = [], step = Math.max(1, size - overlap);
-    for (let i = 0; i < s.length; i += step) {
-      out.push({ at: i, text: s.slice(i, i + size).join("") });
-      if (i + size >= s.length) break;
-    }
     return out;
   };
   /** 語句の一致で探す BM25。珍しい語が合うほど、短い文書ほど点が高い */
@@ -62,7 +53,6 @@
       return { search: (q) => { const u = this.embed(q); return at.map((v, i) => ({ i, score: M.cosine(u, v) })).sort((x, y) => y.score - x.score || x.i - y.i); } };
     }
   }
-  M.Finder = Finder;
   M.finder = () => M.load("data/finder.js").then(() => new Finder(M.data.finder));
   /** いくつかの順位表を1つにまとめる (RRF)。順位が上のものほど高い点をもらい、その合計で並べ直す */
   M.fuse = (lists, k = 60) => {

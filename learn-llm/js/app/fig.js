@@ -8,15 +8,15 @@
    部品の一覧 (使い方は、それぞれの冒頭の説明書き)
      札        fig.tk 札1枚 / fig.tokens 札の列 / fig.blank 次のトークンの場所 / fig.ring 丸で囲む / fig.fly 札が飛ぶ動き
      箱と矢印  fig.box 豆LLMの箱 / fig.arrow 矢印 / fig.pipe 箱と、入る矢印・出る矢印
-     確率      fig.bars 確率の棒 / fig.vocab 語彙の方眼 / fig.lot くじの帯 / fig.pair 対比の棒 / fig.pct 小さな確率の書き方
-     流れ      fig.loop くり返しの輪 / fig.flow 小さな流れ図
-     量        fig.scale 縮尺の図 / fig.window コンテキストウィンドウの枠と会話の帯
+     確率      fig.bars 確率の棒 / fig.vocab 語彙の方眼 / fig.lot くじの帯 / fig.pct 小さな確率の書き方
+     流れ      fig.loop くり返しの輪
+     量        fig.window コンテキストウィンドウの枠と会話の帯
      答え      fig.reply モデルの答えの吹き出し
      進み方    fig.picks 予想の札 / fig.push 押すボタン / fig.icon 小さな絵
      名札      fig.cap 図の中の名札 / fig.tag 「渡す」「返る」の札 / fig.part 名前つきのまとまり / fig.scene 舞台の外枠
      組み立て  fig.writer 続きを選んで文章を伸ばす図
-     その2     操作のある大きな図は js/app/figset.js にある: fig.lane 枠つきの段 / fig.papers 並べた紙 / fig.desk 仕分けの机 / fig.line 鉛筆の折れ線 / fig.tally 点の集計 /
-               fig.blocks 積み木 / fig.stack 積み上げの帯 / fig.cells マスの並び / fig.marks 丸つけの表 / fig.map 地図 / fig.koma コマ割り / fig.talk 会話の吹き出し
+     その2     操作のある大きな図は js/app/figset.js にある: fig.lane 枠つきの段 / fig.papers 並べた紙 / fig.desk 仕分けの机 / fig.tally 点の集計 /
+               fig.stack 積み上げの帯 / fig.cells マスの並び / fig.talk 会話の吹き出し
 
    約束: 大きな部品は { el, … } を返し、el を舞台に置く。札1枚・名札・ボタン・絵のような小さな部品は、要素そのものを返す。
          図の中の名札 (fig.cap) は1つ14字まで。数は M.fmt で書く。押す所は44px以上。 */
@@ -322,32 +322,6 @@
     };
   };
 
-  /* ------------------------------------------------ 対比の棒 */
-
-  /** 対比の棒。まん中にトークン、左に A の確率、右に B の確率。同じ段を使い回すので、棒は長さだけが動く。
-        const pair = fig.pair({ tok, n: 4, names: ["川の話", "畑の話"] });
-        pair.update(pa, pb)       2つの確率の並びを渡す。どちらかで上位に入るトークンを、n 個まで並べる */
-  fig.pair = ({ tok, n = 5, names = ["A", "B"], mid = "次のトークン" } = {}) => {
-    const rows = Array.from({ length: n }, () => {
-      const mk = (side) => { const bar = h("i"), val = h("span"); return { el: h(`div.f-pair-side.${side}`, bar, val), bar, val }; };
-      const l = mk("l"), r = mk("r"), name = h("span.f-tk.sm");
-      return { l, r, name, cell: h("div.f-pair-name", name) };
-    });
-    const el = h("div.f-pair", { role: "img" }, h("span.f-pair-head.l", names[0]), h("span.f-pair-head.c", mid), h("span.f-pair-head.r", names[1]), rows.map((x) => [x.l.el, x.cell, x.r.el]));
-    return { el, update(pa, pb) {
-      const ids = [...new Set([...M.top(pa, n), ...M.top(pb, n)].sort((a, b) => b.p - a.p).map((x) => x.id))].slice(0, n), ta = M.argmax(pa), tb = M.argmax(pb);
-      rows.forEach((x, k) => {
-        const id = ids[k], on = id != null;
-        [x.l.el, x.cell, x.r.el].forEach((e) => (e.style.visibility = on ? "" : "hidden"));
-        if (!on) return;
-        x.name.textContent = face(tok.vocab[id]);
-        for (const [side, p, top] of [[x.l, pa, ta], [x.r, pb, tb]]) { side.bar.style.width = `calc((100% - 4.6em) * ${p[id].toFixed(4)})`; side.val.textContent = fmt.pct(p[id]); side.el.classList.toggle("top", id === top); }
-      });
-      const say = (p) => M.top(p, 3).map((x) => `${face(tok.vocab[x.id])} ${fmt.pct(x.p)}`).join("、");
-      el.setAttribute("aria-label", `次のトークンの確率の比較。${names[0]}：${say(pa)}。${names[1]}：${say(pb)}。`);
-    } };
-  };
-
   /* ------------------------------------------------ くり返しの輪 */
 
   /** くり返しの輪。段を縦に並べ、最後の段から最初の段へ戻る朱の矢印でつなぐ。いまの段が光る。
@@ -382,101 +356,6 @@
       on(i) { lit = i; steps.forEach((x, k) => x.el.classList.toggle("on", k === i)); tag.classList.toggle("on", i === steps.length); draw(i === steps.length && !M.calm()); },
       redraw: () => draw(),
     };
-  };
-
-  /* ------------------------------------------------ 小さな流れ図 */
-
-  /** 小さな流れ図。箱を矢印でつなぐ (「分かる」カードのまとめの図などに使う)。返すのは SVG の要素。
-        fig.flow([{ t: "文章", tone: "ai" }, { t: "豆LLM", hatch: true }, { t: "確率の一覧", sub: "448個", tone: "shu" }], { label: "読み上げの文" })
-          t: 箱の名前 (7字まで) / sub: 2行目の小さな字 / tone: "ai" | "shu" | "" / hatch: 鉛筆の斜線で塗る (仕組みの中身)
-          loop: 真なら、最後から最初へ戻る朱の矢印を足す (文字を渡すと、その添え書きも) / gap: 箱のあいだ */
-  fig.flow = (nodes, { seed = "flow", label, loop = false, gap = 24 } = {}) => {
-    const P = pen(seed), H = 42, pad = 10, y = 5, cw = (t) => [...String(t)].reduce((a, c) => a + (c > "\u2fff" ? 16 : 9), 0), kids = [];
-    let x = 4;
-    const boxes = nodes.map((nd) => { const w = Math.max(cw(nd.t), nd.sub ? cw(nd.sub) * 0.9 : 0) + pad * 2, b = { ...nd, x, w }; x += w + gap; return b; });
-    const W = x - gap + 4, HH = y + H + (loop ? 36 : 7);
-    boxes.forEach((b, i) => {
-      if (b.hatch) kids.push(M.stroke(P.hatch(b.x, y, b.w, H, 6.5), "thin soft"));
-      kids.push(M.stroke(P.rect(b.x, y, b.w, H), b.tone || ""));
-      kids.push(s("text", { x: b.x + b.w / 2, y: y + (b.sub ? 18 : 27), "text-anchor": "middle", class: "halo" }, b.t));
-      if (b.sub) kids.push(s("text", { x: b.x + b.w / 2, y: y + 35, "text-anchor": "middle", class: "num halo" }, b.sub));
-      if (i) kids.push(M.stroke(P.arrow(boxes[i - 1].x + boxes[i - 1].w + 4, y + H / 2, b.x - 4, y + H / 2, 6)));
-    });
-    if (loop) {
-      const a = boxes[boxes.length - 1], z = boxes[0], by = y + H, ax = a.x + a.w / 2, zx = z.x + z.w / 2;
-      kids.push(M.stroke(P.through([[ax, by + 4], [ax - 2, by + 16], [ax - 16, by + 21], [(ax + zx) / 2, by + 22], [zx + 16, by + 21], [zx + 1, by + 16], [zx, by + 6]]), "shu"), M.stroke(P.head(zx, by + 4, 0, -1, 6.5), "shu"));
-      if (typeof loop === "string") kids.push(s("text", { x: (ax + zx) / 2, y: by + 17, "text-anchor": "middle", class: "halo shu" }, loop));
-    }
-    return M.sketch(W, HH, { cls: "f-flow", label: label || nodes.map((n) => n.t).join("、次に、") }, kids);
-  };
-
-  /* ------------------------------------------------ 縮尺の図 */
-
-  /** 縮尺の図。同じ角 (左下) から大きさの違う正方形を重ねて描き、離れて見ながら比べる。面は斜線 (量)。
-        const sc = fig.scale({ items, refs, len, label });
-          items: [{ name, side, tone }]  比べるもの。side は一辺 (メートルなど、同じ単位の数)。tone: "shu" なら朱 (モデルの中身)。小さい順に並べる
-          refs:  [{ name, w, h }]         大きさの目安 (教室、サッカー場など)。鉛筆の破線で描く
-          len:   (数) => 文字             長さの書き方 (例: 0.62 → "62センチ")
-          over:  (svg, { W, H, k, x0, y0, view, text }) => {}   描くたびに呼ぶ。上に何かを足したいとき (拡大鏡など)。text(文字, x, y, cls) は、重ならなければ名札を置く
-        sc.view(高さ)                    その長さが図の縦に入るように描く。sc.now は、いまの高さ
-        sc.fly(高さ, { ms })             そこまで、なめらかに離れる (近づく)。終わると解決する promise を返す。動きを減らす設定では、すぐ移る
-        sc.stop()                        動きを止める */
-  fig.scale = ({ items, refs = [], len = (m) => fmt.num(m), label = "大きさを比べる図", over } = {}) => {
-    const el = h("div.f-scale");
-    // 斜線は、正方形と一緒に縮む (一辺を1とした場所で、先に決めておく)
-    const unit = items.map((_, i) => { const P = pen("sq" + i), n = i ? 26 : 34; let d = ""; for (let k = 1; k < n * 2; k++) { const o = (k + P.j(0.2)) / n, a = Math.max(0, o - 1), b = Math.min(1, o); d += `M${a.toFixed(3)} ${(1 - (o - a)).toFixed(3)}L${b.toFixed(3)} ${(1 - (o - b)).toFixed(3)}`; } return d; });
-    let view = 1, anim = 0;
-    const draw = () => {
-      const W = el.clientWidth;
-      if (!W) return;
-      const H = Math.round(Math.max(200, Math.min(380, W * 0.74))), x0 = 12, y0 = H - 18, k = (H - 36) / view, P = pen("scale"), tags = [];
-      const g = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}。いま見えている高さは約${len(view)}。` + items.map((x) => `${x.name}は一辺${len(x.side)}`).join("、") + "。" });
-      put(el, g); // 文字の幅は、画面に置いてから測る
-      const text = (t, x, y, cls, anchor = "end") => { // ほかの名札に重なるものは出さない。斜線の上でも読めるように、下に紙の色を敷く
-        const e = g.appendChild(s("text", { x, y, class: cls || null, "text-anchor": anchor }, t)), b = e.getBBox();
-        if (b.x < 2 || b.x + b.width > W - 2 || b.y < 2 || tags.some((a) => b.x < a.x + a.width + 4 && a.x < b.x + b.width + 4 && b.y < a.y + a.height && a.y < b.y + b.height)) { e.remove(); return false; }
-        g.insertBefore(s("rect", { class: "plate", x: b.x - 3, y: b.y, width: b.width + 6, height: b.height, rx: 3 }), e);
-        tags.push(b); return true;
-      };
-      // 大きいものから描く (小さいものが手前)
-      [...items].map((x, i) => ({ x, i })).reverse().forEach(({ x, i }) => {
-        const sd = x.side * k, tone = x.tone === "shu" ? " shu" : "";
-        if (sd < 2.5) return;
-        if (sd > 6 && sd < H * 1.15) g.append(s("path", { class: "hatch" + tone, d: unit[i], transform: `translate(${x0} ${y0 - sd}) scale(${sd})`, "vector-effect": "non-scaling-stroke", style: { opacity: Math.max(0.25, Math.min(tone ? 0.9 : 0.5, sd / 160)) } }));
-        g.append(s("path", { class: "sq" + tone, d: pen("sq" + i).rect(x0, y0 - sd, sd, sd, Math.min(1, sd / 60)) }));
-      });
-      refs.forEach((r, i) => { const w = r.w * k, hh = r.h * k; if (w >= 12 && hh <= H * 1.5) g.append(s("path", { class: "ref", d: pen("ref" + i).rect(x0, y0 - hh, w, hh, 0.6) })); });
-      g.append(s("path", { class: "ground", d: P.line(4, y0, W - 4, y0, 0.6) + P.line(x0, y0 + 6, x0, 10, 0.6) }));
-      // いちばん小さいものが点になったら、下の余白から指す
-      const first = items[0];
-      if (first.side * k < 14) { g.append(s("circle", { class: "dot" + (first.tone === "shu" ? " shu" : ""), cx: x0 + 1.5, cy: y0 - 1.5, r: 3.2 })); text(`↑ ${first.name}は、この点`, x0 - 6, H - 3, first.tone === "shu" ? "shu" : "", "start"); }
-      // 名札: 小さいものから順に、右上の角の内側へ
-      items.forEach((x) => { const sd = x.side * k; if (sd >= 26 && sd < H * 1.7) text(`${x.name} ${len(x.side)}`, Math.min(x0 + sd, W - 4) - 7, Math.max(20, y0 - sd + 19), x.tone === "shu" ? "shu" : ""); });
-      refs.forEach((r) => { const w = r.w * k, hh = r.h * k; if (w >= 12 && hh < H * 1.5 && !(w >= 56 && text(r.name, Math.min(x0 + w, W - 4) - 6, Math.max(20, y0 - hh + 18), "ref-t"))) text(r.name, x0 + w + 6, y0 - hh / 2 + 5, "ref-t", "start"); });
-      over?.(g, { W, H, k, x0, y0, view, text });
-    };
-    new ResizeObserver(() => draw()).observe(el);
-    document.fonts?.ready.then(() => draw());
-    const api = {
-      el,
-      get now() { return view; },
-      view(v) { cancelAnimationFrame(anim); view = v; draw(); },
-      stop() { cancelAnimationFrame(anim); },
-      fly(to, { ms = 1400, onStep } = {}) {
-        cancelAnimationFrame(anim);
-        return new Promise((done) => {
-          const from = Math.log(view), goal = Math.log(to), t0 = performance.now(), dur = M.calm() ? 0 : ms;
-          const tick = (now) => {
-            const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-            view = Math.exp(from + (goal - from) * e); draw(); onStep?.(view);
-            if (t < 1 && el.isConnected) anim = requestAnimationFrame(tick); else done();
-          };
-          anim = requestAnimationFrame(tick);
-          setTimeout(done, dur + 400); // 画面が裏に回って止まっても、先へ進める
-        });
-      },
-    };
-    return api;
   };
 
   /* ------------------------------------------------ コンテキストウィンドウ */

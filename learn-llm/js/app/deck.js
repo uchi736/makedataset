@@ -1,5 +1,5 @@
 /* 章の画面 (M.pages.lesson)。節では、舞台 (図) が1つと、カードが1枚ずつ。カードは「見る → 予想する → さわる → 分かる」の順に進む。
-   もとの形の節 ({text, tasks, lab, point}) も、同じ枠で開く (modern)。確認テストと章の終わりの中身は exam.js。
+   確認テストと章の終わりの中身は exam.js。
 
    決まり: スマホの高さ (390×664) で、図・押す所・結果が、送らずに見えること。
      - 舞台の中身は、幅390のとき高さ350pxまで。伸びる中身 (書かせた話、会話) は、部品の側で高さを止める
@@ -53,13 +53,13 @@
   /** 同じ言葉を、飾りのない文 (結果の一文) でも折らないようにする */
   const whole = (t) => (typeof t === "string" ? t.split(KEEP).map((x, i) => (i % 2 ? h("span.keep", x) : x)) : t);
 
-  /** 新しい形の節に、もとの画面 (確認テストの「この章の要点」と、Claude への質問) が読む欄を足す */
+  /** Claude への質問 (ask.js) に渡す本文 (text) と要点 (point) を、カードの文から作る */
   const adapt = (def) => {
     for (const st of def?.steps || []) {
-      if (!st.cards || st.text) continue;
-      const got = st.cards.find((c) => c.kind === "got");
+      if (st.text) continue;
+      const got = st.cards.at(-1);
       st.text = st.cards.filter((c) => c !== got).map((c) => `<p>${c.say}${c.sub || ""}</p>`).join("");
-      st.point = got ? `<p>${got.say}${got.sub || ""}</p>` + (got.big ? `<p>${BIG[got.big.as] ? `大きなモデルでは（${BIG[got.big.as]}）` : REAL}：${got.big.t}</p>` : "") + (got.work ? `<p>仕事では、${got.work}</p>` : "") : "";
+      st.point = `<p>${got.say}${got.sub || ""}</p>` + (got.big ? `<p>${BIG[got.big.as] ? `大きなモデルでは（${BIG[got.big.as]}）` : REAL}：${got.big.t}</p>` : "") + (got.work ? `<p>仕事では、${got.work}</p>` : "");
     }
     return def;
   };
@@ -69,31 +69,13 @@
   /* ------------------------------------------------ 共通の部品 */
 
   const linkTo = (id, total, k, card) => `#l-${id}-${k > total ? "test" : k}` + (card > 1 ? "-" + card : "");
-  /** もとの形の節 ({text, tasks, lab, point, more}) を、カードの形に直す。舞台はもとの実験、やることはもとの課題を1つずつ、「分かる」はもとの要点。章を1つずつ移すあいだも、同じ枠で開く */
-  const olds = new WeakMap();
-  const modern = (st) => {
-    if (st.cards) return st;
-    if (!olds.has(st)) olds.set(st, { ...st, old: true, figure: st.labTitle || "実験", cards: [{ kind: "touch", goals: (st.tasks || []).map((t) => ({ id: t.id, t: t.text })) }, { kind: "got" }], scene: (ctx) => {
-      const el = h("div.lab"), run = async () => {
-        put(el);
-        try { await st.lab(el, { signal: ctx.signal, state: (ctx.state.lab ??= {}), tok: M.tok, done: ctx.done, model: (name) => M.ui.wait(el, M.model(name)), records: () => M.ui.wait(el, M.records(), "記録を読み込んでいます") }); } catch (e) {
-          if (ctx.signal.aborted) return;
-          console.error(st.id, e);
-          put(el, h("div.trouble", h("p", "この図を始められませんでした。もう一度試すか、先へ進んでください。"), fig.push("もう一度試す", run, { quiet: true, icon: "replay" })));
-        }
-      };
-      run();
-      return { el, to(i) { el.hidden = i === 1; } };
-    } });
-    return olds.get(st);
-  };
   /** 節のめあての鍵 */
-  const goalsOf = (st) => modern(st).cards.flatMap((c) => c.goals || []).map((g) => st.id + "." + g.id);
+  const goalsOf = (st) => st.cards.flatMap((c) => c.goals || []).map((g) => st.id + "." + g.id);
   /** 「分かる」まで読んだか */
   const read = (id, def, k) => { const st = def.steps[k - 1]; return !!store.lesson(id).tasks[st.id + ".got"]; };
   /** 節を終えたか: めあてを全部済ませた (めあてのない節は、「分かる」まで読んだ) */
   const passed = (id, def, k) => { const st = def.steps[k - 1], g = goalsOf(st), t = store.lesson(id).tasks; return g.length ? g.every((x) => t[x]) : read(id, def, k); };
-  M.deck.passed = passed; M.deck.read = read; M.deck.modern = modern;
+  M.deck.passed = passed; M.deck.read = read;
   const platform = () => h("span.platform", h("claude-comment"), h("claude-share"));
   const ring = () => s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }, s("circle", { cx: 12, cy: 12, r: 8.5 }), s("path", { pathLength: 100, d: "M15 3.2C8 2 3 6.5 3.6 12.6c.6 5.6 6.3 8.6 11.5 6.5 5-2 6.5-8.7 3-12.8C15.5 3.5 10.5 3 7 5.4" }));
 
@@ -143,7 +125,7 @@
   /* ------------------------------------------------ カードで進む節 */
 
   function deckPage({ meta, def, no, n }, scr) {
-    const { signal } = scr, step = modern(def.steps[n - 1]), total = def.steps.length, cards = step.cards, key = meta.id + "/" + step.id, id = meta.id;
+    const { signal } = scr, step = def.steps[n - 1], total = def.steps.length, cards = step.cards, key = meta.id + "/" + step.id, id = meta.id;
     store.visit(id, n);
     if (!kept.has(key)) kept.set(key, { guess: {}, count: {} });
     const st = kept.get(key), hash = /^#l-[^-]+-(\d+)-(\d+)$/.exec(location.hash);
@@ -170,7 +152,7 @@
     const nav = h("footer.deck-nav", back, next, skip);
     const rail = h("aside.deck-rail", { "aria-label": "この章の道のり" });
     const main = h("main.deck-main", rail, card, stage, nav);
-    const root = h("div.deck.lesson", { "data-old": step.old ? "" : null }, top, main); // lesson は、ほかの道具が章の画面を見分けるための名前
+    const root = h("div.deck.lesson", top, main); // lesson は、ほかの道具が章の画面を見分けるための名前
 
     const ready = (c) => (c.kind === "guess" ? st.guess[c.key] != null : (c.goals || []).every((g) => has(g.id)));
     const paintNav = () => {
@@ -183,18 +165,9 @@
       if (skip) skip.hidden = at !== 0;
     };
     const paintGoals = () => put(goalsEl, (cards[at].goals || []).map((g) => h("li", { class: has(g.id) ? "done" : null, "data-goal": g.id }, ring(), h("span", { html: M.rich(g.t) }), h("b", st.count[g.id] || ""), h("span.sr", has(g.id) ? "（できた）" : "（まだ）"))));
-    /** もとの形の節では、やることを1つずつ出す */
-    const paintNow = () => {
-      const c = cards[at];
-      if (!step.old || c.kind !== "touch") return;
-      const g = c.goals.find((x) => !has(x.id));
-      put(text, h("p.card-say", { tabindex: "-1", html: g ? M.rich(g.t) : "全部できました。次へ進めます。" }));
-    };
     /** 済んだめあてに丸を付ける (この画面で済ませたときも、ほかの端末で済ませた記録が届いたときも)。ほかの所で記録を消したときは、丸も外す */
     const syncGoals = () => {
-      let news = false;
-      for (const li of goalsEl.children) { const ok = has(li.dataset.goal); if (ok === li.classList.contains("done")) continue; news = true; li.classList.toggle("done", ok); li.querySelector(".sr").textContent = ok ? "（できた）" : "（まだ）"; }
-      if (news) paintNow();
+      for (const li of goalsEl.children) { const ok = has(li.dataset.goal); if (ok === li.classList.contains("done")) continue; li.classList.toggle("done", ok); li.querySelector(".sr").textContent = ok ? "（できた）" : "（まだ）"; }
       paintNav();
     };
     store.on(syncGoals, signal);
@@ -221,7 +194,11 @@
         st.count[g] = t;
         const el = goalsEl.querySelector(`[data-goal="${g}"] b`); if (el) el.textContent = t;
       },
-      result(...kids) { put(result, kids.length ? h("p", kids.map(whole)) : null); card.toggleAttribute("data-said", kids.length > 0); },
+      result(...kids) {
+        const on = text.contains(document.activeElement);
+        put(result, kids.length ? h("p", kids.map(whole)) : null); card.toggleAttribute("data-said", kids.length > 0);
+        if (on && kids.length && !text.getClientRects().length) { result.tabIndex = -1; result.focus({ preventScroll: true }); } // 狭い画面では、結果が出るとカードの文が隠れる。文にあった選択を、結果へ移す
+      },
       tools(...kids) { put(tools, kids); },
       guess: (k) => st.guess[k],
       reveal(el) {
@@ -254,7 +231,6 @@
     const paintGot = () => {
       const c = cards[at];
       put(gotBox, c.kind === "got" && [
-        step.old && h("div.prose", { html: M.rich(step.point) }),
         c.work && h("p.got-row", h("b", "仕事では"), h("span", { html: M.rich(c.work) })),
         // 大きなモデルでも同じかどうかは、札で見せる。理由は、押すと開く (はじめから全部は読ませない)
         c.big && h("details.got-fold", { ontoggle: (e) => e.currentTarget.open && seeAll(e.currentTarget) }, h("summary", h("span", BIG[c.big.as] ? "大きなモデルでは" : REAL), BIG[c.big.as] && h("span.got-tag", { class: c.big.as }, h("i"), BIG[c.big.as])), h("p", { html: M.rich(c.big.t) })),
@@ -272,8 +248,7 @@
       put(kind, fig.icon(c.kind), h("span", KIND[c.kind]), step.deep && h("span.deep", "発展"), chose, h("span.of", { "aria-label": `${cards.length}枚のうち${i + 1}枚目` }, `${i + 1}/${cards.length}`));
       put(text, i === 0 && [n === 1 && h("p.card-q", `問い：${meta.q}`), h("h2.card-title", M.phrase(step.title))], c.say && h("p.card-say", { tabindex: "-1", html: M.rich(c.say) }), c.sub && h("p.card-sub", { html: M.rich(c.sub) }));
       ctx.result(); put(tools);
-      paintPicks(); paintGoals(); paintNow(); paintGot(); paintNav(); paintRail();
-      if (step.old && c.kind === "touch") put(tools, h("button.card-more", { type: "button", "aria-haspopup": "dialog", onclick: () => leaf(step.title, h("div.prose", { html: M.rich(step.text) })) }, "説明を読む"));
+      paintPicks(); paintGoals(); paintGot(); paintNav(); paintRail();
       if (c.kind === "got") store.task(id, goalKey("got")); // 節を終えた印
       if (from != null && !M.calm()) { card.style.setProperty("--from", (i >= from ? 16 : -16) + "px"); for (const e of [text, picks, tools, goalsEl, result, gotBox]) { e.classList.remove("card-in"); void e.offsetWidth; e.classList.add("card-in"); } }
       try { history.replaceState(history.state, "", to(n, i + 1)); scr.at = location.hash; } catch {}
@@ -282,7 +257,7 @@
     }
     function move(d) {
       const i = at + d;
-      if (i < 0) { location.hash = n > 1 ? to(n - 1, modern(def.steps[n - 2]).cards.length) : "#toc"; return; }
+      if (i < 0) { location.hash = n > 1 ? to(n - 1, def.steps[n - 2].cards.length) : "#toc"; return; }
       if (i >= cards.length) { location.hash = to(n + 1); return; }
       show(i, { from: at });
     }

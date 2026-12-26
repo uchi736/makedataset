@@ -245,11 +245,11 @@ a.road-line:hover > b { color: var(--ai); }
 .entry .hanamaru path, .entry .mark path { animation: none; }
 
 /* 並べかえ・仕分け・数を見積もる */
-.order-out, .order-ans { counter-reset: o; display: grid; gap: 6px; }
-.order-out li, .order-ans li { counter-increment: o; display: grid; grid-template-columns: 1.5em minmax(0, 1fr); padding: 6px 12px; border: 1.4px solid var(--ai); border-radius: var(--wob-s); background: var(--ai-wash); font-size: var(--fs-note); line-height: 1.6; }
-.order-out li::before, .order-ans li::before { content: counter(o); font: 600 var(--fs-body)/1.5 var(--head); color: var(--ai); }
+.order-out { counter-reset: o; display: grid; gap: 6px; }
+.order-out li { counter-increment: o; display: grid; grid-template-columns: 1.5em minmax(0, 1fr); padding: 6px 12px; border: 1.4px solid var(--ai); border-radius: var(--wob-s); background: var(--ai-wash); font-size: var(--fs-note); line-height: 1.6; }
+.order-out li::before { content: counter(o); font: 600 var(--fs-body)/1.5 var(--head); color: var(--ai); }
 .order-out li.right { background: var(--sheet); border: 2.2px solid var(--shu); }
-.order-out li.wrong, .order-ans li { background: var(--sheet); border-color: var(--pencil2); }
+.order-out li.wrong { background: var(--sheet); border-color: var(--pencil2); }
 .sort { display: grid; }
 .sort-row { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--fs-note); line-height: 1.6; }
 .sort-row:first-child { border-top: 0; padding-top: 0; }
@@ -296,6 +296,7 @@ a.road-line:hover > b { color: var(--ai); }
 /* ---------------------------------------------------------------- 復習・総合テスト・用語集・記録・実験台 */
 
 .page { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); background: var(--paper); }
+.page-body p, .home p, .exam p, .exam li { word-break: auto-phrase; }
 .page > .site-top { width: 100%; max-width: 1080px; margin: 0 auto; border-bottom: 0; }
 .page-body { width: 100%; max-width: 1080px; margin: 0 auto; padding: 12px var(--gap) 56px; display: grid; gap: 24px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .page-head { display: grid; gap: 4px; }

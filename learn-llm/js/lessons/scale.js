@@ -1,4 +1,4 @@
-/* 15章 規模とデータ
+/* scale 規模とデータ
    章の背骨は、損失 ＝ だれにも当てられない分 (鉛筆) ＋ 大きさが足りない分 (朱) ＋ データが足りない分 (黄土)。どの節でも、この3色の意味を変えない。
    図に出る数の出どころ
      ・その場で計算: 1節の話 (いちばん大きい2つを除く)、2節の山
@@ -626,9 +626,9 @@
             put(roots, SIZE.map((z, i) => root(L, COL[i], EXAM[i], dug, fresh)));
             svg.setAttribute("aria-label", "土の段ごとに、根が届いたモデルの数。" + TIMES.slice(0, dug).map((t, r) => `${t}${WHO[r]}: ${reach(r)}つ`).join("、"));
           };
-          /** 3つの豆。もとの39万個と、重みを足したもの、長く読ませたもの。10回の段を大きく見せる */
+          /** 3つの豆。元の39万個と、重みを足したもの、長く読ませたもの。10回の段を大きく見せる */
           const three = (open, fresh, L = LOOK) => {
-            const K = 43 / 16.2, X = [124, 205, 286], R = [EXAM[5], EXAM[6], LONG], T = ["もと", "重み約2倍", "3倍読む"], N = [5, 6, 5];
+            const K = 43 / 16.2, X = [124, 205, 286], R = [EXAM[5], EXAM[6], LONG], T = ["元のまま", "重み約2倍", "3倍読む"], N = [5, 6, 5];
             size(L); layers(L, 4, 2); heads(L, true);
             put(beans, X.map((x, i) => [beanAt(x, L.G + 2 - 5.7 * K * rootOf(N[i]), K * rootOf(N[i])), s("text", { x, y: 14, "text-anchor": "middle" }, T[i]), s("text.mid", { x, y: 32, "text-anchor": "middle" }, cnt(SIZE[N[i]].n))]));
             put(roots, X.map((x, i) => root(L, x, R[i], i && !open ? 2 : 4, i && fresh ? 2 : 9)), X.map((x, i) => (i && !open ? s("text.ask", { x, y: L.top[2] + L.h[2] / 2 + 7, "text-anchor": "middle" }, "？") : s("text.val.shu.halo", { x: x + 29, y: L.top[2] + L.h[2] / 2 + 5 }, R[i][2] + "問"))));

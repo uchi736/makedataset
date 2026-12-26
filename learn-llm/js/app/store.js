@@ -2,7 +2,7 @@
    どちらも使えない場所では、開いている間だけ覚えておく。 */
 (function (M) {
   "use strict";
-  const KEY = "sawatte-llm-v1", DAY = 864e5, GAP = [1, 3, 7, 14, 30, 60];
+  const KEY = "sawatte-llm-v1", GAP = [1, 3, 7, 14, 30, 60];
   const blank = () => ({ v: 1, lessons: {}, cards: {}, last: null, at: 0 });
   let st = blank(), remote = null, busy = false, dirty = false;
   let sure = false; // 保存場所に、自分の記録が本当に書けている

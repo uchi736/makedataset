@@ -1,4 +1,4 @@
-/* 19章 速さと費用を見積もる
+/* speed 速さと費用を見積もる
    どの節も「量」を、広さ・個数・長さで見せる: 広さが料金の帯 → 柱の左右に積む計算のマス → 目盛りへ落ちる重みの点 → 本を詰める棚 → 席の時間割
    図に出る数の出どころ
      ・その場で計算: 2節のマスと秒、KとVの一致、3節の話と、3ビットで1位が変わった所
@@ -451,7 +451,7 @@
           b.style.left = (89 / W) * 100 + "%"; b.style.width = (108 / W) * 100 + "%"; b.style.top = ((tops[i] + heights[i] / 2) / H) * 100 + "%"; btns.set(i, b);
           return b;
         }));
-        for (const [i, b] of btns) { const on = i === at; b.setAttribute("aria-pressed", String(on)); b.firstChild.textContent = label(now[i]); b.setAttribute("aria-label", on ? `${label(now[i])}（もとは${label(FIRST[i])}）` : `「${label(FIRST[i])}」を「${SWAP.get(i)}」に替える`); }
+        for (const [i, b] of btns) { const on = i === at; b.setAttribute("aria-pressed", String(on)); b.firstChild.textContent = label(now[i]); b.setAttribute("aria-label", on ? `${label(now[i])}（元は${label(FIRST[i])}）` : `「${label(FIRST[i])}」を「${SWAP.get(i)}」に替える`); }
       };
       const tellSwap = () => {
         const at = st.word, n = reuse(at), all = FIRST.length, w = h("i", SWAP.get(at));
@@ -461,7 +461,7 @@
       };
       const change = async (at) => {
         const me = ++run, ok = () => me === run && ctx.at === 2 && !ctx.signal.aborted;
-        if (st.word === at) { st.word = 0; swap(); return void ctx.result("もとの文に戻しました。1件目と同じなら、全部使い回せます。"); }
+        if (st.word === at) { st.word = 0; swap(); return void ctx.result("元の文に戻しました。1件目と同じなら、全部使い回せます。"); }
         st.word = at; swap(0); tellSwap();
         await glide(450, (_, t) => swap(t), ok);
       };
@@ -503,7 +503,7 @@
 
   /* ------------------------------------------------ 3節: ビットを減らすと、重みが粗い目盛りへ吸い寄せられる */
 
-  const exams = []; // 別の12編 (重みは変わらないので、1回だけ作る): { read 読ませるトークン, best もとの重みでの1位, miss 3ビットで1位が入れかわった所 }
+  const exams = []; // 別の12編 (重みは変わらないので、1回だけ作る): { read 読ませるトークン, best 元の重みでの1位, miss 3ビットで1位が入れかわった所 }
   const CHANGED = { 4: 3.6, 3: 8.8, 2: 85.6 }; // 12編758か所のうち、1位が入れかわった割合 (%)。同じ測り方で、前もって計算した値 (「分かる」の図だけに使う)
 
   const secRound = {
@@ -513,13 +513,13 @@
       { kind: "see", say: "豆LLM（ページの中で動く、小さな本物のモデル）の重みを、粗い目盛りへ寄せます。" },
       { kind: "guess", say: "4ビットにすると、目盛りは0と左右に7本ずつ。話は、どうなるでしょう。", key: "tale", options: ["同じ話", "違う話になる", "文が壊れる"] },
       { kind: "touch", say: "箱の端をつまんでビットを減らし、話が変わる所を見つけてください。", goals: [{ id: "shift", t: "話の中身が変わる所" }, { id: "broken", t: "文が壊れる所" }] },
-      { kind: "guess", say: "3ビットの豆LLMに、別の12編を読ませます。次の言葉の1位が、もとと変わる所は？", key: "rate", options: ["約1%", "約9%", "約50%"] },
+      { kind: "guess", say: "3ビットの豆LLMに、別の12編を読ませます。次の言葉の1位が、元と変わる所は？", key: "rate", options: ["約1%", "約9%", "約50%"] },
       { kind: "got", say: "重みを丸めると軽くなります。でも、<mark>自然に読めても、中身が変わる</mark>ことがあります。",
         sub: "重みを少ないビット数の数に丸めることを、[[quantization|量子化]]と呼びます。",
-        big: { as: "partly", t: "4ビットのLlama 3.1 8Bは、難しい問題集の得点が、もとの96%でした（2024年）。" },
+        big: { as: "partly", t: "4ビットのLlama 3.1 8Bは、難しい問題集の得点が、元の96%でした（2024年）。" },
         work: "軽いモデルに替えるときは、自分の仕事の例で、前の答えと比べます。" },
     ],
-    more: { title: "大きなモデルの量子化", html: `<p>重みを1個16ビットで持つモデルを4ビットにすると、大きさは約4分の1になります。</p><p>Llama 3.1の指示調整版を50万回以上評価した研究（2024年）では、重みだけを4ビットにしても、平均の得点は、もとの96〜100%でした。小さいモデルほど、難しい問題集ほど、下がりました。どこまで丸めてよいかは、仕事ごとに確かめます。</p>` },
+    more: { title: "大きなモデルの量子化", html: `<p>重みを1個16ビットで持つモデルを4ビットにすると、大きさは約4分の1になります。</p><p>Llama 3.1の指示調整版を50万回以上評価した研究（2024年）では、重みだけを4ビットにしても、平均の得点は、元の96〜100%でした。小さいモデルほど、難しい問題集ほど、下がりました。どこまで丸めてよいかは、仕事ごとに確かめます。</p>` },
     async scene(ctx) {
       const model = await ctx.model("base"), tok = ctx.tok, st = (ctx.state.round ??= { bits: 4 }), { d } = model.cfg;
       const GIVEN = "雨の日、直子は", HEAD = [tok.bos, ...tok.encode(GIVEN)], made = new Map();
@@ -556,10 +556,10 @@
         svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
         svg.setAttribute("aria-label", `重み1個を${b}ビットで表す。目盛りは${2 ** b - 1}本、モデルの大きさは${at(b).kb}`);
       };
-      /** 話を、もとの話の上からなぞって書く。upto 書いた数。違うトークンは朱 */
+      /** 話を、元の話の上からなぞって書く。upto 書いた数。違うトークンは朱 */
       const say = (b, upto) => {
         const now = upto > 0 ? at(b).ids : org, off = org.slice(0, upto).filter((x, i) => x !== now[i]).length, end = upto >= org.length;
-        put(cap, h("span", upto > 0 ? `${b}ビットで書いた話` : "もとの重みで書いた話"), upto > 0 && (off ? h("b", `違うトークン ${off}`) : end ? h("span", "もとと同じ") : null));
+        put(cap, h("span", upto > 0 ? `${b}ビットで書いた話` : "元の重みで書いた話"), upto > 0 && (off ? h("b", `違うトークン ${off}`) : end ? h("span", "元と同じ") : null));
         put(text, h("span.given", GIVEN), org.map((id, i) => h("span", { class: i >= upto ? (upto > 0 ? "wait" : "") : now[i] !== id ? "off" : "" }, tok.vocab[i < upto ? now[i] : id])));
       };
       const setGrip = (on) => { g.el.hidden = !on; g.set({ H, x: 14 + bits * 23, y: 19, min: 2, max: 8, now: bits, text: `${bits}ビット` }); };
@@ -773,7 +773,7 @@
 
   /** 12人への返事の長さ (トークン)。会話用の豆LLMに、前もって本当に書かせて数えた (温度0.8、乱数の種は1〜12) */
   const JOBS = [55, 4, 78, 4, 44, 56, 4, 85, 6, 75, 56, 80], SEATS = 4;
-  /** 待っている人のうち、はじめの fast 人は、空いた席へすぐ座る。残りは、もとの4人ずつの組と席のまま、前の人が全員終わってから座る */
+  /** 待っている人のうち、はじめの fast 人は、空いた席へすぐ座る。残りは、元の4人ずつの組と席のまま、前の人が全員終わってから座る */
   const timetable = (fast) => {
     const free = Array(SEATS).fill(0), list = []; let t = 0;
     JOBS.forEach((n, i) => {
@@ -926,7 +926,7 @@
       { t: "自分の仕事の例で、前の答えと比べる", ok: true, why: "自然に読めても、中身が変わっていることがあります。前の答えと並べると、違いが分かります。" },
       { t: "そのまま仕事で使い、困ったときに戻す", why: "文の自然さと、中身の正しさは別です。困ってから気づくと、それまでの答えも見直すことになります。" },
       { t: "もう何問か読み、どれも自然な文なら使う", why: "豆LLMの3ビットの話も、自然に読めて、中身が変わっていました。前の答えと並べないと、気づけません。" },
-      { t: "もとのモデルに戻し、軽いモデルは使わない", why: "豆LLMの4ビットの話は、もとと同じでした。困るほど悪くなるかは、比べて初めて分かります。" },
+      { t: "元のモデルに戻し、軽いモデルは使わない", why: "豆LLMの4ビットの話は、元と同じでした。困るほど悪くなるかは、比べて初めて分かります。" },
     ] },
   ];
 

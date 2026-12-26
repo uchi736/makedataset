@@ -1,24 +1,6 @@
-/* 測るための道具。割合の誤差、くり返しの成功率、主成分、低ランク近似。 */
+/* 数の表を縮める道具。主成分、低ランク近似。 */
 (function (M) {
   "use strict";
-  /** 正答率の95%信頼区間 (Wilson)。k 問正解 / n 問 */
-  M.wilson = (k, n, z = 1.96) => {
-    if (!n) return [0, 1];
-    const p = k / n, c = 1 + (z * z) / n, m = p + (z * z) / (2 * n), s = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-    return [Math.max(0, (m - s) / c), Math.min(1, (m + s) / c)];
-  };
-  /** n 回中 k 回以上成功する確率 */
-  M.binomAtLeast = (n, k, p) => {
-    let sum = 0, c = (1 - p) ** n;
-    if (p >= 1) return 1;
-    for (let i = 0; i <= n; i++) { if (i >= k) sum += c; c *= ((n - i) / (i + 1)) * (p / (1 - p)); }
-    return Math.min(1, sum);
-  };
-  /** 対応のある差の検定: 食い違った問いだけを見る符号検定の両側 p 値 */
-  M.signTest = (win, lose) => {
-    const n = win + lose;
-    return n ? Math.min(1, 2 * M.binomAtLeast(n, Math.max(win, lose), 0.5)) : 1;
-  };
   /** 主成分を k 本求める (べき乗法)。rows: 同じ長さの配列の並び。返り値は {mean, axes, project} */
   M.pca = (rows, k = 2, seed = 1) => {
     const n = rows.length, d = rows[0].length, mean = new Float64Array(d), r = M.rng(seed);

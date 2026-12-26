@@ -47,7 +47,7 @@
           def.tomorrow?.length && h("section.end-tomorrow", h("h2", "あす使うなら"), h("ol", def.tomorrow.map((t) => h("li", { html: M.rich(t) })))),
           onward(meta, no),
           explain(meta, def.explain),
-          h("section.end-box", h("h2", "この章の要点"), h("ol.end-points", def.steps.map((x) => h("li", { html: M.rich(x.cards ? x.cards.find((c) => c.kind === "got").say : x.point) })))),
+          h("section.end-box", h("h2", "この章の要点"), h("ol.end-points", def.steps.map((x) => h("li", { html: M.rich(x.cards.at(-1).say) })))),
           def.sources?.length && h("section.end-box.sources", h("h2", "出典"), h("ul", def.sources.map((x) => h("li", x.u ? h("a", { href: x.u, target: "_blank", rel: "noopener" }, x.t) : x.t)))));
         return h("div.row", fig.push("もう一度解く", () => M.rerender(), { quiet: true, icon: "replay" }));
       },
