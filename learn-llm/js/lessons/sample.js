@@ -730,7 +730,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
               [0, 1, 2].map((i) => { const y = slipY(i), none = r === 3 && !fixed && i > 0, kept = r === 2 && fixed && i > 0; return s("g", { class: pop && fixed ? "pop" : null, style: `--k:${i}` }, s("rect", { class: none ? "slip wait" : kept ? "req" : "slip", x: SX, y, width: r === 3 ? SW - 48 : SW, height: 54, rx: 3 }), (fixed ? job.after : job.before)(i, y)); }),
               r < 3 && T("答えの例", SX + SW, 229, "tick faint", "end"),
               r === 3 && fixed && split() && [s("path", { class: "shu", d: `M${SX + SW - 41} 36Q${SX + SW - 30} 36 ${SX + SW - 30} 54V194Q${SX + SW - 30} 212 ${SX + SW - 41} 212`, style: "stroke-width:2.2" }), T("？", SX + SW - 13, 131, "big shu")]);
-            svg.setAttribute("aria-label", `困りごと${r + 1}「${job.name}」。${fixed ? "片づいた" : "まだ片づいていない"}。輪に付けた手: ${G.got.map((k) => TOOLS[k]).join("、") || "まだない"}`);
+            svg.setAttribute("aria-label", `困りごと${r + 1}「${job.name}」。${fixed ? "片づいた" : "まだ片づいていない"}。輪に付けた手：${G.got.map((k) => TOOLS[k]).join("、") || "まだない"}`);
             put(tools, TOOLS.map((t, k) => h("button", { type: "button", class: G.got.includes(k) ? "used" : null, "aria-pressed": fixed && job.tool === k, onclick: () => choose(k) }, icon(k), t)));
             if (at >= 0) tools.children[at].focus({ preventScroll: true });
             ctx.tools(fixed && G.got.length < 4 && F.push("次の困りごと", () => { G.round++; G.miss = null; shop(); ctx.result(); tools.children[0].focus({ preventScroll: true }); }, { fill: true }));
