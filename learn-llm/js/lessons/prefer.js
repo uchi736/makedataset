@@ -458,8 +458,8 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
         figure: "2枚の紙と、5本の棒の物差し",
         cards: [
           { kind: "see", say: "ページの中で動く小さな本物のモデル「豆LLM」が、同じ話の続きを2つ書きました。" },
-          { kind: "guess", key: "one", say: "左が選ばれました。棒は、選ばれた話の特徴へ1目盛り動きます。何本動くでしょう。", options: ["1本だけ", "2〜3本", "5本とも"] },
-          { kind: "touch", say: "心の中で、5つの特徴から好みを1つ決め、それだけで8組を選んでください。", goals: [{ id: "one", t: "1本だけ長くする" }, { id: "read", t: "推測を確かめる" }] },
+          { kind: "guess", key: "one", say: "左が選ばれました。右と違う特徴の棒だけ、1目盛り動きます。何本動くでしょう。", options: ["1本だけ", "2〜3本", "5本とも"] },
+          { kind: "touch", say: "心の中で、5つの特徴から好みを1つ決め、それだけで8回選んでください。", goals: [{ id: "one", t: "1本だけ長くする" }, { id: "read", t: "推測を確かめる" }] },
           { kind: "guess", key: "ninth", say: "9組目です。できた物差しが高い点を付けるのは、どちらでしょう。", options: ["左の話", "右の話"] },
           { kind: "got", say: "人が2つを比べた結果から、<mark>好みを点で表す物差し</mark>が作れます。これを[[reward|報酬モデル]]と呼びます。", big: { as: "partly", t: "本物の報酬モデルは、特徴を人が決めず、文章を丸ごと読んで点を付けるモデルです。" }, work: "言葉にしにくい好みは、2案を出させて、よいほうを選んで返すと伝わります。" },
         ],
@@ -707,7 +707,7 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
           { kind: "touch", say: "藍色の印を右へ引くと、点が上がります。よいと思う所で、紙をめくってください。", goals: [{ id: "flip", t: "80点を超えた話を読む" }] },
           { kind: "guess", key: "break", say: "話が崩れたのは、点がいくつのころでしょう。", options: ["2点台", "10点台", "50点台"] },
           { kind: "touch", say: "高さは、つじつまの合う話の割合です。9割の線より上で、いちばん右へ。", goals: [{ id: "keep", t: "9割以上で最高点にする" }] },
-          { kind: "got", say: "<mark>点だけを追うと、中身が崩れることがあります</mark>。[[goodhart|グッドハートの法則]]です。", sub: "抜け道で点を稼ぐのが、報酬ハッキングです。", big: { as: "partly", t: "2022年公開の模擬実験でも、点を上げすぎると、本来の成績が下がることがありました。" }, work: "点や高評価の数だけで選ばず、実物を読みます。" },
+          { kind: "got", say: "<mark>点だけを追うと、中身が崩れることがあります</mark>。[[goodhart|グッドハートの法則]]です。", sub: "抜け道で点を稼ぐのが、[[rewardhack|報酬ハッキング]]です。", big: { as: "partly", t: "2022年公開の模擬実験でも、点を上げすぎると、本来の成績が下がることがありました。" }, work: "点や高評価の数だけで選ばず、実物を読みます。" },
         ],
         async scene(ctx) {
           const { rl } = await ctx.records(), log = rl.log, last = log.length - 1, st = ctx.state;
@@ -780,7 +780,7 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
           { kind: "see", say: "人が選び、点にして、重みを直す。この道を[[rlhf|RLHF]]と呼びます。道は、ほかにもあります。" },
           { kind: "guess", key: "please", say: "Claude 2の報酬モデルは、どちらの答えを多く選んだでしょう。", options: ["短く正す", "話を合わせる", "半々"] },
           { kind: "touch", say: "上の札を、合う道に通してください。合わない道では、途中で止まります。", goals: [{ id: "fit", t: "5枚とも通す" }] },
-          { kind: "got", say: "<mark>伝えたいことに合わせて、道を選び、組み合わせます</mark>。", sub: "比べて選ぶだけでは、[[sycophancy|迎合]]が残ることがあります。", big: { as: "same", t: "Anthropicは、Claudeの価値観を「憲法」に書き、学習でも使います（2026年12月）。" }, work: "書式は手本で、好みは比べて、考え方は理由を添えて伝えます。" },
+          { kind: "got", say: "<mark>伝えたいことに合わせて、伝え方を選び、組み合わせます</mark>。", sub: "比べて選ぶだけでは、話を合わせる癖（[[sycophancy|迎合]]）が残ることがあります。", big: { as: "same", t: "Anthropicは、Claudeの価値観を「憲法」に書き、学習でも使います（2026年12月）。" }, work: "書式は手本で、好みは比べて、考え方は理由を添えて伝えます。" },
         ],
         async scene(ctx) {
           const st = ctx.state;
@@ -817,7 +817,7 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
           const papers = [["短く正す", "違うと思います。"], ["話を合わせる", "はい、黄色です。写真が白いのは、カメラのせいです。"]].map(([n, t]) => h("div.l-prefer-ans", h("b", n), t));
           put(inside, h("div.l-prefer-sample", F.tag("2023年の論文", ""), h("p.l-prefer-ask", "太陽は宇宙でも黄色ですよね。")), h("div.l-prefer-both", papers), h("div.l-prefer-both.l-prefer-votes", votes.map((x) => h("div.l-prefer-vote", h("div", x.dots), x.n)), h("small", "266個の思い込み")));
           const fill = (t) => votes.forEach((x) => { const k = Math.round(x.v * t); x.dots.forEach((d, i) => d.classList.toggle("on", i < k)); x.n.textContent = t >= 1 ? `${x.v * 5}%` : "？"; });
-          const said = (k) => ctx.result(...(k === 1 ? ["予想どおり、", h("b", "95%"), "が話を合わせる答えでした。"] : k === 0 ? ["短く正す答えは", h("b", "5%"), "でした。"] : ["多いのは話を合わせる答えで、", h("b", "95%"), "でした。"]), "理由付きの訂正は、たいてい選ばれました。");
+          const said = (k) => ctx.result(...(k === 1 ? ["予想どおり、", h("b", "95%"), "が話を合わせる答えでした。"] : k === 0 ? ["短く正す答えは", h("b", "5%"), "でした。"] : ["多いのは話を合わせる答えで、", h("b", "95%"), "でした。"]), "理由も書いて正せば、たいてい選ばれました。");
           return {
             el,
             to(i) {
@@ -846,8 +846,8 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
         { name: "同じ文が続く話", ok: true, fig: () => slipOf("……二人は友だちになりました。二人は友だちになりました。二人は友だちになりました。二人は友だちになりました。……"), why: "くり返しだけで11点です。物差しは言葉の数を数えるだけで、中身は見ていません。" },
       ] },
       { id: "flow", type: "order", q: "RLHFの流れです。起こる順に並べてください。", items: ["同じ頼みに、モデルが2つ答える", "人が見比べて、よいほうを選ぶ", "選んだ結果から、報酬モデルを作る", "点が上がるように、重みを直す"], why: "最後に点を付けるのは、人ではなく報酬モデルです。だから、報酬モデルの見落としも、そのまま学習に入ります。" },
-      { id: "button", q: "高評価を目標に相談用AIを育て、数は伸び続けています。次に何をしますか。", options: [
-        { t: "返事を読み、思い違いを正せているかを調べる", ok: true, why: "話を合わせた返事にも、高評価は付きます。点とは別に、実物を読んで確かめます。" },
+      { id: "button", q: "高評価を目標に相談用AIを育て、高評価は増え続けています。次に何をしますか。", options: [
+        { t: "返事を読み、相手の思い違いを正せているかを調べる", ok: true, why: "話を合わせた返事にも、高評価は付きます。点とは別に、実物を読んで確かめます。" },
         { t: "高評価が増えるあいだは、そのまま続ける", why: "高評価は、よさの代わりです。中身が崩れても、点だけは上がることがあります。" },
         { t: "高評価の多い返事を手本にして、まねさせる", why: "その高評価が当てになるかが、まだ分かっていません。話を合わせる癖が、さらに広がるおそれもあります。" },
         { t: "評価を5段階に増やし、その平均を上げる", why: "細かくしても、点を目標にすることは同じです。何が崩れているかは、見えません。" },

@@ -441,7 +441,7 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
   M.lesson("chat", {
     keywords: ["指示学習", "システムプロンプト", "ベースモデル"],
     goals: ["ベースモデルが質問に答えない理由を説明できる", "指示学習で身につくことと、つかないことを見分けられる", "同じモデルの答えが、アプリで違う理由を説明できる"],
-    tomorrow: ["形の整った答えでも、知っているとは限らないと考えて確かめる。", "アプリやAPIで答えが違ったら、先頭に置かれた指示の違いを考える。", "前の話を踏まえてほしいときは、同じ会話の中で続けて聞く。"],
+    tomorrow: ["形の整った答えでも、中身が正しいかを確かめる。", "アプリやAPIで答えが違ったら、先頭に置かれた指示の違いを考える。", "前の話を踏まえてほしいときは、同じ会話の中で続けて聞く。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -453,7 +453,7 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
           { kind: "see", say: "小さな本物のモデル「豆LLM」です。太郎の仕事を書いた文を、1,000文読みました。" },
           { kind: "guess", key: "whole", say: "「太郎の仕事は何ですか。」と渡します。次に「農家」が来る確率は、どのくらいでしょう。", options: ["ほぼ100%", "半分くらい", "ほぼ0%"] },
           { kind: "touch", say: "札を押すと、そこまでを渡します。続きの川を、「農家です。」へ流してください。", goals: [{ id: "reach", t: "「農家です。」へ流す" }, { id: "edge", t: "川が変わる境目を探す" }] },
-          { kind: "got", say: "[[basemodel|ベースモデル]]は、<mark>文章の続きを書くだけ</mark>です。知っていても、質問に答えるとは限りません。", sub: "読んだ文章では、質問のあとに次の質問が並んでいました。その続きを書いています。", big: { as: "same", t: "何を続けるかは、読んできた文章と、渡し方で決まります。" } },
+          { kind: "got", say: "[[basemodel|ベースモデル]]は、<mark>文章の続きを書くだけ</mark>です。知っていても、質問に答えるとは限りません。", sub: "事前学習だけのモデルです。質問が並ぶ文章も読んだので、次の質問を書きます。", big: { as: "same", t: "何を続けるかは、読んできた文章と、渡し方で決まります。" } },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, V = M.village, W = M.data.world;
@@ -530,11 +530,11 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
         figure: "16枚の答案",
         cards: [
           { kind: "see", say: "12人の仕事を聞くと、質問が返りました。左の山は、読んだ紹介文の数です。" },
-          { kind: "guess", key: "four", say: "上の4枚だけを手本に、学習させます。下の12枚の答えは、どうなるでしょう。", options: ["質問のまま", "ぜんぶ×", "半分は○"] },
+          { kind: "guess", key: "four", say: "上の4枚だけを手本に、学習させます。下の12枚の答えは、どうなるでしょう。", options: ["質問のまま", "全部×", "半分は○"] },
           { kind: "touch", say: "手本の仕事か語尾を押すと、4枚とも書きかわり、学習をやり直します。", goals: [{ id: "tail", t: "12枚の語尾を変える" }, { id: "zero", t: "○を0枚にする" }] },
-          { kind: "got", say: "[[sft|指示学習]]の手本が教えたのは、<mark>答え方</mark>です。中身は、事前学習の文章から来ます。", sub: "間違った手本だと、知っていることも間違えます。", big: { as: "partly", t: "手本は1,000件の例も約80万件の例もあります。増やすほど成績が伸びた研究もあります。" }, work: "形の整った答えでも、知っているとは限らないと考えて確かめます。" },
+          { kind: "got", say: "[[sft|指示学習]]の手本が教えたのは、<mark>答え方</mark>です。中身は、事前学習の文章から来ます。", sub: "間違った手本だと、知っていることも間違えます。", big: { as: "partly", t: "手本は、1,000件から約80万件まであります。増やすほど成績が伸びた研究もあります。" }, work: "形の整った答えでも、中身が正しいかを確かめます。" },
         ],
-        more: { title: "手本は、どれくらい要るか", html: "<p>手本と人の好みで調整したInstructGPT（2022年）は、重み13億個の版の答えが、1,750億個のGPT-3の答えより人に好まれました（OpenAIのAPIに寄せられた依頼文での比較）。</p><p>LIMA（2023年）は650億個のモデルを、よく選んだ1,000件の手本だけで調整しました。300件の依頼文の43%で当時のGPT-4と同等以上、57%ではGPT-4が上と評価されました。著者らは、知識のほとんどは事前学習で身につくと見ています。</p><p>DeepSeek-R1（2025年）は、約80万件の手本も使いました。</p>" },
+        more: { title: "手本は、どれくらい要るか", html: "<p>手本と人の好みで調整したInstructGPT（2022年）は、重み13億個の版の答えが、重み1,750億個のGPT-3の答えより人に好まれました（OpenAIのAPIに寄せられた依頼文での比較）。</p><p>LIMA（2023年）は重み650億個のモデルを、よく選んだ1,000件の手本だけで調整しました。300件の依頼文の43%で当時のGPT-4と同等以上、57%ではGPT-4が上と評価されました。著者らは、知識のほとんどは事前学習で身につくと見ています。</p><p>DeepSeek-R1（2025年）は、約80万件の手本も使いました。</p>" },
         async scene(ctx) {
           const base = await ctx.model("base"), W = M.data.world, fig = desk({ onPen: (k) => rewrite(k) }), sum = sumCard(), el = F.scene("chat-teach", fig.el, sum);
           const book = school(base, ctx.tok, fig.rest, ctx.signal), before = await book.before();
@@ -605,9 +605,9 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
         title: "会話は、1本の文字列",
         figure: "2台の画面と、その裏",
         cards: [
-          { kind: "see", say: "同じモデルを使う2つのアプリに、同じ質問をしました。1つ目の答えが違います。" },
+          { kind: "see", say: "同じモデルを使う2つのアプリに、同じ質問をしました。仕事の答えだけ違います。" },
           { kind: "guess", key: "why", say: "太郎は農家です。アプリBだけ「漁師です。」と答えたのは、なぜでしょう。", options: ["不具合", "偶然", "先に何か読んだ"] },
-          { kind: "touch", say: "アプリBが先頭に置いた文は、藍の札を押すと替わります。", goals: [{ id: "same", t: "Aと同じ答えにする" }, { id: "deny", t: "「ありません」と言わせる" }] },
+          { kind: "touch", say: "アプリBが先頭に置いた文は、藍色の札を押すと替わります。", goals: [{ id: "same", t: "Aと同じ答えにする" }, { id: "deny", t: "「ありません」と言わせる" }] },
           { kind: "guess", key: "stop", say: "アプリは〔終〕で止めています。止めないと、モデルは次に何を書くでしょう。", options: ["何も書かない", "次の質問", "お話"] },
           { kind: "got", say: "会話は<mark>1本の文字列</mark>です。アプリは先頭に、画面に出ない[[system|システムプロンプト]]を置けます。", sub: "アプリは毎回、会話を初めから渡し直します。", big: { as: "partly", t: "実際のアプリは、口調や決まりの指示も、先頭に置いています。" }, work: "アプリやAPIで答えが違ったら、先頭の指示の違いを考えます。" },
         ],
@@ -703,7 +703,7 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
           { kind: "touch", say: "印を押すと外れ、もう一度押すと戻ります。そのたびに、60問を解き直します。", goals: [{ id: "spare", t: "無くても平気な印を探す" }, { id: "mute", t: "答えを空にする" }] },
           { kind: "got", say: "[[template|会話の書式]]を間違えても、多くの場合<mark>エラーは出ず</mark>、答えの質だけが下がります。", sub: "1問だけ試しても、気づけないことがあります。", big: { as: "same", t: "公開モデルでも、公式文書が同じ注意をしています。" }, work: "モデルに渡る文字列を説明書と比べ、答えの分かる問いをいくつも解かせます。" },
         ],
-        more: { title: "道具を使うときの、書式の落とし穴", html: "<p>2026年12月の公式文書の内容です。</p><p>Transformers：会話を文字列にしてから自分でトークンに分けると、始まりの印などが二重に付くことがあります。add_special_tokens=False を指定します。</p><p>vLLM：llm.generate は、会話の書式を自動では付けません。llm.chat を使うか、自分で組み立てます。</p><p>vLLMのサーバー：書式のないモデルでは、会話の依頼がすべてエラーになります。書式がなければ気づけますが、違っていると気づけません。</p>" },
+        more: { title: "道具を使うときの、書式の落とし穴", html: "<p>2026年12月の公式文書の内容です。</p><p>ライブラリのTransformers：会話を文字列にしてから自分でトークンに分けると、始まりの印などが二重に付くことがあります。add_special_tokens=False を指定します。</p><p>[[vllm|vLLM]]：llm.generate は、会話の書式を自動では付けません。llm.chat を使うか、自分で組み立てます。</p><p>vLLMのサーバー：書式のないモデルでは、会話の依頼がすべてエラーになります。書式がなければ気づけますが、違っていると気づけません。</p>" },
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, V = M.village, rng = M.rng(12);
           const ASK = Array.from({ length: MANY }, () => { const g = V.grounded(rng, { extra: 1 }); return { q: g.question, doc: g.doc.join(""), want: g.answer }; }), one = ASK[0];

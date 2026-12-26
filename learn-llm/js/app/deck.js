@@ -188,7 +188,7 @@
       const c = cards[at];
       if (!step.old || c.kind !== "touch") return;
       const g = c.goals.find((x) => !has(x.id));
-      put(text, h("p.card-say", { tabindex: "-1", html: g ? M.rich(g.t) : "ぜんぶできました。次へ進めます。" }));
+      put(text, h("p.card-say", { tabindex: "-1", html: g ? M.rich(g.t) : "全部できました。次へ進めます。" }));
     };
     /** 済んだめあてに丸を付ける (この画面で済ませたときも、ほかの端末で済ませた記録が届いたときも)。ほかの所で記録を消したときは、丸も外す */
     const syncGoals = () => {
