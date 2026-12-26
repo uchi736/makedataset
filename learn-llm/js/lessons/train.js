@@ -338,8 +338,9 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
   const descend = (r, lr, n, p0) => { const out = [p0]; let w = logit(p0); for (let i = 0; i < n; i++) { w -= lr * (sig(w) - r); out.push(sig(w)); } return out; };
   const START = 0.1, TEN = 10, LR = [0.3, 0.5, 1, 2, 3, 4, 5, 6, 8, 12], HOPS = 12;
   const NEAR = 0.015; // これより近ければ、谷底に着いたとみなす
+  const AXIS = 140; // 「重み」の名札のまん中。玉が止まる所 (35・95・246) と、「模型の予想」の名札をよける
 
-  /** 谷の図。横の位置は、模型が「900円」に付ける確率。縦は損失。谷の床が模型の予想の帯で、その下に学習データ10文を、同じ幅で置く。
+  /** 谷の図。左右が重み (目盛りは、その重みの模型が「900円」に付ける確率)、高さが損失。谷の床が模型の予想の帯で、その下に学習データ10文を、同じ幅で置く。
       high 谷の高さ / K 損失1あたりの高さ / data 学習データの札の高さ (字を入れるなら40) */
   const valley = ({ high = 226, K = 88, data = 40, tag = "模型（重み1個）" } = {}) => {
     const W = 351, y0 = high, X = (p) => p * W, Y = (l) => Math.max(6, y0 - l * K), P = M.pen("valley"), id = "l-train-cut" + ++uid, yb = y0 + 22, yd = yb + 35;
@@ -347,12 +348,13 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
     const said = s("rect.said", { x: 0, y: yb, height: 28 }), oldHatch = s("path.shu.thin", { d: P.hatch(0, yb, W, 28, 6.5) }), oldCut = s("rect", { y: yb, height: 28 }), frame = s("path.frame", { d: P.rect(1, yb, W - 2, 28, 0.6) }), edge = s("path.shu", { "stroke-width": 2.4 });
     const tNew = s("text", { y: yb + 20, "text-anchor": "middle", class: "halo" }), tOld = s("text", { y: yb + 20, "text-anchor": "middle", class: "halo" }), whose = s("text", { class: "shu tick", y: y0 + 16 }, "模型の予想");
     const slips = Array.from({ length: TEN }, (_, i) => { const x = (i * W) / TEN, box = s("rect", { x: x + 1.5, y: yd, width: W / TEN - 3, height: data, rx: 2.5 }), a = s("text", { class: "tick", x: x + W / TEN / 2, y: yd + 16, "text-anchor": "middle" }), b = s("text", { class: "num", x: x + W / TEN / 2, y: yd + 33, "text-anchor": "middle" }); return { g: s("g", box, data > 30 && [a, b]), box, a, b }; });
+    const name = s("text", { class: "halo", x: data > 30 ? 46 : 7, y: y0 - 9 }, "損失"), row = s("g", slips.map((x) => x.g)), axis = s("g", [-1, 1].map((k) => M.stroke(M.pen("axis" + k).arrow(AXIS + k * 19, y0 + 11, AXIS + k * 39, y0 + 11, 7), "thin")), s("text", { class: "halo", x: AXIS, y: y0 + 16, "text-anchor": "middle" }, "重み"));
     const svg = M.sketch(W, yd + data + 26, { label: "損失の谷と、模型の予想と、学習データ" },
       s("defs", s("clipPath", { id }, area), s("clipPath", { id: id + "b" }, oldCut), s("clipPath", { id: id + "c" }, s("rect", { x: -4, y: 2, width: W + 8, height: y0 }))),
       s("g", { "clip-path": `url(#${id})` }, M.stroke(M.pen("vhatch").hatch(0, 2, W, y0 - 2, 7.5), "thin soft")),
-      M.stroke(M.pen("vfloor").line(0, y0, W, y0, 0.5)), s("g", { "clip-path": `url(#${id}c)` }, curve), s("text", { class: "halo", x: data > 30 ? 46 : 7, y: y0 - 9 }, "損失"), more, trail,
+      M.stroke(M.pen("vfloor").line(0, y0, W, y0, 0.5)), s("g", { "clip-path": `url(#${id}c)` }, curve), name, more, trail,
       tag && s("text", { class: "tag soft", x: W - 2, y: 18, "text-anchor": "end" }, tag),
-      whose, said, s("g", { "clip-path": `url(#${id}b)` }, oldHatch), frame, drop, edge, tNew, tOld, slips.map((x) => x.g), ball, over);
+      whose, said, s("g", { "clip-path": `url(#${id}b)` }, oldHatch), frame, drop, edge, axis, tNew, tOld, row, ball, over);
     const now = { r: 0.7, p: START };
     const place = (p, r) => [X(p), Y(cost(p, r))];
     const word = (name, p, w) => (w > 92 ? `${name} ${pc(p)}` : w > 34 ? pc(p) : "");
@@ -392,7 +394,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       return true;
     };
     land(0.7); at(START);
-    return { svg, more, over, trail, W, X, Y, y0, yb, yd, now, land, at, hops, roll, clear: () => put(trail), arc, bottom: yd + data };
+    return { svg, more, over, trail, name, row, W, X, Y, y0, yb, yd, now, land, at, hops, roll, clear: () => put(trail), arc, bottom: yd + data };
   };
 
   /** 図の中の番号。手順の札と、図の中の場所を、同じ番号で結ぶ */
@@ -429,7 +431,15 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
     const sum = h("div.l-train-fig", S.svg), main = F.scene("train-slope", wrap), el = h("div", main, sum);
 
     let turn = 0;
-    /** 1枚目: 4つの手順を順に光らせ、それぞれが図のどこかを、同じ番号で示す。終わっても、しるしは残す */
+    const CARDS = ["axes", "cycle", "guess", "rate", "cut", "got"], mode = () => CARDS[ctx.at];
+    /** 1枚目: 重みを右へ動かして、戻す。玉の下の太い線 (損失) の高さと、予想の帯が、いっしょに変わる。谷底は次の予想の答えなので、そこまでは行かない */
+    const post = s("path.loss"), stand = (p) => { const x = V.X(p); V.at(p); post.setAttribute("d", `M${x} ${y0 - 1}V${V.Y(cost(p, 0.7)) + 4}`); V.name.setAttribute("x", x + 11); };
+    const sway = async (me, slow) => {
+      const ok = () => me === turn && !ctx.signal.aborted, go = (a, b) => glide(560, (t) => stand(a + (b - a) * t * t * (3 - 2 * t)), ok), wait = async (ms) => { await M.sleep(ms); return ok(); };
+      stand(START);
+      if (slow && (await wait(250)) && (await go(START, 0.45)) && (await wait(130))) await go(0.45, START);
+    };
+    /** 2枚目: 4つの手順を順に光らせ、それぞれが図のどこかを、同じ番号で示す。終わっても、しるしは残す */
     const once = async (me, slow) => {
       const ok = () => me === turn && !ctx.signal.aborted, next = descend(0.7, 2, 1, START), wait = async (ms) => { if (slow) await M.sleep(ms); return ok(); };
       const lit = (k) => chips.forEach((c, i) => c.setAttribute("class", "step" + (i < k ? " lit" : i === k ? " lit here" : "")));
@@ -443,9 +453,9 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       if (!(await V.roll(next, slow ? 360 : 0, ok))) return;
       show(4); lit(9);
     };
-    const again = F.push("もう一度見る", () => once(++turn, !M.calm()), { quiet: true, icon: "replay" });
+    const again = F.push("もう一度見る", () => (mode() === "axes" ? sway : once)(++turn, !M.calm()), { quiet: true, icon: "replay" });
 
-    // 3枚目: 学習率を変えると、12歩ぶんの跡が、まとめて変わる
+    // 4枚目: 学習率を変えると、12歩ぶんの跡が、まとめて変わる
     const landed = (path) => { const k = path.map((p) => Math.abs(p - 0.7) > NEAR).lastIndexOf(true) + 1; return k > HOPS ? null : k; };
     const walk = (quiet) => {
       const lr = LR[st.lr], path = descend(0.7, lr, HOPS, START), k = landed(path), over = path.slice(1).filter((p, i) => Math.abs(path[i] - 0.7) > NEAR && (p - 0.7) * (path[i] - 0.7) < 0).length;
@@ -453,7 +463,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       if (!quiet) judge(lr, k, over);
     };
     const judge = rest(ctx, (lr, k, over) => {
-      if (ctx.at !== 2) return;
+      if (mode() !== "rate") return;
       if (k != null && k <= 5) ctx.done("fast");
       if (k == null && over > 6) ctx.done("over");
       const name = h("i", `学習率${lr}`);
@@ -464,7 +474,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
     }, 260);
     const rate = rail(wrap, { label: "学習率", min: 0, max: LR.length - 1, step: 1, value: 1, near: (x) => FIRST.reduce((b, p, k) => (Math.abs(p - x) < Math.abs(FIRST[b] - x) ? k : b), 0), say: (k) => { const n = landed(descend(0.7, LR[k], HOPS, START)); return `学習率${LR[k]}。${n ? `${n}歩で谷底に着く` : `${HOPS}歩では着かない`}`; }, onInput: (k) => { st.lr = k; walk(); } });
 
-    // 4枚目: データの切れ目を動かすと、谷が動き、玉が転がり直す
+    // 5枚目: データの切れ目を動かすと、谷が動き、玉が転がり直す
     const rested = (r, p0) => { const far = descend(r, 4, 4000, p0); return far[far.length - 1]; };
     const slide = async (r, me) => {
       const r0 = V.now.r, ok = () => me === turn && !ctx.signal.aborted;
@@ -473,7 +483,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       V.land(r);
       const p0 = V.now.p, end = rested(r, p0);
       if (!(await glide(520, (t) => V.at(p0 + (end - p0) * (1 - (1 - t) ** 3)), ok))) return;
-      if (ctx.at !== 3) return;
+      if (mode() !== "cut") return;
       const n = Math.round((1 - r) * TEN), old = 1 - end;
       if (n === 1) ctx.done("ten");
       if (n === 0) ctx.done("zero");
@@ -493,18 +503,20 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
     return {
       el,
       to(i, { from } = {}) {
-        const me = ++turn;
+        const me = ++turn, now = CARDS[i], live = now === "rate" || now === "cut", r = now === "cut" ? (st.r ?? 0.7) : 0.7, slow = !M.calm() && (from == null || from < i); // 戻ってきたときは、動き終えた形
         judge.stop();
-        main.hidden = i === 4; sum.hidden = i !== 4;
-        for (const [e, on] of [[cycle, i === 0], [first, i === 2], [handle, i === 3]]) e.style.display = on ? "" : "none";
+        main.hidden = now === "got"; sum.hidden = now !== "got";
+        // 図の物は、1枚に1つずつ増やす: 谷と予想の帯 → 4つの手順 → 学習データ
+        for (const [e, on] of [[cycle, now === "cycle"], [V.row, i > 1], [what, i > 1], [first, now === "rate"], [handle, now === "cut"]]) e.style.display = on ? "" : "none";
         what.textContent = "学習データ（会費の10文）"; what.setAttribute("x", 1); what.setAttribute("text-anchor", "start");
-        tag.setAttribute("x", i === 3 ? W - 22 : i ? W - 2 : W - 24); tag.setAttribute("y", i ? 18 : 136); // 1枚目は、右上に4つの手順を置くので、名札を下げる
-        rate.on(i === 2); cut.on(i === 3); wrap.classList.toggle("l-train-live", i === 2 || i === 3);
-        put(V.more); put(V.over); V.land(i === 3 ? (st.r ?? 0.7) : 0.7);
-        if (i === 0) { ctx.tools(again); once(me, from == null && !M.calm()); }
-        if (i === 1) { if (ctx.guess("floor") != null) { V.hops(down); V.at(0.7); said(); } else { V.hops(down.slice(0, 2)); V.at(down[1]); } }
-        if (i === 2) { st.lr ??= 1; rate.set(st.lr); walk(true); }
-        if (i === 3) { V.clear(); setKnob(st.r ?? 0.7); cut.set(st.r ?? 0.7); V.at(rested(st.r ?? 0.7, 0.7)); }
+        tag.setAttribute("x", now === "cut" ? W - 22 : now === "cycle" ? W - 24 : W - 2); tag.setAttribute("y", now === "cycle" ? 136 : 18); // 2枚目は、右上に4つの手順を置くので、名札を下げる
+        rate.on(now === "rate"); cut.on(now === "cut"); wrap.classList.toggle("l-train-live", live);
+        put(V.more); put(V.over); V.clear(); V.land(r); V.name.setAttribute("x", 46);
+        if (now === "axes") { put(V.more, post); ctx.tools(again); sway(me, slow); }
+        if (now === "cycle") { ctx.tools(again); once(me, slow); }
+        if (now === "guess") { if (ctx.guess("floor") != null) { V.hops(down); V.at(0.7); said(); } else { V.hops(down.slice(0, 2)); V.at(down[1]); } }
+        if (now === "rate") { st.lr ??= 1; rate.set(st.lr); walk(true); }
+        if (now === "cut") { setKnob(r); cut.set(r); V.at(rested(r, 0.7)); }
       },
       async pick() {
         const me = ++turn, ok = () => me === turn && !ctx.signal.aborted;
@@ -891,7 +903,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
   M.lesson("train", {
     keywords: ["損失", "学習率", "事前学習"],
     goals: ["損失が、何を採点した数かを説明できる", "でたらめな重みが言葉を覚えるまでの流れを説明できる", "学習データの量や誤りが、答えにどう表れるかを判断できる"],
-    tomorrow: ["社内のことや細かい専門の話は、資料を渡してから聞く。", "有名でない会社や人についての答えは、公式の情報で確かめる。", "追加の学習をさせる前に、古い文と誤りをデータから取り除く。"],
+    tomorrow: ["答えを信じる前に、世の中によく書かれている話かを考える。", "有名でない会社や人についての答えは、公式の情報で確かめる。", "追加の学習をさせる前に、古い文と誤りをデータから取り除く。"],
 
     steps: [
       {
@@ -903,7 +915,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
           { kind: "touch", say: "藍色の端を右へ引いて、正解「魚」に付ける確率を上げてください。", goals: [{ id: "half", t: "塔を半分の高さにする" }, { id: "one", t: "塔を1段にする" }] },
           { kind: "guess", key: "top", say: "同じ文を、学習後の豆LLMが当てます。いちばん高く残る塔は、どの札でしょう。", options: ["1つ目の太郎", "大きな", "魚"] },
           { kind: "touch", say: "塔を左右になぞると、その札の候補が、上の帯に出ます。", goals: [{ id: "taro", t: "2つの太郎を見比べる" }, { id: "place", t: "場所で迷った塔を見つける" }] },
-          { kind: "got", say: "損失は、<mark>正解に付けた確率の低さを測る点数</mark>です。学習は、この平均を小さくします。", sub: "文章の続きが決まらない所には、学習の後も損失が残ります。", big: { as: "same", t: "測り方は同じです。決まらない分は、モデルを大きくしても残ります。" }, work: "プロンプトに相手・目的・形を書くと、ねらった答えに近づきます。" },
+          { kind: "got", say: "損失は、<mark>正解に付けた確率の低さを測る点数</mark>です。学習は、この平均を小さくします。", sub: "文章の続きが決まらない所には、学習の後も損失が残ります。", big: { as: "same", t: "測り方は同じです。決まらない分は、モデルを大きくしても残ります。" } },
         ],
         scene: lossScene,
         more: { title: "損失を数で書くと", html: "<p>塔の1段は、損失0.69にあたります。この文の平均は、学習前が6.15、学習後が0.53でした。</p><p>「平均して何択で迷っているか」に直した数もあり、パープレキシティと呼びます。0.53なら、約1.7択です。</p><p>どちらの数も、文章の切り分け方が違うモデルどうしでは、そのまま比べられません。1トークンの長さが違うからです。</p>" },
@@ -913,9 +925,10 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
         title: "坂を下るように、少しずつ直す",
         figure: "損失の谷を下りる玉",
         cards: [
-          { kind: "see", say: "重み1個の模型が、会費を当てます。1〜4の順に損失の谷を1歩下ると、[[training|学習]]1回分です。" },
+          { kind: "see", say: "会費を当てる、[[parameter|重み]]1個の模型です。左右が重みの値、高さが損失です。" },
+          { kind: "see", say: "1〜4の順に谷を1歩下ると、[[training|学習]]1回分です。" },
           { kind: "guess", key: "floor", say: "会費の10文のうち、3文は古い「500円」。谷底で、「500円」の予想は何%でしょう。", options: ["0%", "30%", "50%"] },
-          { kind: "touch", say: "[[lr|学習率]]は、1歩の大きさを決める数です。藍色の丸を左右に引いて、変えてください。", goals: [{ id: "fast", t: "5歩以内で谷底に着く" }, { id: "over", t: "谷を飛びこえ続ける" }] },
+          { kind: "touch", say: "[[lr|学習率]]は、1歩の大きさを決める数です。藍色の丸を引いて、変えてください。", goals: [{ id: "fast", t: "5歩以内で谷底に着く" }, { id: "over", t: "谷を飛びこえ続ける" }] },
           { kind: "touch", say: "学習データの切れ目を右へ引くと、古い文が減ります。谷底は、どこへ動くでしょう。", goals: [{ id: "ten", t: "500円を10%にする" }, { id: "zero", t: "500円を消す" }] },
           { kind: "got", say: "学習で近づくのは、<mark>「正しい答え」ではなく、データでの割合</mark>です。", sub: "この坂の傾きを、[[gradient|勾配]]と呼びます。", big: { as: "partly", t: "坂を下るのは同じです。割合は、前に書かれた文によっても変わります。" }, work: "追加の学習をさせる前に、古い文や誤った文をデータから取り除きます。" },
         ],
@@ -931,7 +944,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
           { kind: "guess", key: "first", say: "この場で300回学習させます。先に整うのは、文の形と、話のつじつまの、どちらでしょう。", options: ["文の形", "つじつま", "ほぼ同時"] },
           { kind: "touch", say: "縦線を動かすと、前の回の文が出ます。損失の線と、文を見比べてください。", goals: [{ id: "flat", t: "形だけの文を探す" }, { id: "second", t: "もう一度下がる所を探す" }] },
           { kind: "guess", key: "fresh", say: "「あおい」の文を50本書かせます。教えていない下の段も、書くでしょうか。", options: ["書けない", "たまに書く", "よく書く"] },
-          { kind: "got", say: "規則を教えなくても、<mark>続きを当てて直すだけで、形とつじつまが身に付きます</mark>。", sub: "ほかの人の文で覚えた組み合わせを、「あおい」の文にも使います。", big: { as: "partly", t: "2021年の研究でも、文法は早く、事実の知識は遅く身に付きました。" }, work: "文の形が整っていても、正しいとは限りません。名前や数字は確かめます。" },
+          { kind: "got", say: "規則を教えなくても、<mark>続きを当てて直すだけで、形とつじつまが身に付きます</mark>。", sub: "ほかの人の文で覚えた組み合わせを、「あおい」の文にも使います。", big: { as: "partly", t: "2021年の研究でも、文法は早く、事実の知識は遅く身に付きました。" } },
         ],
         scene: growScene,
         more: { title: "1回の学習で、していること", html: "<p>36文から、くじで8文を選び、まとめて読ませます。このひと組が[[batch|バッチ]]です。8文ぶんの傾きを平均してから、13,728個の重みを一度に動かします。300回で、のべ2,400文を読みました。</p><p>歩幅は、[[adam|Adam]]という手法で、重みごとに変えています。GPT-3（2020年）の学習にも使われた手法です。</p><p>学習率は、モデルと手法に合わせて決めます。前の節の模型では3〜8で早く着きましたが、ここでは0.01、豆LLMでは最大0.003です。</p>" },
@@ -944,9 +957,9 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
           { kind: "see", say: "豆LLMの[[pretraining|事前学習]]の記録です。文章は約7万編、学習は6,000回。" },
           { kind: "touch", say: "塔を押すと、その回の豆LLMが、同じ書き出しで話を書きます。", goals: [{ id: "swap", t: "食い違う話を探す" }, { id: "fit", t: "つながる話を探す" }] },
           { kind: "see", say: "人の仕事や好物を8択で聞きました。左は、答えが学習データに出る文の数です。" },
-          { kind: "guess", key: "rare", say: "600回から先、塔はほぼ縮みません。答えが10文だけの人の正解数は、どうなるでしょう。", options: ["増えない", "まだ増える", "減る"] },
+          { kind: "guess", key: "rare", say: "600回から先、塔はほぼ縮みません。10文の人の正解数は、どうなるでしょう。", options: ["増えない", "まだ増える", "減る"] },
           { kind: "touch", say: "左の文の数を押して、覚えた早さを比べてください。", goals: [{ id: "late", t: "遅い2つを探す" }, { id: "none", t: "覚えない1つを探す" }] },
-          { kind: "got", say: "<mark>めったに出ない事実は、後から覚えます</mark>。一度も出ない事実は、覚えません。", sub: "約52万文中、10文の人の答えは計160文。塔には、ほぼ表れません。", big: { as: "partly", t: "2023年の研究でも、学習データに少ない知識ほど間違えがちでした。" }, work: "有名でない会社や人、社内のことは、資料を渡してから聞きます。" },
+          { kind: "got", say: "<mark>めったに出ない事実は、後から覚えます</mark>。一度も出ない事実は、覚えません。", sub: "約52万文中、10文の人の答えは計160文。塔には、ほぼ表れません。", big: { as: "partly", t: "2023年の研究でも、学習データに少ない知識ほど間違えがちでした。" }, work: "聞く前に、世の中によく書かれている話かを考えます。" },
         ],
         scene: recordScene,
         more: { title: "本物の学習は、どれくらいの量か", html: "<p>豆LLMは約7万編をくり返し読み、のべ約4,900万トークンで学習しました。GPT-3（2020年）は3,000億トークン、Llama 3.1の最大のモデル（2024年）は約15.6兆トークンです。</p><p>中身も効きます。2021年に公開された実験では、15億パラメーターのモデルで、学習データから同じ文の重なりを除きました。すると、書き出しを与えずに書かせたときの丸写しが、約10分の1に減りました。</p>" },

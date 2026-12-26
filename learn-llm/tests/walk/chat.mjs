@@ -5,8 +5,7 @@ const TAUGHT = ".l-chat-desk[data-done]"; // 学習が終わって、丸つけ�
 const MARK = "button.l-chat-mark", SOLVED = ".l-chat-work[data-done]"; // 〔始〕〔資料〕〔問〕〔答〕 と、60問を解き終えた印
 export default {
   ask: {
-    reach: async (t) => { await t.tap(CUT, 3); await t.wait(600); await t.tap(CUT, 1); },
-    edge: async (t) => { await t.tap(CUT, 2); await t.wait(600); await t.tap(CUT, 1); },
+    edge: async (t) => { await t.tap(CUT, 4); await t.wait(600); await t.tap(CUT, 2); }, // 「は」で止めた川は、予想のときに見ている
   },
   teach: {
     tail: async (t) => { await t.tap(PEN, 1); await t.until(TAUGHT, 90000); }, // 太郎の手本: 0 が仕事、1 が語尾

@@ -29,22 +29,14 @@ button.l-chat-w:disabled { opacity: 1; cursor: default; }
 .l-chat-sheet { padding: 5px 12px; border: 1.5px solid var(--pencil); border-radius: 2px; background: var(--sheet); font: 600 var(--fs-body)/1.4 var(--head); white-space: nowrap; }
 .l-chat-heap.on .l-chat-sheet { border-color: var(--shu); background: var(--shu); color: var(--on-ai); }
 .l-chat-edge { width: 100%; height: 15px; border: 1.5px solid var(--pencil); border-top: 0; background: repeating-linear-gradient(var(--sheet) 0 2px, var(--pencil2) 2px 3px); }
-.l-chat-count { position: absolute; right: calc(100% + 7px); bottom: -2px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); white-space: nowrap; }
+.l-chat-count { position: absolute; right: calc(100% + 7px); bottom: -2px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); text-align: right; white-space: nowrap; }
 .l-chat-names { display: flex; margin-top: 194px; }
 .l-chat-names span { flex: 1 1 0; display: grid; place-items: center; padding: 3px 0; border-top: 2px solid var(--shu); writing-mode: vertical-rl; font: 600 var(--fs-tick)/1 var(--head); color: var(--ink); letter-spacing: .04em; }
 .l-chat-names span.on { background: var(--shu); color: var(--on-ai); }
 .l-chat-names.off span { border-top-color: var(--line); color: var(--ink2); }
 .l-chat-next { position: absolute; transform: translateX(-50%); }
-.l-chat-river.wait .l-chat-names { visibility: hidden; }
 .l-chat-river:not(.wait) .l-chat-next { display: none; }
-.l-chat-out { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; min-height: 55px; margin-top: 9px; font: 600 var(--fs-body)/1.6 var(--head); color: var(--shu-ink); }
-.l-chat-rain { display: grid; justify-items: center; padding: 30px 0 8px; }
-.l-chat-rain .l-chat-sheet { padding: 7px 15px; margin-bottom: -8px; }
-.l-chat-rain .l-chat-edge { width: 236px; height: 92px; border-top: 1.5px solid var(--pencil); }
-.l-chat-rain p { margin-top: 10px; font: 600 var(--fs-lead)/1.4 var(--head); }
-.l-chat-rain p b { font-size: var(--fs-title); }
-@keyframes l-chat-drop { from { opacity: 0; translate: 0 -46px; } }
-.l-chat-rain.go .l-chat-sheet { animation: l-chat-drop .42s var(--ease) backwards; animation-delay: calc(var(--k) * .22s); }
+.l-chat-out { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; min-height: 55px; margin-top: 9px; font: 600 var(--fs-body)/1.6 var(--head); color: var(--shu-ink); word-break: auto-phrase; }
 .l-chat-mini { width: 100%; height: auto; }
 .l-chat-mini .lane { stroke-linecap: butt; }
 .l-chat-mini .lane.on { stroke: var(--shu); }
@@ -161,17 +153,17 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
   const mix = (a, b, k) => a + (b - a) * k;
 
   /* ---------------------------------------------------------------- 1節の図: 続きの川
-     上の札が、渡す文章。藍の札の終わりから、次に来る確率の太さの川が流れ出す。行き先は「答えの紙の山」と「16人の名前」。
+     上の札が、渡す文章。藍の札の終わりから、次に来る確率の太さの川が流れ出す。行き先は「答えの紙の束」と「16人の名前」(次の質問の、はじめの言葉)。
      set({ cut, a, n }): cut 何枚目まで渡したか / a 答えへ流れる割合 / n 次の質問の名前へ流れる割合 (合計) */
   const WIDE = 44; // 100% の川の太さ
   const river = ({ who, words, answer, count, names, share, onCut }) => {
     const id = "l-chat-h" + ++uid, head = h("span.f-tk.l-chat-w", who);
     const keys = words.map((t, i) => h("button.f-tk.l-chat-w", { type: "button", "aria-label": `「${who + words.slice(0, i + 1).join("")}」まで渡す`, onclick: () => onCut(i) }, t));
     const row = h("div.l-chat-row", { role: "group", "aria-label": "渡す文章" }, head, keys);
-    const sheet = h("div.l-chat-sheet", answer), heap = h("div.l-chat-heap", sheet, h("div.l-chat-edge"), h("span.l-chat-count", count));
+    const sheet = h("div.l-chat-sheet", answer), heap = h("div.l-chat-heap", sheet, h("div.l-chat-edge"), h("span.l-chat-count", "読んだ", h("br"), count));
     const list = h("div.l-chat-names", { role: "img" }, names.map((x) => h("span", x)));
     const lane = () => s("path.lane"), clip = s("rect", { x: -40, y: 0, width: 2000 });
-    const canal = lane(), fan = names.map(lane), fall = lane(), pA = s("text", { "text-anchor": "middle" }), pN = s("text.halo", { "text-anchor": "end" });
+    const canal = lane(), fan = names.map(lane), fall = lane(), pA = s("text", { "text-anchor": "middle" }), pN = s("text.halo", { "text-anchor": "end" }, s("tspan"), s("tspan"));
     const svg = s("svg.pen-svg.l-chat-water", { "aria-hidden": "true" },
       s("defs", s("clipPath", { id: id + "c" }, clip), s("pattern.l-chat-hatch", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(-52)" }, s("rect", { width: 6, height: 6 }), s("path", { d: "M0 3H6" }))),
       s("g", { "clip-path": `url(#${id}c)` }, canal, fan, fall), pA, pN);
@@ -185,7 +177,7 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
       if (!el.offsetWidth) return;
       const y0 = row.offsetHeight - 3, at = (c) => { const i = Math.floor(c), k = c - i; return k ? mix(mid(keys[i]), mid(keys[i + 1]), k) : mid(keys[i]); };
       const x = at(now.cut), xe = mid(keys.at(-1)), yn = list.offsetTop + 1, xh = mid(keys[1]), wa = now.a * WIDE, wn = now.n * WIDE, all = wa + wn, drop = Math.round((yn - row.offsetHeight) * 0.31);
-      heap.style.left = xh + "px"; heap.style.top = y0 + drop + "px"; next.style.left = xe - 2 + "px"; next.style.top = y0 + 12 + "px";
+      heap.style.left = xh + "px"; heap.style.top = y0 + drop + "px"; next.style.left = x + "px"; next.style.top = y0 + 12 + "px";
       // 答えへ落ちる川
       const xa = x - all / 2 + wa / 2, yh = y0 + drop + 1, ym = (y0 + yh) / 2;
       fall.setAttribute("d", `M${n1(xa)} ${y0}C${n1(xa)} ${n1(ym)} ${n1(xh)} ${n1(ym)} ${n1(xh)} ${yh}`);
@@ -207,7 +199,8 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
       const ready = now.show >= 1, big = now.a > now.n;
       pA.textContent = ready ? fmt.pct(now.a, 0) : ""; pA.setAttribute("class", big ? "in" : "none halo"); pA.setAttribute("x", big ? (xa + xh) / 2 : xh); pA.setAttribute("y", big ? ym + 5 : yh - 7);
       fall.setAttribute("class", "lane" + (big ? " on" : "")); if (!big) fall.style.stroke = `url(#${id})`; else fall.style.stroke = "";
-      pN.textContent = ready ? fmt.pct(now.n * sum, 0) : ""; pN.setAttribute("x", xe - wn / 2 - 9); pN.setAttribute("y", big ? yb + 14 : yb + 15);
+      const yl = yc + Math.max(yb - yc + 15, (wn / 2 + 17) * Math.min(1, gap / 30)); // 横へ流れる川に、重ねない高さ
+      ["次の質問", fmt.pct(now.n * sum, 0)].forEach((x, i) => { const e = pN.children[i]; e.textContent = ready ? x : ""; e.setAttribute("x", xe - wn / 2 - 9); e.setAttribute("y", yl + i * 16); });
       heap.classList.toggle("on", ready && big); list.classList.toggle("off", !ready || big);
       [...list.children].forEach((e, i) => e.classList.toggle("on", ready && !big && i === top));
     };
@@ -441,83 +434,73 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
   M.lesson("chat", {
     keywords: ["指示学習", "システムプロンプト", "ベースモデル"],
     goals: ["ベースモデルが質問に答えない理由を説明できる", "指示学習で身につくことと、つかないことを見分けられる", "同じモデルの答えが、アプリで違う理由を説明できる"],
-    tomorrow: ["形の整った答えでも、中身が正しいかを確かめる。", "アプリやAPIで答えが違ったら、先頭に置かれた指示の違いを考える。", "前の話を踏まえてほしいときは、同じ会話の中で続けて聞く。"],
+    tomorrow: ["毎回守ってほしいことは、いつも先頭に付く指示の欄に書く。", "アプリやAPIで答えが違ったら、先頭に置かれた指示の違いを考える。", "前の話を踏まえてほしいときは、同じ会話の中で続けて聞く。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
       {
         id: "ask",
-        title: "ベースモデルに質問してみる",
+        title: "ベースモデルが質問に答えない理由",
         figure: "続きの川",
         cards: [
-          { kind: "see", say: "小さな本物のモデル「豆LLM」です。太郎の仕事を書いた文を、1,000文読みました。" },
-          { kind: "guess", key: "whole", say: "「太郎の仕事は何ですか。」と渡します。次に「農家」が来る確率は、どのくらいでしょう。", options: ["ほぼ100%", "半分くらい", "ほぼ0%"] },
-          { kind: "touch", say: "札を押すと、そこまでを渡します。続きの川を、「農家です。」へ流してください。", goals: [{ id: "reach", t: "「農家です。」へ流す" }, { id: "edge", t: "川が変わる境目を探す" }] },
-          { kind: "got", say: "[[basemodel|ベースモデル]]は、<mark>文章の続きを書くだけ</mark>です。知っていても、質問に答えるとは限りません。", sub: "事前学習だけのモデルです。質問が並ぶ文章も読んだので、次の質問を書きます。", big: { as: "same", t: "何を続けるかは、読んできた文章と、渡し方で決まります。" } },
+          { kind: "see", say: "[[no:next]]で、質問に答えなかった豆LLMです。[[pretraining|事前学習]]だけのモデルを、[[basemodel|ベースモデル]]と呼びます。" },
+          { kind: "guess", key: "known", say: "「太郎の仕事は」で止めて渡します。次に「農家」が来る確率は、どのくらいでしょう。", options: ["約7割", "約3割", "ほぼ0%"] },
+          { kind: "touch", say: "札を押すと、そこまでを渡します。「農家」へ流れなくなるのは、どこからでしょう。", goals: [{ id: "edge", t: "川が変わる境目を探す" }] },
+          { kind: "got", say: "[[basemodel|ベースモデル]]は、<mark>文章の続きを書くだけ</mark>です。知っていても、質問に答えるとは限りません。", sub: "質問が並ぶ文章も読んだので、質問のあとには、次の質問を書きます。", big: { as: "same", t: "何を続けるかは、読んできた文章と、渡し方で決まります。" } },
         ],
         async scene(ctx) {
-          const model = await ctx.model("base"), tok = ctx.tok, V = M.village, W = M.data.world;
+          const model = await ctx.model("base"), tok = ctx.tok, V = M.village, W = M.data.world, STOP = 1, ALL = 4; // 札の番号: 「は」で止める / 「。」まで全部
           const words = tok.split(V.question("太郎", "job")), id = (t) => tok.encode(t)[0]; // 太郎／の／仕事／は／何／ですか／。
           const prob = (k) => M.softmax(model.run([tok.bos, ...tok.encode(words.slice(0, k).join(""))]).logits);
-          const mid = prob(4), end = prob(7), share = W.names.map((n) => end[id(n)]), names = share.reduce((a, b) => a + b, 0);
-          const a = mid[id("農家")], b = mid[id("何")], miss = end[id("農家")];
+          const mid = prob(4), end = prob(7), share = W.names.map((n) => end[id(n)]), a = mid[id("農家")], b = mid[id("何")];
           /** 札 i (仕事・は・何・ですか・。) まで渡したときの、川の分かれ方。「は」までなら2つに分かれ、「何」からは質問の道だけになる */
-          const flow = (i) => (i <= 1 ? { cut: i, a, n: b } : { cut: i, a: 0, n: 1 });
+          const flow = (i) => (i <= STOP ? { cut: i, a, n: b } : { cut: i, a: 0, n: 1 });
           const kept = new Map(), write = (i) => { // いちばん確率の高い続きを、2文まで
             if (!kept.has(i)) { const out = []; for (const x of model.generate([tok.bos, ...tok.encode(words.slice(0, i + 3).join(""))], { max: 30, stop: tok.eos })) out.push(x.id); kept.set(i, tok.decode(out.filter((x) => x !== tok.eos)).match(/[^。]*。/g).slice(0, 2).join("")); }
             return kept.get(i);
           };
-          const seen = (ctx.state.seen ??= new Set()), said = h("span"), out = h("p.l-chat-out", F.tag("返る"), said), speak = (t) => { said.textContent = t; said.style.visibility = ""; };
+          const seen = (ctx.state.seen ??= new Set([STOP])), said = h("span"), out = h("p.l-chat-out", F.tag("返る"), said); // 「は」で止めた川は、予想のときに見ている
+          const speak = (t) => { said.textContent = t; said.style.visibility = t ? "" : "hidden"; };
           const fig = river({ who: words[0] + words[1], words: words.slice(2), answer: "農家です。", count: "1,000文", names: W.names, share, onCut: (i) => cut(i) });
-          const FORMS = ["太郎の仕事は農家です。", "太郎は農家として働いています。", "太郎は農家です。"];
-          const rain = h("div.l-chat-rain", FORMS.map((t, i) => h("div.l-chat-sheet", { style: { "--k": FORMS.length - 1 - i, transform: `translateX(${[-12, 14, -4][i]}px) rotate(${[-1.6, 1.2, -0.6][i]}deg)` } }, t)), h("div.l-chat-edge"), h("p", h("b", "1,000"), "文"));
-          const flat = h("div", fig.el, out), sum = sumRiver(a, share);
-          const el = F.scene("chat-ask", rain, flat, sum);
+          const flat = h("div", fig.el, out), sum = sumRiver(a, share), el = F.scene("chat-ask", flat, sum);
 
           let run = 0;
-          const tell = (i) => { // 図に出ている川のことを言う。境目の両側を試したあとは、境目も言う
-            const t = h("i", `「${words.slice(0, i + 3).join("")}」`), edge = seen.has(1) && seen.has(2) && (i === 1 || i === 2) && "境目は「は」と「何」の間です。";
-            if (i <= 1) ctx.result(t, "で止めると、", h("b", fmt.pct(a, 0)), "が「農家」へ流れます。", edge || "答えは知っていました。");
-            else if (edge) ctx.result(t, "まで渡すと、", h("b", "「農家」"), "へは流れません。", edge);
-            else ctx.result(t, "まで渡すと、続きは", h("b", "次の質問"), "です。");
+          const tell = (i) => { // 「農家」へ流れるかどうかを言う。境目の両側を見たあとは、境目も言う
+            const t = h("i", `「${words.slice(0, i + 3).join("")}」`), edge = seen.has(STOP) && seen.has(STOP + 1) && (i === STOP || i === STOP + 1) && "境目は「は」と「何」の間です。";
+            if (i <= STOP) ctx.result(t, "で止めると、", h("b", fmt.pct(a, 0)), "が「農家」へ流れます。", edge);
+            else ctx.result(t, "まで渡すと、「農家」へは", ...(edge ? ["流れません。", edge] : ["流れず、", h("b", "次の質問"), "へ流れます。"]));
           };
-          const check = (i) => { if (i <= 1) ctx.done("reach"); if (seen.has(1) && seen.has(2)) ctx.done("edge"); };
+          const check = () => { if (seen.has(STOP) && seen.has(STOP + 1)) ctx.done("edge"); };
           const cut = async (i) => {
             const me = ++run, n = ctx.at, alive = () => me === run && ctx.at === n && !ctx.signal.aborted;
             ctx.state.cut = i; seen.add(i);
-            said.style.visibility = "hidden"; // 返る文は、川が着いてから
+            speak(""); // 返る文は、川が着いてから
             if (!(await fig.move(flow(i), alive))) return;
-            speak(write(i)); check(i); tell(i);
+            speak(write(i)); check(); tell(i);
           };
           const answer = (k) => {
-            const zero = h("b", miss < 0.005 ? "ほぼ0%" : fmt.pct(miss, 0));
-            if (k === 2) ctx.result("予想どおり、", zero, "です。", h("b", fmt.pct(names, 0)), "は、次の質問に出てくる名前へ流れます。");
-            else if (k === 1) ctx.result("半分どころか、", zero, "。", h("b", fmt.pct(names, 0)), "は、次の質問に出てくる名前へ流れます。");
-            else ctx.result("1,000文も読んだのに、「農家」は", zero, "。", h("b", fmt.pct(names, 0)), "は、次の質問の名前へ流れます。");
+            const p = h("b", fmt.pct(a, 0));
+            if (k === 2) ctx.result("質問には答えなかったのに、", p, "です。答えは知っていました。");
+            else ctx.result(k ? "もっと高く、" : "予想どおり、", p, "です。知っているのに、答えなかったのです。");
           };
           return {
             el,
-            to(i) {
-              run++;
-              const mode = ["see", "guess", "touch", "got"][i];
-              rain.hidden = mode !== "see"; flat.hidden = mode !== "guess" && mode !== "touch"; sum.hidden = mode !== "got";
-              rain.classList.toggle("go", mode === "see" && !M.calm());
+            to(i, { from } = {}) {
+              const me = ++run, alive = () => me === run && ctx.at === i && !ctx.signal.aborted, mode = ["see", "guess", "touch", "got"][i];
+              flat.hidden = mode === "got"; sum.hidden = mode !== "got";
+              if (mode === "got") return;
+              const k = mode === "guess" ? ctx.guess("known") : 0, c = { see: ALL, guess: STOP, touch: ctx.state.cut ?? STOP }[mode], first = mode === "see" && from == null && !M.calm();
               fig.free(mode === "touch");
-              if (mode === "guess") {
-                const k = ctx.guess("whole");
-                fig.set({ ...flow(4), show: k == null ? 0 : 1 }); speak(k == null ? "" : write(4)); out.style.visibility = k == null ? "hidden" : "";
-                if (k != null) answer(k);
-              }
-              if (mode === "touch") {
-                const c = ctx.state.cut ?? 4;
-                out.style.visibility = ""; fig.set(flow(c)); speak(write(c));
-                if (ctx.state.cut != null) { check(c); tell(c); } // 川が動く途中で離れていたら、丸もここで付ける
-              }
+              fig.set({ ...flow(c), show: k == null || first ? 0 : 1 });
+              out.style.visibility = k == null ? "hidden" : ""; speak(k == null || first ? "" : write(c));
+              if (first) fig.pour(alive).then((ok) => ok && speak(write(c))); // 開いた直後だけ、川が流れる所を見せる
+              if (mode === "guess" && k != null) answer(k);
+              if (mode === "touch" && ctx.state.cut != null) { check(); tell(c); } // 川が動く途中で離れていたら、丸もここで付ける
             },
             async pick(key, k) {
               const me = ++run, n = ctx.at, alive = () => me === run && ctx.at === n && !ctx.signal.aborted;
               if (!(await fig.pour(alive))) return;
-              speak(write(4)); out.style.visibility = "";
+              speak(write(STOP)); out.style.visibility = "";
               answer(k);
             },
           };
@@ -532,7 +515,7 @@ button.l-chat-mark:not(.in) { border: 1.6px dashed var(--pencil2); background: t
           { kind: "see", say: "12人の仕事を聞くと、質問が返りました。左の山は、読んだ紹介文の数です。" },
           { kind: "guess", key: "four", say: "上の4枚だけを手本に、学習させます。下の12枚の答えは、どうなるでしょう。", options: ["質問のまま", "全部×", "半分は○"] },
           { kind: "touch", say: "手本の仕事か語尾を押すと、4枚とも書きかわり、学習をやり直します。", goals: [{ id: "tail", t: "12枚の語尾を変える" }, { id: "zero", t: "○を0枚にする" }] },
-          { kind: "got", say: "[[sft|指示学習]]の手本が教えたのは、<mark>答え方</mark>です。中身は、事前学習の文章から来ます。", sub: "間違った手本だと、知っていることも間違えます。", big: { as: "partly", t: "手本は、1,000件から約80万件まであります。増やすほど成績が伸びた研究もあります。" }, work: "形の整った答えでも、中身が正しいかを確かめます。" },
+          { kind: "got", say: "[[sft|指示学習]]の手本が教えたのは、<mark>答え方</mark>です。中身は、事前学習の文章から来ます。", sub: "間違った手本だと、知っていることも間違えます。", big: { as: "partly", t: "手本は、1,000件から約80万件まであります。増やすほど成績が伸びた研究もあります。" } },
         ],
         more: { title: "手本は、どれくらい要るか", html: "<p>手本と人の好みで調整したInstructGPT（2022年）は、重み13億個の版の答えが、重み1,750億個のGPT-3の答えより人に好まれました（OpenAIのAPIに寄せられた依頼文での比較）。</p><p>LIMA（2023年）は重み650億個のモデルを、よく選んだ1,000件の手本だけで調整しました。300件の依頼文の43%で当時のGPT-4と同等以上、57%ではGPT-4が上と評価されました。著者らは、知識のほとんどは事前学習で身につくと見ています。</p><p>DeepSeek-R1（2025年）は、約80万件の手本も使いました。</p>" },
         async scene(ctx) {
