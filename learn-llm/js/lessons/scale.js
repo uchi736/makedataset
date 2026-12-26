@@ -48,7 +48,7 @@
 .l-scale-paper .you { border-bottom: 2px solid var(--oudo); background: color-mix(in srgb, var(--oudo) 24%, transparent); }
 .l-scale-paper .odd { margin: 0 -1px; padding: 0 1px; border-radius: 3px; background: var(--pencil); color: var(--sheet); }
 .l-scale-paper .new { animation: f-in .32s var(--ease); }
-.l-scale-lines { position: relative; display: flex; justify-content: space-between; width: 100%; max-width: 460px; margin: 0 auto; }
+.l-scale-lines { position: relative; width: 100%; max-width: 380px; margin: 0 auto; }
 .l-scale-text { display: grid; gap: 2px; }
 .l-scale-row { display: flex; align-items: flex-end; min-height: 58px; }
 .l-scale-w { position: relative; display: grid; justify-items: center; align-content: end; padding: 33px 0 0; border: 0; background: none; color: var(--ink); font: 400 var(--fs-note)/22px var(--text); white-space: nowrap; }
@@ -63,10 +63,11 @@
 .l-scale-w.new b { animation: l-scale-flash .9s var(--ease); }
 @keyframes l-scale-flash { from, 40% { background-color: var(--ai); color: var(--on-ai); } }
 .l-scale-peak { position: absolute; left: -3px; right: -3px; bottom: 25.2px; height: 0; }
-.l-scale-whos { display: grid; align-content: space-between; margin: 0; width: 50px; flex: none; }
-.l-scale-who { display: grid; justify-items: center; align-content: end; min-height: 56px; padding: 0; border: 0; background: none; color: var(--ai); font: 600 var(--fs-tick)/1.4 var(--head); cursor: pointer; }
+.l-scale-whos { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; margin-top: 3px; }
+.l-scale-whos > span { flex: none; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); white-space: nowrap; }
+.l-scale-who { flex: 0 1 50px; min-width: 44px; display: grid; justify-items: center; align-content: end; padding: 0; border: 0; background: none; color: var(--ai); font: 600 var(--fs-tick)/1.4 var(--head); cursor: pointer; }
 .l-scale-who b { padding: 0 4px; border: 1.6px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); }
-.l-scale-who svg { margin-bottom: 2px; }
+.l-scale-who svg { margin-bottom: 1px; }
 .l-scale-who:hover:not(:disabled) b { background: var(--ai-wash); }
 .l-scale-who[aria-pressed="true"]:not(:disabled) b { background: var(--ai); color: var(--on-ai); }
 .l-scale-who:disabled { cursor: default; color: var(--ink2); }
@@ -81,11 +82,16 @@
 .l-scale-text.rocky .rock { opacity: 1; }
 .l-scale-hill.rock i { background: var(--hatch-ink), var(--cell); }
 .l-scale-hill.rock polyline { stroke: var(--pencil); }
+.l-scale-key { position: absolute; top: -3px; right: 0; display: flex; align-items: flex-end; gap: 4px; margin: 0; font: 600 var(--fs-tick)/18px var(--head); color: var(--ink2); opacity: 0; visibility: hidden; transition: opacity .3s; }
+.l-scale-text.rocky ~ .l-scale-key { opacity: 1; visibility: visible; }
+.l-scale-key .rock { opacity: 1; }
+.l-scale-key > span:first-child { position: relative; width: 19px; height: 13px; margin-bottom: 3px; }
+.l-scale-key .l-scale-hill { height: 100%; }
 .l-scale-web { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
 .l-scale-web path { fill: none; stroke: var(--ai); stroke-width: 2.2; stroke-linecap: round; }
 .l-scale-web circle { fill: var(--ai); }
 @media (min-width: 1000px) { .l-scale-lines, .l-scale-twins { zoom: 1.2; } }
-@media (max-width: 374px) { .l-scale-whos { width: 44px; } .l-scale-who b, .l-scale-w.free.live b { padding: 0 1px; } .l-scale-w.free:not(.live), .l-scale-w.tied:not(.live) { min-width: 43px; } }
+@media (max-width: 374px) { .l-scale-twins .l-scale-bars { gap: 5px; } .l-scale-twins .l-scale-bars em { height: 19px; } .l-scale-text { gap: 1px; } .l-scale-row { min-height: 57px; } .l-scale-whos { gap: 2px; margin-top: 1px; } .l-scale-who b, .l-scale-w.free.live b { padding: 0 1px; } .l-scale-w.free:not(.live), .l-scale-w.tied:not(.live) { min-width: 43px; } }
 .l-scale-fig .soil.dug { fill: var(--sheet); }
 .l-scale-fig .root { stroke: var(--shu); stroke-width: 2; }
 .l-scale-fig .twig { fill: none; stroke: var(--shu); stroke-width: 1.2; }
@@ -123,16 +129,17 @@
 .l-scale-sheets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .l-scale-sheets figure { margin: 0; display: grid; align-content: start; gap: 3px; }
 .l-scale-sheets figcaption { font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
-.l-scale-sheets p { margin: 0; padding: 7px 8px; border: 1.5px solid var(--shu); border-radius: 3px; background: var(--sheet); font: 400 var(--fs-tick)/20px var(--text); }
+.l-scale-sheets p { margin: 0; padding: 7px 8px; border: 1.5px solid var(--shu); border-radius: 3px; background: var(--sheet); font: 400 var(--fs-note)/22px var(--text); }
 .l-scale-sheets figure + figure p { border-color: var(--pencil2); }
 .l-scale-sheets span { background: linear-gradient(color-mix(in srgb, var(--oudo) 34%, transparent) 0 0) no-repeat 0 0 / 0 100%; }
 .l-scale-sheets figure + figure span { visibility: hidden; }
 .l-scale-twins.open .l-scale-sheets span { visibility: visible; background-size: 100% 100%; }
 .l-scale-twins.move .l-scale-sheets span { transition: background-size .8s linear; }
-.l-scale-bars { display: grid; gap: 3px; }
+.l-scale-bars { display: grid; gap: 8px; }
+.l-scale-bars p { margin: 0; font: 600 var(--fs-tick)/1.4 var(--head); }
 .l-scale-bars > div { display: grid; grid-template-columns: 66px 1fr 46px; gap: 8px; align-items: center; font: 600 var(--fs-tick)/1.4 var(--head); }
 .l-scale-bars span { text-align: right; }
-.l-scale-bars em { display: block; height: 15px; border: 1.4px solid var(--pencil2); border-radius: 2px; background: var(--sheet); }
+.l-scale-bars em { display: block; height: 24px; border: 1.4px solid var(--pencil2); border-radius: 2px; background: var(--sheet); }
 .l-scale-bars i { display: block; height: 100%; background: repeating-linear-gradient(-52deg, var(--oudo) 0 1.4px, transparent 1.9px 5px), color-mix(in srgb, var(--oudo) 20%, var(--sheet)); }
 .l-scale-twins.move .l-scale-bars i { transition: width .8s var(--ease); }
 .l-scale-bars b { font: 700 var(--fs-tick) var(--mono); }
@@ -267,7 +274,7 @@
           { kind: "touch", say: "豆を押して、名前が入れかわらない、いちばん小さいモデルを探してください。", goals: [{ id: "edge", t: "名前がそろう境目を見つける" }] },
           { kind: "see", say: "下の棒は、平均の[[loss|損失]]です。正解の言葉に付けた確率が低いほど、長くなります。" },
           { kind: "guess", key: "more", say: "この先の3つでは、棒はどうなるでしょう。", options: ["もっと短くなる", "ほとんど同じ", "また長くなる"] },
-          { kind: "got", say: "大きくすると、<mark>はじめは急によくなり、だんだん変わらなくなります</mark>。", sub: "先に文の形が整い、次に名前がそろいます。お話だけなら、8.3万個で足りました。", big: { as: "partly", t: "データも足りれば、100倍、1,000倍と大きくしても、損失は下がり続けます。[[scaling|スケーリング則]]です。" }, work: "大きいモデルに替える前に、自分の仕事の例で、差が出るかを見比べます。" },
+          { kind: "got", say: "この小さな村の話では、<mark>大きくすると急によくなり、やがて変わらなくなります</mark>。", sub: "先に文の形、次に名前がそろいます。世の中の文章なら、データも増やせば、損失は下がり続けます（[[scaling|スケーリング則]]）。", big: { as: "partly", t: "2020年の研究には、計算量などを1,000万倍以上に増やしても、損失が下がり続けた例があります。" }, work: "大きいモデルに替える前に、自分の仕事の例で、差が出るかを見比べます。" },
         ],
         more: { title: "「急にできる」ように見えるわけ", html: "名前がそろう割合は、24%から97%へ急に上がりました。ところが損失は、0.47から0.39へ少し下がっただけです。できたか、できないかだけで数えると、急に見えます。大きなモデルの「創発的能力」（2022年）にも、おもに採点のしかたで急に見えるという反論（2023年）があり、議論が続いています。なお、いちばん大きい2つのモデルの話は、前もって書かせたものです。" },
         async scene(ctx) {
@@ -322,14 +329,14 @@
             const list = parts(text).filter((x) => x.who).slice(0, 8), x = COL[i], P = M.pen("vine" + i), at = (k) => [x + (k % 2 ? 8 : -8), -14 - k * 12.3];
             const g = s("g", { class: fresh ? "draw" : null }, M.stroke(P.through([[x, 4], [x + 2, -8], ...list.map((_, k) => [x + (k % 2 ? 3 : -3), -16 - k * 12.3])]), "vine" + (fresh ? " go" : "")));
             list.forEach((n, k) => { const [lx, ly] = at(k); g.append(s("g", { class: "leaf " + n.who + (fresh ? " new" : ""), style: fresh ? { "animation-delay": 90 + k * 85 + "ms" } : null }, s("circle", { cx: lx, cy: ly, r: 9.6 }), s("text", { x: lx, y: ly + 5 }, n.t[0]))); });
-            g.append(s("text.val.shu", { x, y: -115, "text-anchor": "middle" }, fmt.pct(SIZE[i].ok, 0)));
+            if (ctx.at > 1) g.append(s("text.val.shu", { x, y: -115, "text-anchor": "middle" }, fmt.pct(SIZE[i].ok, 0)));
             return g;
           };
           const rows = new Map();
-          const grow = (i, text, fresh) => { if (!rows.size) put(vines, s("text.shu", { x: 2, y: -131 }, "名前がそろった割合")); rows.get(i)?.remove(); const g = vine(i, text, fresh); rows.set(i, g); vines.append(g); };
+          const grow = (i, text, fresh) => { if (!rows.size) put(vines, ctx.at > 1 && s("text.shu", { x: 2, y: -131 }, "名前がそろった割合"), s("g.leaf.odd", s("circle", { cx: 223, cy: -136, r: 7.5 })), s("text", { x: 234, y: -131 }, "入れかわった名前")); rows.get(i)?.remove(); const g = vine(i, text, fresh); rows.set(i, g); vines.append(g); };
           const clear = () => { rows.clear(); put(vines); put(thread); };
           const edge = () => put(thread, M.stroke(M.pen("edge").line(150, -128, 150, 0), "edge"));
-          const label = () => svg.setAttribute("aria-label", "7つのモデルを、重みの数に比べた広さの豆で描いた図。" + [...rows.keys()].sort().map((i) => `${cnt(SIZE[i].n)}は、名前がそろった話が${fmt.pct(SIZE[i].ok, 0)}`).join("、"));
+          const label = () => svg.setAttribute("aria-label", "7つのモデルを、重みの数に比べた広さの豆で描いた図。" + [...rows.keys()].sort().map((i) => cnt(SIZE[i].n) + (ctx.at > 1 ? `は、名前がそろった話が${fmt.pct(SIZE[i].ok, 0)}` : "の豆から、話に出てきた名前のつるが、紙まで伸びている")).join("、"));
 
           /** 豆を押した。はじめは1本目の話、もう1度押すと次のくじの目の話。
               重みが届くのを待つあいだに別の豆が押されたら、つるだけを足し、話と文は、最後に押した豆に合わせる */
@@ -368,7 +375,8 @@
           const all = async (ok) => { for (let i = 0; i < 7; i++) { const text = await tale(i, st.turn[i] ?? 0); if (!ok()) return; if (!rows.has(i)) grow(i, text, false); await M.frame(); if (!ok()) return; } label(); };
           const tellWho = () => { const k = ctx.guess("who"), n = h("b", cnt(SIZE[2].n)); if (k === 1) ctx.result("予想どおり、中くらいの", n, "です。太郎はそのままで、相手の名前が入れかわります。"); else ctx.result(k ? "大きいモデルなら、名前もそろいます。" : "小さいモデルなら、太郎まで入れかわります。", "書いたのは", n, "です。"); };
           const tellMore = () => ctx.result(["短くなったのは、ほんの少しです。", "予想どおり、ほとんど同じです。", "長くはなりませんでした。"][ctx.guess("more")], "重みが", h("span.l-scale-one", "約10倍で、"), h("b", recs[3].val.toFixed(2)), "から", h("b", recs[6].val.toFixed(2)), "です。");
-          const link = (fresh) => put(thread, s("g", { class: fresh ? "draw" : null }, M.stroke(M.pen("link").line(COL[2], -46, COL[2], 3), "shu" + (fresh ? " go" : ""))));
+          /** 答え合わせ。話を書いた豆から、出てきた名前のつるを、紙まで伸ばす */
+          const reveal = (fresh) => { grow(2, RIDDLE, fresh); put(thread, s("g", { class: fresh ? "draw" : null }, M.stroke(M.pen("link").line(COL[2] + 3, -114, COL[2] + 3, -156), "vine" + (fresh ? " go" : "")))); label(); };
 
           return {
             el,
@@ -381,12 +389,12 @@
               clear();
               pick = i === 1 ? (guessed ? 2 : -1) : i === 2 ? st.pick ?? 2 : -1;
               const still = from == null || M.calm();
-              move([0, 34, 144, 144, 144, 8][i], i ? 0 : 1, still);
-              if (i === 1) { paint(paper, RIDDLE, guessed); if (guessed) { link(); tellWho(); } }
+              move([0, guessed ? 144 : 34, 144, 144, 144, 8][i], i ? 0 : 1, still);
+              if (i === 1) { paint(paper, RIDDLE, guessed); if (guessed) { reveal(); tellWho(); } }
               if (i === 2) {
                 press(); paint(paper, st.pick == null ? RIDDLE : await tale(st.pick, st.turn[st.pick]));
                 if (!ok()) return;
-                if (!rows.has(2)) grow(2, st.turn[2] == null ? RIDDLE : await tale(2, st.turn[2]), from === 1 && !M.calm());
+                if (!rows.has(2)) grow(2, st.turn[2] == null ? RIDDLE : await tale(2, st.turn[2]), false);
                 for (const k of Object.keys(st.turn).map(Number)) { const text = await tale(k, st.turn[k]); if (!ok()) return; grow(k, text, false); }
                 if (st.turn[3] != null) edge();
               }
@@ -398,7 +406,7 @@
             },
             async pick(key) {
               const ok = ctx.alive();
-              if (key === "who") { pick = 2; put1(now); link(!M.calm()); await M.sleep(M.calm() ? 0 : 380); if (!ok()) return; paint(paper, RIDDLE, true, true); tellWho(); }
+              if (key === "who") { pick = 2; await move(144, 0); if (!ok()) return; reveal(!M.calm()); paint(paper, RIDDLE, true, true); tellWho(); }
               else { for (const n of [5, 6, 7]) { bars(n); await M.sleep(M.calm() ? 0 : 220); if (!ok()) return; } tellMore(); }
             },
           };
@@ -411,11 +419,11 @@
         figure: "話の言葉の上に、外した大きさを積んだ山",
         cards: [
           { kind: "see", say: "山の高さは、その言葉での[[loss|損失]]です。いちばん小さいモデルで測りました。" },
-          { kind: "guess", key: "melt", say: "同じ話を、もっと大きいモデルに当てさせます。山はどうなるでしょう。", options: ["全部消える", "いくつか残る", "どれも低くなる"] },
-          { kind: "touch", say: "山の残った言葉と、山の消えた言葉を押して、違いを見比べてください。", goals: [{ id: "free", t: "残った言葉を変える" }, { id: "tied", t: "消えた言葉のわけを見る" }] },
+          { kind: "guess", key: "melt", say: "同じ話を、もっと大きいモデルに当てさせます。山はどうなるでしょう。", options: ["消える", "一部残る", "全部低くなる"] },
+          { kind: "touch", say: "山の残った言葉と、山の消えた言葉を押して、違いを見比べてください。", goals: [{ id: "free", t: "残った言葉を変える" }, { id: "tied", t: "消えたわけを見る" }] },
           { kind: "got", say: "<mark>どの言葉でもよい所は、大きくしても当てられません</mark>。", sub: "前を読めば決まる所は、大きくすると当てられます。", big: { as: "same", t: "損失を表す式にも、いくら大きくしても残る分が入っています。" }, work: "相手・日付・条件のように、どれもありうることは、プロンプトに書いて渡します。" },
         ],
-        more: { title: "残る分は、どれくらいか", html: "この話は、くじを引きながら作った練習用の文章です。くじの割合が分かっているので、だれにも当てられない分を計算できます。灰色の山が、それです。灰色の山とほとんど同じ高さになった朱の山は、消して見せています。学習データ全体では1トークンあたり約0.38で、重み86万個のモデルの損失0.38と、ほとんど同じでした。現実の文章では計算できないので、たくさんのモデルを育てた結果から見積もります。[[ch:train]]の塔の1段は、この章の損失0.69にあたります。" },
+        more: { title: "残る分は、どれくらいか", html: "この話は、くじを引きながら作った練習用の文章です。くじの割合が分かっているので、だれにも当てられない分（灰色の山）を計算できます。それとほとんど同じ高さになった赤い山は、消して見せています。学習データ全体では1トークンあたり約0.38で、重み86万個のモデルの損失0.38と、ほとんど同じでした。現実の文章では計算できないので、たくさんのモデルを育てた結果から見積もります。[[ch:train]]の塔の1段は、この章の損失0.69にあたります。" },
         async scene(ctx) {
           const tok = ctx.tok, st = ctx.state, U = 9.2; // U は、損失1あたりの高さ
           st.v ??= { time: 0, who: 1, place: 0, thing: 1, lead: 0, whom: 3 };
@@ -449,16 +457,17 @@
           };
 
           const text = h("div.l-scale-text", { role: "group", "aria-label": "話の言葉と、その上の山" }), web = s("svg.l-scale-web", { "aria-hidden": "true" });
-          const who = SIZE.slice(0, 5).map((m, z) => { // 右の列。どのモデルに当てさせているか
-            const k = (46 / 16.2) * Math.sqrt(m.n / SIZE[4].n);
-            return h("button.l-scale-who", { type: "button", "aria-pressed": "false", "aria-label": `重み${cnt(m.n)}のモデルに当てさせる`, onclick: () => swap(z) }, s("svg.pen-svg", { viewBox: "0 0 50 34", "aria-hidden": "true" }, beanAt(25, 34 - 5.7 * k, k)), h("b", fmt.big(m.n)));
+          const who = SIZE.slice(0, 5).map((m, z) => { // 話の下の列。いま、どのモデルに当てさせているか
+            const k = (42 / 16.2) * Math.sqrt(m.n / SIZE[4].n);
+            return h("button.l-scale-who", { type: "button", "aria-pressed": "false", "aria-label": `重み${cnt(m.n)}のモデルに当てさせる`, onclick: () => swap(z) }, s("svg.pen-svg", { viewBox: "0 0 50 31", "aria-hidden": "true" }, beanAt(25, 31 - 5.7 * k, k)), h("b", fmt.big(m.n)));
           });
-          const side = h("div.l-scale-whos.l-scale-fig", who), el = F.scene("scale-left", h("div.l-scale-lines", text, side, web));
+          const side = h("div.l-scale-whos.l-scale-fig", { role: "group", "aria-label": "当てるモデル" }, h("span", { "aria-hidden": "true" }, "当てる", h("br"), "モデル"), who);
 
           let cells = [], rocks = false, run = 0;
           const hill = () => { const P = 24, x = (k) => (k / P) * 100, y = (k) => 100 - 98 * Math.sin((Math.PI * k) / P) ** 1.6; return Array.from({ length: P + 1 }, (_, k) => [x(k).toFixed(1), y(k).toFixed(1)]); };
           const HILL = hill(), ROCK = [[3, 100], [17, 58], [28, 47], [40, 12], [52, 2], [66, 27], [79, 40], [97, 100]];
           const shape = (cls, pts) => h("span", { class: "l-scale-hill " + cls }, h("i", { style: { "clip-path": `polygon(${pts.map((p) => p[0] + "% " + p[1] + "%").join(",")})` } }), s("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" }, s("polyline", { points: pts.map((p) => p.join(",")).join(" ") })));
+          const key = h("p.l-scale-key", h("span", shape("rock", ROCK)), "だれにも当てられない分"), el = F.scene("scale-left", h("div.l-scale-lines", text, key, side, web)); // 灰色の山の見本は、灰色の山といっしょに出る
           /** 言葉を並べる。live: 押せる。fresh: いま変わった言葉の並び。only: 何行だけ出すか */
           const lay = (v, { live = false, fresh = [], only = 5 } = {}) => {
             const keep = text.contains(document.activeElement) ? document.activeElement.dataset.w : null;
@@ -489,8 +498,8 @@
             const ok = ctx.alive(); st.z = z; mark(z); put(web); text.querySelectorAll(".aim").forEach((e) => e.classList.remove("aim"));
             if (!(await melt(z, st.v)) || !ok()) return;
             const red = cells.filter((c) => parseFloat(c.red.style.height) > 0), tied = cells.filter((c) => c.w.classList.contains("tied")), n = tied.filter((c) => red.includes(c)).length, m = h("i", cnt(SIZE[z].n));
-            if (n === tied.length) ctx.result(m, `では、前で決まる${n}か所の`, h("b", "全部に"), "、朱の山があります。");
-            else if (n) ctx.result(m, `では、前で決まる${tied.length}か所のうち、`, h("b", n + "か所"), "に朱の山があります。");
+            if (n === tied.length) ctx.result(m, `では、前で決まる${n}か所の`, h("b", "全部に"), "、赤い山があります。");
+            else if (n) ctx.result(m, `では、前で決まる${tied.length}か所のうち、`, h("b", n + "か所"), "に赤い山があります。");
             else ctx.result(m, `では、前で決まる${tied.length}か所の山が、`, h("b", "全部消えます"), red.length ? "。" : "。残るのは灰色の山だけです。");
           };
           const next = (k, n) => (k + 1) % n;
@@ -573,12 +582,12 @@
         title: "まれな事実も、覚えられるか",
         figure: "豆の下に伸びた根と、4つの土の段",
         cards: [
-          { kind: "see", say: "文章に出てくる村人の、仕事や家を聞きました。答えられた数だけ、根に粒が付きます。" },
+          { kind: "see", say: "村人の仕事や家を聞く、[[no:train]]と同じ問題です。答えられた数だけ、根に粒が付きます。" },
           { kind: "touch", say: "土を掘ってください。深い段ほど、文章に少ししか出てこない人のことです。", goals: [{ id: "two", t: "根が2つだけ届く段" }, { id: "none", t: "根が1つも届かない段" }] },
-          { kind: "guess", key: "how", say: "10回出てきた4人のことを、もっと答えさせるには、どちらがよいでしょう。", options: ["重みを約2倍にする", "3倍くり返し読ませる"] },
+          { kind: "guess", key: "how", say: "10回出てきた4人のことを、もっと答えさせるには、どちらがよいでしょう。", options: ["重みを約2倍に", "3倍読ませる"] },
           { kind: "got", say: "まれな事実を覚えるには、<mark>大きさだけでなく、くり返し読む回数</mark>も要ります。", sub: "お話なら8.3万個で足りましたが、まれな人のことは、86万個でも足りません。", big: { as: "partly", t: "大きなモデルでも、学習データに少ししか出てこない知識ほど、間違えやすくなります。" }, work: "社内の人や決まりのことは、大きいモデルに替えるより、資料を渡して聞きます。" },
         ],
-        more: { title: "粒と小石の分け方", html: "答えの候補は、仕事も家も8つずつです。でたらめに答えても、16問のうち2問くらいは当たります。そこで、4問までを小石にして、5問からを「根が届いた」としました。どの大きさも1回ずつしか育てていないので、100回の段の18万個のように、でこぼこする所もあります。" },
+        more: { title: "まぐれかどうかの分け方", html: "答えの候補は、仕事も家も8つずつです。でたらめに答えても、16問のうち2問くらいは当たります。そこで、4問までをまぐれ（○）とし、5問からを「根が届いた」としました。どの大きさも1回ずつしか育てていないので、100回の段の18万個のように、でこぼこする所もあります。" },
         scene(ctx) {
           const st = ctx.state, TIMES = ["1,000回", "100回", "10回", "0回"], WHO = ["出てきた4人", "出てきた4人", "出てきた4人", "出てこない4人"];
           st.dug ??= 1; // 何段目まで掘ったか
@@ -590,7 +599,7 @@
           /** 段の置き方。G は地面の高さ、h は段ごとの高さ、gap は粒の行の間、r は粒の半径、wide は横の広がり */
           const plan = (G, h, gap, rad, wide) => { const top = []; let y = G; for (const v of h) { top.push(y); y += v; } return { G, h, gap, rad, wide, top, H: y + 1 }; };
           const FLAT = plan(62, [66, 66, 66, 66], [11.6, 11.6, 11.6, 11.6], [4.2, 4.2, 4.2, 4.2], [1.04, 1.04, 1.04, 1.04]);
-          const LOOK = plan(76, [42, 42, 90, 44], [7.4, 7.4, 16.6, 7.4], [2.9, 2.9, 5.5, 3.7], [0.86, 0.86, 1.3, 0.86]), SMALL = plan(74, [22, 22, 58, 26], [4.6, 4.6, 12.4, 5], [2.1, 2.1, 4.9, 3.7], [0.7, 0.7, 1.3, 0.8]); // SMALL は、まとめの図
+          const LOOK = plan(76, [42, 42, 130, 44], [7.4, 7.4, 25, 7.4], [2.9, 2.9, 6, 3.7], [0.86, 0.86, 1.3, 0.86]), SMALL = plan(74, [22, 22, 58, 26], [4.6, 4.6, 12.4, 5], [2.1, 2.1, 4.9, 3.7], [0.7, 0.7, 1.3, 0.8]); // SMALL は、まとめの図
 
           /** 1つの豆の、根と粒。hits は段ごとの正解の数、dug は見せる段の数、fresh から下の段は、いま伸びたように動かす */
           const root = (L, x, hits, dug, fresh = 9) => {
@@ -615,15 +624,16 @@
             return [s("rect", { class: r < dug ? "soil dug" : "soil", x: 0, y, width: W, height: hh }), bits.length > 0 && M.stroke(bits.join(""), "thin soft"), M.stroke(M.pen("layer" + r).line(0, y, W, y), r ? "thin" : "")];
           }), focus != null && s("path.focus", { d: M.pen("focus").rect(2, L.top[focus] + 1.5, W - 4, L.h[focus] - 2, 1) }));
           const heads = (L, one) => put(note, TIMES.map((t, r) => [s("text.halo", { x: 7, y: L.top[r] + (one ? L.h[r] / 2 - (r === 2 ? 5 : -5) : 19), class: "halo" + (one && r === 2 ? " mid" : "") }, t), (!one || r === 2) && s("text.halo", { x: 7, y: L.top[r] + (one ? L.h[r] / 2 + 15 : 36) }, WHO[r])]));
-          const size = (L) => { svg.setAttribute("viewBox", `0 0 ${W} ${L.H}`); bands.forEach((b, r) => (b.style.cssText = `top:${((L.top[r] / L.H) * 100).toFixed(2)}%;height:${((L.h[r] / L.H) * 100).toFixed(2)}%`)); };
+          const size = (L, more = 0) => { const H = L.H + more; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); bands.forEach((b, r) => (b.style.cssText = `top:${((L.top[r] / H) * 100).toFixed(2)}%;height:${((L.h[r] / H) * 100).toFixed(2)}%`)); }; // more は、土の下に見本を置く高さ
           const reach = (r) => EXAM.filter((e) => e[r] >= REACH).length;
 
           /** 7つの豆。dug は掘った段の数、fresh は、いま掘った段 (0から) */
           const seven = (dug, fresh) => {
             const L = FLAT, K = 56 / 16.2;
-            size(L); layers(L, dug); heads(L);
+            size(L, 24); layers(L, dug); heads(L);
             put(beans, SIZE.map((z, i) => [beanAt(COL[i], L.G + 2 - 5.7 * K * rootOf(i), K * rootOf(i)), s("text", { x: COL[i], y: 15, "text-anchor": "middle" }, fmt.big(z.n))]));
             put(roots, SIZE.map((z, i) => root(L, COL[i], EXAM[i], dug, fresh)));
+            note.append(s("circle.stone", { cx: 12, cy: L.H + 13, r: 3.7 }), s("text", { x: 22, y: L.H + 18 }, "まぐれで当たった数"));
             svg.setAttribute("aria-label", "土の段ごとに、根が届いたモデルの数。" + TIMES.slice(0, dug).map((t, r) => `${t}${WHO[r]}: ${reach(r)}つ`).join("、"));
           };
           /** 3つの豆。元の39万個と、重みを足したもの、長く読ませたもの。10回の段を大きく見せる */
@@ -647,7 +657,7 @@
             [h("i", "1,000回"), "の段には、", h("b", "4.3万個"), "からの5つが届きます。"],
             [h("i", "100回"), "の段に届くのは、", h("b", "8.3万個"), "からの4つです。"],
             [h("i", "10回"), "の段に届くのは、", h("b", "2つだけ"), "です。正解も、16問中", h("b", "6問"), "までです。"],
-            [h("i", "0回"), "の段には、", h("b", "どれも届きません"), "。小石は、まぐれで当たった数です。"],
+            [h("i", "0回"), "の段には、", h("b", "どれも届きません"), "。大きくしても、まぐれでしか当たりません。"],
           ][r]);
           const press = () => bands.forEach((b, r) => {
             b.disabled = ctx.at !== 1 || r > st.dug;
@@ -675,17 +685,17 @@
         figure: "2本の損失の線と、そのすきま",
         cards: [
           { kind: "see", say: "70,353編の話で育てました。使った文も、見たことのない文も、同じくらい当てられます。" },
-          { kind: "guess", key: "open", say: "文章を703編に減らし、同じ量になるまで、くり返し読ませます。朱の線は？", options: ["同じように下がる", "途中から上がる", "横ばいになる"] },
+          { kind: "guess", key: "open", say: "文章を703編に減らし、同じ量になるまで、くり返し読ませます。赤い線は？", options: ["下がる", "途中から上がる", "横ばい"] },
           { kind: "touch", say: "見たことのない文を、いちばんよく当てる所で、学習を止めてください。", goals: [{ id: "stop", t: "やめどきに合わせる" }] },
           { kind: "touch", say: "紙の山を押して、すきまが開かない、いちばん少ない量を探してください。", goals: [{ id: "close", t: "すきまの開かない量" }] },
-          { kind: "guess", key: "copy", say: "703編で育てたモデルに、200本書かせました。学習データと丸ごと同じ話は？", options: ["ほとんどない", "半分くらい", "ほとんど全部"] },
+          { kind: "guess", key: "copy", say: "703編のモデルに、200本書かせました。学習データと丸ごと同じ話は？", options: ["少しだけ", "半分くらい", "ほぼ全部"] },
           { kind: "got", say: "少ない文章を読ませすぎると、<mark>丸暗記して、見たことのない文に弱くなります</mark>。", sub: "これが[[overfit|過学習（丸暗記）]]です。使った文だけを見ていると、気づけません。", big: { as: "partly", t: "学習した文が、そのまま出てくることがあります。[[ch:care]]で扱います。" }, work: "AIの成績は、調整や見本に使っていない例で確かめます。" },
         ],
         more: { title: "同じ量を、くり返して読む", html: "どの山でも、読ませた量は同じです。703編では1編を約440回、70,353編では約4回ずつ読みました。丸写しの本数は、200本ずつ24回書かせた平均です。話の種類が限られているので、新しく作った話でも、70,353編のどれかと、200本に5本くらいは偶然そろいます。70,353編の5本は、その数と変わりません。大きなモデルでは、同じ文章の重なりが、丸写しを増やします。2021年の研究（重み15億個のモデル）では、重なりを除くと、何も渡さずに書かせたときの丸写しが、約10分の1に減りました。" },
         async scene(ctx) {
           const runs = (await ctx.records()).data.runs, st = ctx.state, TURN = [440, 150, 44, 4];
           st.run ??= 0; st.stop ??= 2000; st.seen ??= {};
-          let B = 194; // 図の底の高さ。まとめの図だけ、低くする
+          let B = 236; // 図の底の高さ。まとめの図だけ、低くする
           const L = 32, R = 300, T = 14, TOP = 1.32, X = (n) => L + (n / 2000) * (R - L), Y = (v) => B - (Math.min(v, TOP) / TOP) * (B - T);
           const at = (list, n) => { const i = Math.min(list.length - 2, Math.floor(n / 100)), [a, x] = list[i], [b, y] = list[i + 1]; return x + ((y - x) * (n - a)) / (b - a); };
           const from = (list) => { let n = 100; while (at(list, n) > TOP) n += 5; return n; }; // 線が、図の上の端から入ってくる所
@@ -704,7 +714,7 @@
           const SAME = "ある日、次郎は町へ行きました。町で次郎は古い本を買いました。急に雨がふってきました。次郎は木の下で休みました。やがて雨がやみました。", COPY = [198, 37, 1, 5];
           const bar = COPY.map(() => h("i")), num = COPY.map(() => h("b"));
           const twins = h("div.l-scale-twins", h("div.l-scale-sheets", ["モデルが書いた話", "学習データの150編目"].map((t) => h("figure", h("figcaption", t), h("p", h("span", SAME))))),
-            h("div.l-scale-bars", { role: "img" }, runs.map((r, i) => h("div", h("span", fmt.int(r.docs) + "編"), h("em", bar[i]), num[i]))));
+            h("div.l-scale-bars", { role: "img" }, h("p", "丸写しの数（200本中）"), runs.map((r, i) => h("div", h("span", fmt.int(r.docs) + "編"), h("em", bar[i]), num[i]))));
           const el = F.scene("scale-data", chart, knob.el, piles, twins);
 
           let now = null, run = 0;
@@ -734,7 +744,7 @@
             const hit = a < low + 0.015;
             if (hit) ctx.done("stop");
             const t = h("i", fmt.int(n) + "回"), v = h("b", a.toFixed(2));
-            if (hit) ctx.result(t, "で止めると、朱の線はいちばん低い", v, "です。この先は、読むほど悪くなります。");
+            if (hit) ctx.result(t, "で止めると、赤い線はいちばん低い", v, "です。この先は、読むほど悪くなります。");
             else if (n < 400) ctx.result(t, "では、まだ", v, "です。もう少し読ませると、下がります。");
             else ctx.result(t, "では、", v, "まで上がっています。使った文だけが、下がり続けます。");
           };
@@ -746,7 +756,7 @@
             if (st.seen[2] && st.seen[1]) ctx.done("close");
             if (i === 3) ctx.result(n, "では、どちらも", a, "です。もっと減らしても、同じでしょうか。");
             else if (i === 2) ctx.result(n, "では、すきまがほとんど開きません。", st.seen[1] ? "この4つでは、いちばん少ない量です。" : "もっと減らすと、どうでしょう。");
-            else ctx.result(n, "では、朱の線が", a, i ? "まで上がり、すきまが開きます。" : "まで上がり、すきまが大きく開きます。", !(st.seen[1] && st.seen[2]) ? "もっと多いのは？" : i === 1 && "境目は、右隣です。");
+            else ctx.result(n, "では、赤い線が", a, i ? "まで上がり、すきまが開きます。" : "まで上がり、すきまが大きく開きます。", !(st.seen[1] && st.seen[2]) ? "もっと多いのは？" : i === 1 && "境目は、右隣です。");
             await play(i, 100, 620);
           };
           const mark = (n = st.run) => piles.querySelectorAll("button").forEach((b, i) => { b.disabled = ctx.at !== 3; b.setAttribute("aria-pressed", String(i === n)); });
@@ -762,7 +772,7 @@
           return {
             el,
             to(i, { from: was } = {}) {
-              run++; B = i === 5 ? 140 : 194;
+              run++; B = i === 5 ? 140 : 236;
               chart.hidden = i === 4; knob.el.hidden = i !== 2; piles.hidden = i === 2 || i > 3; twins.hidden = i !== 4; mark(i === 3 ? st.run : i ? 0 : 3);
               if (i === 0) draw(3, 2000, 2000);
               if (i === 1) { if (ctx.guess("open") == null) ask(); else { draw(0, 2000, 2000); tellOpen(); } }
@@ -868,7 +878,7 @@
         figure: "同じ成績の3つのモデルに積んだ、計算量の塔",
         cards: [
           { kind: "see", say: "研究の式で計算した、同じ成績の3つのモデルです。小さいほど、多く読ませます。" },
-          { kind: "guess", key: "least", say: "どれも1年間、1日1億回使います。計算量の合計が、いちばん少ないのは？", options: ["700億個", "400億個", "250億個"] },
+          { kind: "guess", key: "least", say: "1日1億回使われるモデルを作ります。1年後、計算量の合計が最少なのは？", options: ["700億個", "400億個", "250億個"] },
           { kind: "touch", say: "使う回数を変えて、いちばん低い塔が、隣へ移る所を探してください。", goals: [{ id: "mid", t: "400億個へ移る所" }, { id: "small", t: "250億個へ移る所" }] },
           { kind: "got", say: "使う回数が多いなら、<mark>小さいモデルに多く読ませる</mark>ほうが、計算量が少なくて済みます。", sub: "回数が少ないうちは、大きいモデルのほうが少なく済みます。", big: { as: "same", t: "重み80億個のLlama 3（2024年）は、学習だけを考えた目安の約75倍の量を読みました。" }, work: "回数の多い仕事は、求める成績に届く、いちばん小さいモデルで回します。" },
         ],
@@ -882,21 +892,22 @@
           const el = F.scene("scale-use", h("div.l-scale-fig", svg), knob.el);
           const cost = (k) => TRIO.map((m) => [(6 * m.n * m.d) / 1e24, (2 * m.n * ofDay(k) * 1000 * 365) / 1e24]);
           const least = (k) => { const t = cost(k).map((c) => c[0] + c[1]); return t.indexOf(Math.min(...t)); };
-          /** 図。k は使う回数の目盛り。paper は、読ませた量の紙の山 (1) から、学習の計算の塔 (0) への変わりぐあい。G は地面の高さ、U は計算 10の24乗回 あたりの高さ */
-          const draw = (k, { ring = true, paper = 0, G = 196, U = 30 } = {}) => {
+          /** 図。k は使う回数の目盛り。paper は、読ませた量の紙の山 (1) から、学習の計算の塔 (0) への変わりぐあい。ask は、まだ分からない「使う計算」の枠。G は地面の高さ、U は計算 10の24乗回 あたりの高さ、R は紙の山の1兆トークンあたりの高さ */
+          const TALL = { G: 276, U: 44, R: 24 }; // つまみのない2枚は、紙いっぱいに高く描く
+          const draw = (k, { ring = true, paper = 0, ask = false, G = 196, U = 30, R = 13 } = {}) => {
             svg.setAttribute("viewBox", `0 0 ${W} ${G + 78}`);
             const P = M.pen("tower"), list = cost(k), low = least(k), wide = 66;
             const box = (x, y, hh, kind, w = wide) => hh > 0.4 && s("g", { class: "tower " + kind }, s("rect.part0", { x: x - w / 2, y, width: w, height: hh }), s("path.part1", { d: P.hatch(x - w / 2, y, w, hh, 6) }), s("path.part2", { d: P.rect(x - w / 2, y, w, hh, 0.5) }));
             const top = G - (list[low][0] + list[low][1]) * U;
             const stack = (x, hh) => { const leaf = []; for (let y = G - 4; y > G - hh + 2; y -= 4) leaf.push(P.line(x - 28, y, x + 28, y, 0.4)); return [s("rect.leaf5", { x: x - 28, y: G - hh, width: 56, height: hh }), M.stroke(leaf.join(""), "thin soft"), M.stroke(P.rect(x - 28, G - hh, 56, hh, 0.5), "")]; };
             put(svg, s("rect.soil", { x: 0, y: G, width: W, height: 78 }), M.stroke(M.pen("ground6").line(0, G, W, G), ""),
-              TRIO.map((m, i) => { const [a, b] = list[i], k2 = (46 / 16.2) * Math.sqrt(m.n / 7e10); const hh = mix(a * U, (m.d / 1e12) * 13, paper), said = oku(m.d) + "トークン"; return [
-                paper < 1 && s("g", { opacity: 1 - paper }, box(X[i], G - hh, hh, "learn"), box(X[i], G - (a + b) * U, b * U, "use"), s("text", { x: X[i], y: G + 73, "text-anchor": "middle" }, said)),
+              TRIO.map((m, i) => { const [a, b] = list[i], k2 = (46 / 16.2) * Math.sqrt(m.n / 7e10); const hh = mix(a * U, (m.d / 1e12) * R, paper), said = oku(m.d) + "トークン"; return [
+                paper < 1 && s("g", { opacity: 1 - paper }, box(X[i], G - hh, hh, "learn"), box(X[i], G - (a + b) * U, b * U, "use"), ask && [s("rect.wait", { x: X[i] - 33, y: G - hh - 92, width: 66, height: 90 }), s("text.ask", { x: X[i], y: G - hh - 40, "text-anchor": "middle" }, "？")], s("text", { x: X[i], y: G + 73, "text-anchor": "middle" }, said)),
                 paper > 0 && s("g", { opacity: paper }, stack(X[i], hh), s("text", { x: X[i], y: G - hh - 9, "text-anchor": "middle" }, said)),
                 beanAt(X[i], G + 6 + 5.9 * k2, k2), s("text.mid", { x: X[i], y: G + 56, "text-anchor": "middle" }, oku(m.n) + "個")]; }),
               paper > 0 && s("g", { opacity: paper }, M.stroke(P.line(30, 52, 320, 52, 0.5) + P.line(30, 52, 30, 60, 0.3) + P.line(320, 52, 320, 60, 0.3), ""), s("text.mid", { x: 175, y: 42, "text-anchor": "middle" }, "同じ成績")),
               ring && [M.stroke(P.line(4, top, W - 4, top, 0.3), "edge"), M.stroke(P.ring(X[low], top - 13, 34, 12), "shu"), s("text.shu.halo", { x: X[low], y: top - 8, "text-anchor": "middle" }, "最少")],
-              k > 0 && [box(221, 6, 15, "use", 24), s("text", { x: 238, y: 19 }, "使う計算（推論）")], paper < 1 && s("g", { opacity: 1 - paper }, box(221, 28, 15, "learn", 24), s("text", { x: 238, y: 41 }, "学習の計算")));
+              (k > 0 || ask) && s("g", { opacity: 1 - paper }, k > 0 ? box(221, 6, 15, "use", 24) : s("rect.wait", { x: 209, y: 6, width: 24, height: 15 }), s("text", { x: 238, y: 19 }, "使う計算（推論）")), paper < 1 && s("g", { opacity: 1 - paper }, box(221, 28, 15, "learn", 24), s("text", { x: 238, y: 41 }, "学習の計算")));
             svg.setAttribute("aria-label", paper ? "同じ成績の3つのモデルと、読ませた量。" + TRIO.map((m) => `${oku(m.n)}個は${oku(m.d)}トークン`).join("、") : `1年間、1日${day(k)}使ったときの計算量の合計。` + TRIO.map((m, i) => `${oku(m.n)}個は${(list[i][0] + list[i][1]).toFixed(2)}`).join("、") + `（10の24乗回）。最少は${oku(TRIO[low].n)}個`);
           };
           let run = 0;
@@ -918,19 +929,24 @@
             to(i, { from } = {}) {
               const me = ++run, ok = ctx.alive();
               knob.el.hidden = i !== 2;
-              if (i === 0) draw(0, { ring: false, paper: 1 });
+              if (i === 0) draw(0, { ring: false, paper: 1, ...TALL });
               if (i === 1) {
                 const k = ctx.guess("least") != null;
-                if (k) { draw(MAX); tell(); }
-                else if (from === 0) glide(600, () => me === run && ok(), (t) => draw(0, { ring: false, paper: 1 - t })); // 紙の山が、学習の計算の塔に変わる
-                else draw(0, { ring: false });
+                if (k) { draw(MAX, TALL); tell(); }
+                else if (from === 0) glide(600, () => me === run && ok(), (t) => draw(0, { ring: false, paper: 1 - t, ask: true, ...TALL })); // 紙の山が、学習の計算の塔に変わる
+                else draw(0, { ring: false, ask: true, ...TALL });
               }
-              if (i === 2) { knob.set(st.s); turn(); if (!st.s) ctx.result(); }
+              if (i === 2) {
+                knob.set(st.s);
+                const set = () => (st.s ? turn() : draw(0)); // まだ動かしていないつまみの所では、結果の文を出さない
+                if (from !== 1 || M.calm()) set();
+                else glide(500, () => me === run && ok(), (t) => draw(mix(MAX, st.s, t), { ring: false, G: mix(TALL.G, 196, t), U: mix(TALL.U, 30, t) })).then((end) => end && set()); // つまみを置く分だけ、塔を縮める
+              }
               if (i === 3) draw(MAX, { G: 126, U: 17 }); // まとめの図は、低く描く
             },
             async pick() {
               const me = ++run, ok = ctx.alive();
-              if (await glide(1300, () => me === run && ok(), (k) => draw(MAX * Math.sqrt(k), { ring: k === 1 }))) tell();
+              if (await glide(1300, () => me === run && ok(), (k) => draw(MAX * Math.sqrt(k), { ring: k === 1, ...TALL }))) tell();
             },
           };
         },
@@ -940,7 +956,7 @@
     tomorrow: [
       "回数の多い仕事は、まず小さいモデルで足りるかを試す。",
       "モデルを比べるときは、自分の仕事の例を、同じように解かせる。",
-      "社内の細かい事実は、モデルの記憶に頼らず、資料を渡して聞く。",
+      "成績を測るときは、見本や調整に使っていない例で確かめる。",
     ],
 
     quiz: [
@@ -950,9 +966,9 @@
         { t: "文の形が崩れる", bin: 0, why: "文の形には決まりがあります。小さめのモデルでも身につきます。" },
         { t: "自分の会社だけの決まりを、間違える", bin: 1, why: "学習した文章に一度も出てこないことは、どの大きさでも答えられません。" },
       ] },
-      { id: "memo", type: "tap", layout: "row", q: "過学習が起きている記録は、どれでしょう。", note: "朱の線は見たことのない文、もう1本は使った文の損失です。", parts: [
+      { id: "memo", type: "tap", layout: "row", q: "過学習が起きている記録は、どれでしょう。", note: "赤い線は見たことのない文、もう1本は使った文の損失です。", parts: [
         { name: "2本とも下がって、重なっている", fig: () => mini("M9 8C14 49 28 58 84 60", "M9 6C14 46 28 55 84 57"), why: "見たことのない文も、使った文と同じくらい当てられています。過学習ではありません。" },
-        { name: "使った文だけが下がり、朱は途中から上がる", ok: true, fig: () => mini("M9 6C15 50 32 63 84 65", "M9 6C14 42 22 48 32 44C48 36 62 25 84 20"), why: "使った文だけを当てられるようになり、見たことのない文では悪くなっています。すきまが開くのが、過学習（丸暗記）のしるしです。" },
+        { name: "使った文だけが下がり、赤い線は途中から上がる", ok: true, fig: () => mini("M9 6C15 50 32 63 84 65", "M9 6C14 42 22 48 32 44C48 36 62 25 84 20"), why: "使った文だけを当てられるようになり、見たことのない文では悪くなっています。すきまが開くのが、過学習（丸暗記）のしるしです。" },
         { name: "2本とも、まだ下がっている途中", fig: () => mini("M9 8C30 20 56 31 84 40", "M9 5C30 16 56 27 84 36"), why: "すきまは開いていません。学習が足りないので、もっと読ませると、どちらも下がりそうです。" },
       ] },
       { id: "grow", type: "order", q: "重みを増やしていくと、豆LLMは、どの順でできるようになりましたか。", note: "早い順に押してください。", items: ["文の形が整う", "登場人物が入れかわらない", "10回しか出てこない人のことを、少し答える"], why: "名前は8.3万個でそろいました。10回しか出てこない人のことは、39万個でも16問中6問です。どこまで要る仕事かで、足りる大きさが変わります。" },
