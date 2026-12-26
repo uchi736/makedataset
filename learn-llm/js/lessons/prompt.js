@@ -12,36 +12,86 @@
 .l-prompt-line { display: grid; grid-template-columns: 6.3em 5.6em minmax(0, 1fr); place-items: center start; gap: 0; min-height: 36px; padding: 0 9px; border: 1.6px solid var(--ai); border-radius: 4px; background: var(--ai-wash); color: var(--ink); font: 600 var(--fs-body)/1.3 var(--head); text-align: left; white-space: nowrap; }
 .l-prompt-line:nth-child(n) { border-radius: 4px; }
 .l-prompt-line.off { border-style: dashed; background: color-mix(in srgb, var(--sheet) 70%, transparent); color: var(--ink2); }
-.l-prompt-line.now { display: flex; gap: .3em; min-height: 34px; border-color: transparent; background: none; }
-.l-prompt-line.now b { min-width: 2.2em; padding: 0 7px 1px; border: 2px solid var(--shu); border-radius: var(--wob-s); background: color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); font-weight: 600; text-align: center; }
-.l-prompt-line.now b.wait { border-style: dashed; color: var(--shu-ink); }
+.l-prompt-last { display: flex; align-items: center; gap: 5px; }
+.l-prompt-last .l-prompt-line { grid-template-columns: auto; background: var(--sheet); }
+.l-prompt-last b { min-width: 2.4em; padding: 5px 7px 6px; border: 2px solid var(--shu); border-radius: var(--wob-s); background: var(--sheet); font: 600 var(--fs-body)/1.3 var(--head); text-align: center; }
 .l-prompt-line.new { animation: f-in .34s var(--ease); }
 .l-prompt-line .f-icon { justify-self: end; color: var(--ai); transition: transform .2s var(--ease); }
 .l-prompt-line:not(.off) .f-icon { transform: rotate(45deg); }
 button.l-prompt-line { cursor: pointer; }
 button.l-prompt-line:hover { border-color: var(--ai); background: color-mix(in srgb, var(--ai-wash) 80%, var(--sheet)); }
 .l-prompt-many { display: inline-block; margin-right: 5px; padding: 0 6px; border: 1.4px solid var(--ai); border-radius: 3px; background: var(--sheet); box-shadow: 2px -2px 0 -1px var(--sheet), 2px -2px 0 0 var(--ai), 4px -4px 0 -1px var(--sheet), 4px -4px 0 0 var(--ai); }
-.l-prompt-key { display: flex; align-items: center; gap: 7px; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
-.l-prompt-key::before { content: ""; height: 16px; border-left: 2.2px solid var(--pencil); }
+.f-prompt-shot { --big: 82px; --face: 58px; position: relative; gap: 6px; }
+.l-prompt-cont { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; margin-top: 10px; font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-prompt-cont > .l-prompt-paper { margin-top: 0; }
+.l-prompt-cont > .l-prompt-name { z-index: 2; }
+.l-prompt-top { grid-column: 1 / -1; padding-bottom: 7px; border-bottom-left-radius: 0; }
+.l-prompt-end1, .l-prompt-big { position: relative; z-index: 1; align-content: center; min-height: var(--big); padding: 6px 13px; }
+.l-prompt-end1 { min-width: 160px; }
+.l-prompt-top:not([hidden]) + .l-prompt-end1 { margin-top: -1.8px; padding-top: 22px; border-top: 0; border-radius: 0 0 4px 3px / 0 0 3px 11px; }
+.l-prompt-top:not([hidden]) ~ .l-prompt-big, .l-prompt-top:not([hidden]) ~ .l-prompt-go { margin-top: 16px; }
+.l-prompt-big { justify-items: center; min-width: 128px; border: 2.4px solid var(--shu); border-radius: var(--wob-s); background: var(--sheet); font-size: var(--fs-lead); }
+.l-prompt-big > .l-prompt-name { left: 7px; padding: 0 5px; border-radius: 0; background: linear-gradient(var(--sheet) 63%, transparent 63%); }
+.l-prompt-big b { font-weight: 600; }
+.l-prompt-big.job, .l-prompt-face.job { background: var(--shu-wash); }
+.l-prompt-go { position: relative; z-index: 2; display: grid; place-items: center; }
+.l-prompt-go span { position: absolute; bottom: calc(50% + 9px); font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); }
+.l-prompt-crowdname { min-height: 26px; padding-top: 5px; font: 600 var(--fs-note)/1.3 var(--head); color: var(--ink2); }
 .l-prompt-crowd { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 5px; }
-.l-prompt-face { display: grid; justify-items: center; align-content: center; min-height: 42px; padding: 0 2px 2px; border: 1.5px dashed var(--pencil2); border-radius: var(--wob-s); background: var(--sheet); color: var(--ink2); font: 600 var(--fs-body)/1.25 var(--head); white-space: nowrap; }
+.l-prompt-face { display: grid; justify-items: center; align-content: center; min-height: var(--face); padding: 0 2px 2px; border: 1.6px solid var(--shu); border-radius: var(--wob-s); background: var(--sheet); font: 600 var(--fs-body)/1.25 var(--head); white-space: nowrap; }
+.l-prompt-face.me { border-width: 2.4px; }
 .l-prompt-face small { font: 600 var(--fs-tick)/1.2 var(--head); color: var(--ink2); }
-.l-prompt-face.job { border: 1.8px solid var(--shu); background: var(--shu-wash); color: var(--ink); }
-.l-prompt-tight { gap: 8px; }
-.l-prompt-tight .f-box { min-height: 30px; padding-block: 1px 2px; }
+.l-prompt-keys { display: flex; flex-wrap: wrap; gap: 2px 22px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); white-space: nowrap; }
+.l-prompt-keys span { display: flex; align-items: center; gap: 5px; }
+.l-prompt-keys i { width: 15px; height: 15px; border: 1.6px solid var(--shu); border-radius: 3px; background: var(--sheet); }
+.l-prompt-keys .job { background: var(--shu-wash); }
+.l-prompt-keys b { color: var(--shu-ink); font-weight: 600; }
+.l-prompt-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.l-prompt-tight { --big: 44px; --face: 39px; gap: 3px; }
+.l-prompt-tight .l-prompt-face, .l-prompt-tight .l-prompt-face small { line-height: 1.12; }
+.l-prompt-tight .l-prompt-big { padding: 9px 13px 1px; }
+.l-prompt-tight .l-prompt-top { gap: 2px; padding: 12px 8px 5px; }
+.l-prompt-tight .l-prompt-top ~ .l-prompt-big, .l-prompt-tight .l-prompt-top ~ .l-prompt-go { margin-top: 14px; }
+.l-prompt-tight .l-prompt-crowdname { min-height: 23px; padding-top: 1px; }
+.l-prompt-tight .l-prompt-keys { display: none; }
 .l-prompt-sum { display: grid; grid-template-columns: auto auto minmax(0, 172px) auto; align-items: center; justify-content: start; gap: 8px 12px; }
 .l-prompt-sum > * { white-space: nowrap; }
 .l-prompt-sum b { font: 700 var(--fs-note)/1 var(--mono); text-align: right; }
-.l-prompt-field { padding: 13px 8px 5px; }
-.l-prompt-bars .f-bar { position: relative; }
-.l-prompt-bars .cut .f-tk { border-color: var(--pencil2); color: var(--ink2); }
-.l-prompt-bars .cut .f-bar-val { font: 600 var(--fs-tick)/1 var(--head); color: var(--ink2); }
-.l-prompt-bars .cut .f-bar-track i { min-width: 0; border: 0; }
-.l-prompt-cutline { position: absolute; left: -1px; top: 50%; width: 100%; height: 14px; margin-top: -7px; overflow: visible; pointer-events: none; }
-.l-prompt-cutline path { fill: none; stroke: var(--pencil); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.f-prompt-sieve { --chip: calc((100cqi - 32px) / 3); --high: 48px; gap: 3px; justify-items: stretch; }
+.l-prompt-field { padding: 13px 14px 8px; font: 600 var(--fs-body)/1.3 var(--head); white-space: nowrap; }
+.l-prompt-down { display: grid; grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); align-items: center; gap: 5px; font: 600 var(--fs-tick)/1.3 var(--head); color: var(--ink2); white-space: nowrap; }
+.l-prompt-down .pen-svg { grid-column: 2; }
+.l-prompt-down span { display: flex; align-items: center; gap: 5px; }
+.l-prompt-cand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 2px; padding: 15px 8px 8px; }
+.l-prompt-chip { position: relative; display: grid; place-items: center; align-content: center; min-width: 0; height: var(--high); padding: 0 0 1px; border: 0; background: none; color: var(--ink); font: 600 var(--fs-body)/1.15 var(--head); white-space: nowrap; }
+.l-prompt-chip > :not(svg) { position: relative; font-weight: 600; }
+.l-prompt-chip small { font: 400 var(--fs-tick)/1.15 var(--mono); font-variant-numeric: tabular-nums; }
+.l-prompt-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.l-prompt-shape path { fill: var(--sheet); stroke: var(--shu); stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+button.l-prompt-chip:not(:disabled) { color: var(--ai); cursor: pointer; }
+button.l-prompt-chip:not(:disabled) path { stroke: var(--ai); }
+button.l-prompt-chip:hover:not(:disabled, .top) path { fill: var(--ai-wash); }
+.l-prompt-chip.top.top { color: var(--on-ai); }
+.l-prompt-chip.top.top path { fill: var(--shu); }
+.l-prompt-chip.top small { font-weight: 700; }
+.l-prompt-chip.cut.cut { color: var(--ink2); }
+.l-prompt-chip.cut.cut path { fill: none; stroke: var(--pencil2); stroke-dasharray: 4 4; }
+.l-prompt-chip.cut b { text-decoration: line-through 2px var(--pencil); }
+.l-prompt-chip.cut small { font: 600 var(--fs-tick)/1.15 var(--head); }
+.l-prompt-chip.f-fly { box-shadow: none; }
+.l-prompt-row { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr) var(--chip) repeat(2, minmax(0, 1fr)); gap: 1px 5px; margin-top: 2px; padding: 11px 7px 4px; border: 1.6px solid var(--pencil); border-radius: 3px; background: var(--sheet); font: 600 var(--fs-body)/1.2 var(--head); white-space: nowrap; }
+.l-prompt-row > b { align-self: center; font-weight: 600; }
+.l-prompt-row > .top { grid-row: 2; justify-self: center; font: 600 var(--fs-tick)/1.35 var(--head); color: var(--ink2); }
+.l-prompt-gap { position: relative; height: var(--high); }
+.l-prompt-gap > .l-prompt-shape path { fill: none; stroke: var(--pencil2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.l-prompt-gap.now > .l-prompt-shape path { fill: var(--cell); stroke: var(--pencil); stroke-width: 2.2; stroke-dasharray: none; }
+.l-prompt-gap > .l-prompt-chip { position: absolute; inset: 4px; height: auto; }
+.l-prompt-gap > .l-prompt-chip.odd { inset: 0; transform: translate(5px, -13px) rotate(-8deg); }
 .l-prompt-list { display: grid; grid-template-columns: 56px 48px repeat(4, minmax(0, 1fr)); gap: 1px 2px; align-items: stretch; }
 .l-prompt-list > .top { padding-bottom: 1px; font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); text-align: center; white-space: nowrap; }
 .l-prompt-list > .top:first-child { grid-column: 1 / 3; text-align: left; }
+.l-prompt-list .l-prompt-shape { position: static; display: block; width: 26px; height: 12px; margin: 0 auto 3px; }
+.l-prompt-list .l-prompt-shape path { fill: none; stroke: var(--pencil2); stroke-width: 1.4; }
 .l-prompt-read { grid-column: 1; display: grid; place-items: center; margin: 2px 0; border-left: 2.4px solid var(--pencil2); font: 400 var(--fs-tick)/1 var(--mono); color: var(--ink2); white-space: nowrap; }
 .l-prompt-list > .l-prompt-who { min-width: 0; min-height: 34px; padding: 0; border-color: transparent; background: none; }
 .l-prompt-list > button.l-prompt-who { min-height: 36px; border: 1.6px solid var(--ai); background: var(--sheet); color: var(--ai); cursor: pointer; }
@@ -49,8 +99,8 @@ button.l-prompt-line:hover { border-color: var(--ai); background: color-mix(in s
 .l-prompt-list > button.l-prompt-who[aria-pressed="true"] { background: var(--ai); color: var(--on-ai); }
 .l-prompt-cell { position: relative; display: grid; place-items: center; min-height: 34px; background: var(--sheet); box-shadow: 0 0 0 1px var(--line); font: 600 var(--fs-note)/1.2 var(--head); white-space: nowrap; }
 .l-prompt-cell.doc { background: var(--ai-wash); }
-.l-prompt-cell.ng { background: var(--hatch-ink), var(--sheet); color: var(--ink2); }
-.l-prompt-cell.ng span { margin-right: 9px; padding: 0 3px; border-radius: 3px; background: var(--sheet); }
+.l-prompt-cell.ng { color: var(--ink2); }
+.l-prompt-cell.ng span { margin-right: 9px; }
 .l-prompt-cell.long { font-size: var(--fs-tick); }
 .l-prompt-cell.wide { font-size: var(--fs-tick); letter-spacing: -.07em; }
 .l-prompt-cell.new span { animation: f-in .3s var(--ease); }
@@ -88,14 +138,14 @@ button.l-prompt-word:hover { background: var(--wash); }
 .l-prompt-tale { position: relative; display: block; width: 100%; min-height: 60px; padding: 4px 9px 5px; border: 1.6px solid var(--ai); border-radius: 4px; background: var(--sheet); color: var(--ink); font-size: var(--fs-note); line-height: 1.55; text-align: left; cursor: pointer; }
 .l-prompt-tale:hover { background: color-mix(in srgb, var(--ai-wash) 40%, var(--sheet)); }
 .l-prompt-tale i { position: absolute; top: -8px; left: calc((var(--k) + .5) * 12.5%); width: 13px; height: 13px; margin-left: -7px; border: 1.6px solid var(--ai); border-right: 0; border-bottom: 0; background: var(--sheet); transform: rotate(45deg); transition: left .2s var(--ease); }
-.l-prompt-tale span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.l-prompt-tale span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: auto-phrase; }
 .l-prompt-tale mark { padding: 0 1px; border-bottom: 2.4px solid var(--shu); background: none; color: inherit; font-weight: 700; text-decoration: none; }
 .l-prompt-tale mark.set { border-color: var(--ai); color: var(--ai); }
 .l-prompt-tale mark.on { background: var(--shu-wash); }
 .l-prompt-tale mark.set.on { background: var(--ai-wash); }
 .l-prompt-tiny .l-prompt-word { min-height: 27px; font-size: var(--fs-tick); writing-mode: horizontal-tb; letter-spacing: -.02em; }
 .l-prompt-chute { --left: 106px; position: relative; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); padding-bottom: 6px; }
-.l-prompt-mail { position: relative; margin-top: 9px; padding: 10px 10px 4px; border: 1.6px solid var(--pencil2); border-radius: 3px; background: var(--sheet); font-size: var(--fs-tick); line-height: 1.5; }
+.l-prompt-mail { position: relative; margin-top: 9px; padding: 10px 10px 4px; border: 1.6px solid var(--pencil2); border-radius: 3px; background: var(--sheet); font-size: var(--fs-tick); line-height: 1.5; word-break: auto-phrase; }
 .l-prompt-model { position: absolute; right: 9px; top: -11px; padding: 0 6px; border: 1.2px solid var(--pencil2); border-radius: 3px; background: var(--sheet); font: 600 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
 .l-prompt-care { padding: 0 4px; letter-spacing: -.04em; }
 .l-prompt-plates { display: grid; gap: 1px; }
@@ -166,12 +216,14 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
 .l-prompt-add .f-icon { width: 14px; height: 14px; }
 .l-prompt-add[aria-pressed="true"] { border-style: solid; background: var(--ai-wash); color: var(--ink); }
 .l-prompt-add[aria-pressed="true"] .f-icon { display: none; }
-.l-prompt-asks { display: grid; gap: 3px; max-height: 170px; overflow: auto; font: 400 var(--fs-note)/1.55 var(--text); white-space: pre-line; }
+.l-prompt-asks { display: grid; align-content: start; gap: 3px; min-height: calc(4.65em + 6px); max-height: 170px; overflow: auto; font: 400 var(--fs-note)/1.55 var(--text); white-space: pre-line; }
 .l-prompt-asks > span { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); }
 .l-prompt-asks > span::before { content: "？"; color: var(--shu-ink); font: 700 var(--fs-body)/1.45 var(--head); }
 .l-prompt-asks.eg { color: var(--ink2); }
-.l-prompt-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.l-prompt-four > div { display: grid; gap: 4px; }
+.l-prompt-asks:is(.yet, .wait) { place-content: center; color: var(--ink2); font: 600 var(--fs-note)/1.55 var(--head); }
+.l-prompt-back:has(> :is(.yet, .wait)) { border-style: dashed; background: none; }
+.l-prompt-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.l-prompt-four > div { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 6px; }
 .l-prompt-four .pen-svg * { vector-effect: non-scaling-stroke; }
 .l-prompt-four .l-prompt-hole { width: 100%; min-height: 34px; padding: 0; justify-content: center; border-style: solid; background: var(--ai-wash); }
 .l-prompt-four .pen-svg { width: 100%; height: auto; }
@@ -181,7 +233,8 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
   .l-prompt-tiny .l-prompt-word { min-height: 44px; }
   .l-prompt-chute.small .l-prompt-plate { min-height: 44px; font-size: var(--fs-note); }
   .l-prompt-chute.small .l-prompt-end { min-height: 40px; }
-  .l-prompt-four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; }
+  .l-prompt-four { gap: 22px 24px; }
+  .l-prompt-four > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 @container stage (max-width: 345px) { .l-prompt-tab { font-size: var(--fs-tick); } }
 @container stage (max-width: 330px) {
@@ -189,10 +242,15 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
   .l-prompt-paper.l-prompt-ask { padding-block: 9px 7px; }
   .l-prompt-tale i { top: -5px; width: 9px; height: 9px; margin-left: -5px; }
   .l-prompt-slot { padding: 0 6px; }
-  .f-prompt-shot, .f-prompt-story, .f-prompt-repair, .l-prompt-tight, .l-prompt-chute { gap: 5px; }
-  .l-prompt-face { min-height: 38px; }
-  .f-prompt-shot .l-prompt-paper { gap: 1px; padding-bottom: 4px; }
-  .f-prompt-shot .l-prompt-line.now { min-height: 28px; }
+  .f-prompt-story, .f-prompt-repair, .l-prompt-chute { gap: 5px; }
+  .f-prompt-shot { --face: 48px; gap: 4px; }
+  .l-prompt-tight { --big: 39px; --face: 37px; gap: 2px; }
+  .l-prompt-tight .l-prompt-top { padding-bottom: 4px; }
+  .l-prompt-tight .l-prompt-top + .l-prompt-end1 { padding: 16px 10px 3px; }
+  .l-prompt-tight .l-prompt-crowdname { min-height: 18px; padding-top: 0; line-height: 1.1; }
+  .l-prompt-tight .l-prompt-crowd { gap: 3px 5px; }
+  .l-prompt-cont .l-prompt-end1 { min-width: 150px; padding-inline: 10px; }
+  .l-prompt-cont .l-prompt-big { min-width: 116px; padding-inline: 10px; }
   .l-prompt-fix { gap: 6px; padding-block: 12px 7px; }
   .l-prompt-hole { min-height: 36px; }
   .l-prompt-mail { margin-top: 7px; padding: 8px 9px 2px; line-height: 1.42; }
@@ -210,15 +268,21 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
   .l-prompt-sum { grid-template-columns: auto auto minmax(0, 260px) auto; gap: 34px 20px; }
   .l-prompt-sum > .pen-svg { width: 63px; height: 72px; }
   .l-prompt-line { min-height: 42px; font-size: var(--fs-lead); }
-  .l-prompt-face { min-height: 52px; font-size: var(--fs-lead); }
+  .l-prompt-cont, .l-prompt-face { font-size: var(--fs-lead); }
+  .l-prompt-cont .l-prompt-end1, .l-prompt-cont .l-prompt-big { padding-inline: 26px; }
+  .l-prompt-crowd { gap: 6px 8px; }
 }
 @media (min-height: 740px) { @container stage (min-width: 480px) {
   .l-prompt-two { grid-template-columns: minmax(0, 340px); }
   .l-prompt-two b, .l-prompt-sum b { font-size: var(--fs-lead); }
-  .l-prompt-line, .l-prompt-line.now { min-height: 50px; }
-  .l-prompt-face { min-height: 66px; }
-  .f-prompt-shot .f-bars.sm .f-bar { min-height: 46px; }
-  .f-prompt-sieve .f-bar { min-height: 54px; }
+  .l-prompt-line { min-height: 50px; }
+  .f-prompt-shot { --big: 104px; --face: 74px; gap: 12px; }
+  .l-prompt-tight { --big: 74px; --face: 64px; gap: 8px; }
+  .l-prompt-keys, .l-prompt-go span, .l-prompt-face small { font-size: var(--fs-note); }
+  .f-prompt-sieve { --high: 78px; gap: 8px; }
+  .l-prompt-field, .l-prompt-chip, .l-prompt-row { font-size: var(--fs-lead); }
+  .l-prompt-chip small, .l-prompt-chip.cut small, .l-prompt-row > .top, .l-prompt-down { font-size: var(--fs-note); }
+  .l-prompt-cand { gap: 9px 8px; padding: 20px 8px 12px; }
   .l-prompt-sum { row-gap: 46px; }
   .l-prompt-list { gap: 2px 3px; }
   .l-prompt-list .l-prompt-cell, .l-prompt-list > .l-prompt-who, .l-prompt-list > button.l-prompt-who { min-height: 58px; font-size: var(--fs-lead); }
@@ -274,7 +338,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
   };
   /* by: その部品があると、出なくなる返事 / turn: その部品があると、行き先がねらいの返事に変わる */
   const MAILS = [
-    { text: "届いた机の脚が折れていました。商品の担当の方に、今日中に見てもらえますか。", rows: ["push", "rule", "shot", "form", "range"], ends: [{ t: "配送", by: "shot" }, { t: "至急", by: "rule" }, { t: "返品", aim: true }, { t: "長い返事", long: true, by: "form" }, { t: "商品", by: "range" }] },
+    { text: "届いた机の脚が折れていました。今日中に、商品の担当の方に見てもらえますか。", rows: ["push", "rule", "shot", "form", "range"], ends: [{ t: "配送", by: "shot" }, { t: "至急", by: "rule" }, { t: "返品", aim: true }, { t: "長い返事", long: true, by: "form" }, { t: "商品", by: "range" }] },
     { text: "そちらで働きたいのですが、社員は募集していますか。", rows: ["rule", "shot", "else", "form", "range"], ends: [{ t: "採用", by: "rule" }, { t: "質問", by: "rule" }, { t: "その他", aim: true, from: "else" }, { t: "商品", turn: "else" }, { t: "長い返事", long: true, by: "form" }] },
   ];
   const START = "次のメールを仕分けてください。";
@@ -355,77 +419,87 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
         title: "例を見せると、続きが変わる",
         figure: "例を積むプロンプト",
         cards: [
-          { kind: "see", say: "小さな本物のモデル「豆LLM」です。「次郎の仕事は」の続きは「何」が98%です。" },
-          { kind: "guess", key: "one", say: "上に、太郎の例を1行書き足します。1位は、どうなるでしょう。", options: ["「何」のまま", "「農家」", "別の仕事"] },
-          { kind: "touch", say: "例を足したり外したりして、8人分の続きを変えてください。", goals: [{ id: "all", t: "全員分を仕事の名前にする" }, { id: "back", t: "1行で、全員分を「何」に戻す" }] },
-          { kind: "got", say: "例を書き足すだけで、<mark>答え方が変わります</mark>。モデルは同じままです。", sub: "[[prompt|プロンプト]]に例を入れて見せる方法を、[[fewshot|few-shot（フューショット）]]と呼びます。", big: { as: "partly", t: "GPT-3（2020年）は、例1つで、知識問題の正答率が64.3%から68.0%に上がりました。" }, work: "例は3〜5個が目安です（Anthropic、2026年12月）。仕事に近く、種類の違う例を選びます。" },
+          { kind: "see", say: "小さな本物のモデル「豆LLM」です。8人のうち6人分を、問いの形で続けました。" },
+          { kind: "guess", key: "one", say: "[[prompt|プロンプト]]に、太郎の例を1行足します。次郎の続きは、どれでしょう。", options: ["「何」", "「農家」", "別の仕事"] },
+          { kind: "touch", say: "例を足したり、外したりしてください。", goals: [{ id: "all", t: "全員分を仕事の名前にする" }, { id: "back", t: "1行で、全員分を「何」に戻す" }] },
+          { kind: "got", say: "例を書き足すだけで、<mark>答え方が変わります</mark>。", sub: "モデルの中身は<span class='keep'>変えずに、</span>例を見せる方法を、[[fewshot|few-shot（フューショット）]]<span class='keep'>と呼びます。</span>", big: { as: "partly", t: "GPT-3（2020年）は、例1つで、知識問題の正答率が64.3%から68.0%に上がりました。" }, work: "例は3〜5個が目安です（Anthropic、2026年12月）。仕事に近く、種類の違う例を選びます。" },
         ],
         async scene(ctx) {
-          const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, TAIL = "の仕事は", what = tok.id.get("何"), jobs = first(tok, "job");
+          const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, TAIL = "の仕事は", BIG = "次郎", jobs = first(tok, "job");
           // 例の行。問いの形の例 (直子) は、いつも最後 (すぐ上の行) に置く
           const LINES = ["太郎", "花子", "大輔", "直子"].map((w, k) => ({ w, ask: k === 3, t: k === 3 ? V.question(w, "job") : V.sentence(w, "job", facts(w).job, 0) }));
           const memo = new Map(), key = (on) => LINES.map((_, k) => (on.has(k) ? 1 : 0)).join("");
           /** その例の行を置いたときの、8人それぞれの続き */
           const calc = (on) => { const k = key(on); if (!memo.has(k)) { const next = after(model, tok, LINES.filter((_, i) => on.has(i)).map((x) => x.t).join("")); memo.set(k, new Map(PEOPLE.map((w) => [w, next(w + TAIL, true)]))); } return memo.get(k); };
-          const isJob = (x) => jobs.has(x.top), NONE = new Set(), ONE = new Set([0]);
+          const isJob = (x) => jobs.has(x.top), NONE = new Set(), ONE = new Set([0]), fitOf = (on) => [...calc(on).values()].filter(isJob).length;
 
-          // 図: 藍の紙 (プロンプト。例の行と、最後の行) → 豆LLM → 朱 (次郎の続きの確率の棒か、8人の答え)
+          // 図: 藍の紙 (例の行と、最後の行。「…は」で閉じる) → 豆LLM → 朱の大きなマス (次郎の続き)。下は、同じように書かせた8人のマス。右上の次郎のマスを、大きく見せている
           const rows = LINES.map((x, k) => h("button.f-tk.l-prompt-line", { type: "button", onclick: () => flip(k) }, h("span", x.w + TAIL), h("span", x.t.slice((x.w + TAIL).length)), F.icon("plus")));
-          const who = h("span"), out = h("b"), last = h("div.l-prompt-line.now", who, out);
-          const paper = h("div.l-prompt-paper", { role: "group", "aria-label": "プロンプト" }, h("p.l-prompt-name", F.tag("渡す"), "プロンプト"), rows, last);
-          const pipe = F.pipe({ out: "続きを書く" }), bars = F.bars({ tok, n: 4, small: true }), mark = h("p.l-prompt-key", { hidden: true }, "縦の線は、例を置く前");
-          const faces = PEOPLE.map((w) => { const said = h("span"), e = h("span.l-prompt-face", h("small", w), said); e.said = said; return e; }), crowd = h("div.l-prompt-crowd", { role: "img" }, faces);
-          const main = F.scene("prompt-shot", paper, pipe, F.part([F.tag("返る"), "次に来るトークンの確率"], bars, mark), crowd), odds = bars.el.parentNode;
-          // まとめの図: 例の行の数と、8人の答え
-          const mini = (n, ask) => { const P = M.pen("mini" + n + ask), y = (i) => 9 + i * 7; return M.sketch(42, 48, {}, M.stroke(P.rect(2, 2, 38, 44), "ai"), Array.from({ length: n }, (_, i) => M.stroke(P.line(7, y(i), 34, y(i)), "ai")), ask && [M.stroke(P.line(7, 31, 23, 31), "ai"), s("text", { x: 30, y: 36, "text-anchor": "middle", class: "num" }, "？")], M.stroke(P.line(7, 40, 18, 40)), M.stroke(P.line(23, 40, 34, 40), "shu")); };
+          const exs = h("div.l-prompt-paper.l-prompt-top", rows), ask = h("p.l-prompt-paper.l-prompt-end1", h("span", h("span.l-prompt-many", BIG), TAIL)), out = h("b"), big = h("p.l-prompt-paper.l-prompt-big", { "aria-live": "off" }, h("span.l-prompt-name", F.tag("返る"), "続き"), out);
+          const paper = h("div.l-prompt-cont", { role: "group", "aria-label": "プロンプトと、豆LLMが書いた続き" }, h("p.l-prompt-name", F.tag("渡す"), "プロンプト"), exs, ask, h("span.l-prompt-go", h("span", "豆LLM"), M.bean()), big);
+          const ORDER = ["健太", "美咲", "五郎", BIG, "千代", "和子", "正男", "洋子"], faces = ORDER.map((w) => { const said = h("span"), e = h("span.l-prompt-face", { class: w === BIG && "me" }, h("small", w), said); e.said = said; return e; }), mine = faces[ORDER.indexOf(BIG)], crowd = h("div.l-prompt-crowd", { role: "img" }, faces);
+          const keys = h("p.l-prompt-keys"), wires = s("svg.l-prompt-wires.pen-svg", { "aria-hidden": "true" }), main = F.scene("prompt-shot", paper, h("p.l-prompt-crowdname", "8人分の続き"), crowd, keys, wires);
+          // まとめの図: 例の行の数と、8人の答え。藍の紙は最後の行で閉じ、朱の続きは紙の外に出る
+          const mini = (n, q) => { const P = M.pen("mini" + n + q), y = (i) => 8 + i * 6; return M.sketch(48, 48, {}, M.stroke([P.line(2, 2, 46, 2), P.line(46, 2, 46, 35), P.line(46, 35, 24, 35), P.line(24, 35, 24, 46), P.line(24, 46, 2, 46), P.line(2, 46, 2, 2)], "ai"), Array.from({ length: n }, (_, i) => M.stroke(P.line(7, y(i), 40, y(i)), "ai")), q && [M.stroke(P.line(7, 27, 28, 27), "ai"), s("text", { x: 37, y: 32, "text-anchor": "middle" }, "？")], M.stroke(P.line(7, 41, 19, 41), "ai"), M.stroke(P.line(29, 41, 46, 41), "shu")); };
           const sumRow = (name, n, on) => { const list = [...calc(on).values()].map(isJob), fit = list.filter(Boolean).length, c = F.cells({ n: 8, cols: 8, max: 280, label: `${name}：8人のうち、仕事の名前になったのは${fit}人分` }); c.set((i) => ({ v: list[i] ? 1 : 0 })); return [mini(n, on.has(3)), F.cap(name), c.el, h("b", `${fit}/8`)]; };
           const sum = h("div.l-prompt-sum", { hidden: true });
           const el = h("div", main, sum);
 
-          let on = new Set(NONE), was = null, mode = 0, run = 0;
-          const drawLines = (fresh) => rows.forEach((e, k) => {
-            const seen = mode === 2 || (mode === 1 && k === 0), put1 = on.has(k);
-            e.hidden = !seen; e.disabled = mode !== 2;
-            e.classList.toggle("off", !put1); e.classList.toggle("new", fresh === k && put1 && !M.calm());
-            e.setAttribute("aria-pressed", put1); e.lastChild.style.visibility = mode === 2 ? "" : "hidden";
-          });
-          const drawLast = (text) => {
-            if (mode === 2) put(who, h("span.l-prompt-many", "8人"), TAIL); else put(who, "次郎" + TAIL);
-            out.textContent = text || "？"; out.className = text ? "" : "wait";
+          /** 矢印 (藍の紙の終わりから、朱のマスへ) と、拡大の線 (次郎のマスから、大きいマスへ) */
+          const wire = () => {
+            if (!big.offsetWidth) return;
+            const box = (e) => { let l = 0, t = 0; for (let n = e; n && n !== main; n = n.offsetParent) { l += n.offsetLeft; t += n.offsetTop; } return { l, t, r: l + e.offsetWidth, b: t + e.offsetHeight, y: t + e.offsetHeight / 2 }; }, P = M.pen("wire"), a = box(ask), z = box(big), f = box(mine);
+            wires.setAttribute("viewBox", `0 0 ${main.offsetWidth} ${main.offsetHeight}`);
+            put(wires, M.stroke(P.arrow(a.r + 5, z.y, z.l - 5, z.y, 8), "go"), M.stroke([P.line(z.l + 4, z.b + 3, f.l + 2, f.t - 3, 0.6), P.line(z.r - 3, z.b + 3, f.r - 2, f.t - 3, 0.6)], "soft thin"));
           };
-          /** 次郎の続きの棒 */
-          const drawBars = (grow) => {
-            const cur = calc(on).get("次郎"), ids = M.top(calc(ONE).get("次郎").p, 4).map((x) => x.id).sort((a, b) => cur.p[b] - cur.p[a]), k = ctx.guess("one");
-            bars.update(cur.p, { ids, hot: cur.top, was: was && was.p, grow, mine: k == null || !on.size ? null : k === 0 ? what : k === 1 ? tok.id.get("農家") : cur.top });
-            mark.hidden = !was;
-          };
-          const drawCrowd = (move) => {
-            const now = [...calc(on).values()];
-            now.forEach((x, i) => {
-              const e = faces[i], text = isJob(x) ? x.said : "何", turned = e.said.textContent && e.said.textContent !== text;
-              e.said.textContent = text; e.classList.toggle("job", isJob(x));
-              if (move && turned && !M.calm()) e.animate([{ transform: "scaleY(.1)", opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 260, delay: i * 45, fill: "backwards", easing: "cubic-bezier(.2, .8, .2, 1)" });
+          const look = new ResizeObserver(wire);
+          for (const e of [main, ask, big]) look.observe(e);
+          let on = new Set(NONE), mode = 0, run = 0;
+          const drawLines = (fresh) => {
+            rows.forEach((e, k) => {
+              const put1 = on.has(k);
+              e.hidden = !(mode === 2 || (mode === 1 && k === 0)); e.disabled = mode !== 2;
+              e.classList.toggle("off", !put1); e.classList.toggle("new", fresh === k && put1 && !M.calm());
+              e.setAttribute("aria-pressed", put1); e.lastChild.style.visibility = mode === 2 ? "" : "hidden";
             });
-            crowd.setAttribute("aria-label", "8人の答え：" + now.map((x, i) => `${PEOPLE[i]} ${x.said}`).join("、"));
+            exs.hidden = !mode;
+          };
+          const turn = (e, i = 0) => { if (!M.calm()) e.animate([{ transform: "scaleY(.1)", opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 260, delay: i * 45, fill: "backwards", easing: "cubic-bezier(.2, .8, .2, 1)" }); };
+          /** 8人のマスと、次郎の大きなマス。was は、比べる前の例の行 */
+          const drawCrowd = (move, was) => {
+            const now = ORDER.map((w) => calc(on).get(w)), fit = now.filter(isJob).length;
+            now.forEach((x, i) => {
+              const e = faces[i], turned = e.said.textContent && e.said.textContent !== x.said;
+              e.said.textContent = x.said; e.classList.toggle("job", isJob(x));
+              if (move && turned) turn(e, i);
+            });
+            const x = calc(on).get(BIG), turned = out.textContent && out.textContent !== x.end;
+            out.textContent = x.end; big.classList.toggle("job", isJob(x));
+            if (move && turned) turn(big);
+            const old = was && fitOf(was), num = (a, b) => h("b", was ? `${a}人→${b}人` : `${b}人`);
+            put(keys, h("span", h("i"), "問いの形", num(8 - old, 8 - fit)), h("span", h("i.job"), "仕事の名前", num(old, fit)));
+            crowd.setAttribute("aria-label", "8人の続き：" + now.map((x, i) => `${ORDER[i]} ${x.end}`).join("、"));
             return now;
           };
           /** 予想の答え。選んだ札が、どうなったかを言う */
           const tell = () => {
-            const k = ctx.guess("one"), a = calc(NONE).get("次郎"), x = calc(ONE).get("次郎"), best = h("b", `「${x.said}」${fmt.pct(x.p[x.top])}`);
-            if (k === 0) return ctx.result(h("i", "「何」"), "は", h("b", `${fmt.pct(a.p[what])}から${fmt.pct(x.p[what])}`), "に下がり、1位は", best, "です。答え方をまねました。");
-            if (k === 1) return ctx.result(h("i", "「農家」"), "は", h("b", fmt.pct(x.p[tok.id.get("農家")])), "。1位は", best, "です。例の中身ではなく、答え方をまねました。");
-            ctx.result("予想どおり、1位は", best, "です。例の", h("i", "「農家」"), "ではなく、答え方をまねました。");
+            const k = ctx.guess("one"), x = calc(ONE).get(BIG), best = h("b", `「${x.said}」`);
+            if (k === 0) return ctx.result(best, "に変わりました。例の答え方をまねて、仕事の名前で続けました。");
+            if (k === 1) return ctx.result(h("i", "「農家」"), "ではなく、", best, "です。例の中身ではなく、答え方をまねました。");
+            ctx.result("予想どおり、", best, "です。例の", h("i", "「農家」"), "ではなく、答え方をまねました。");
           };
           const flip = (k) => {
             if (on.has(k)) on.delete(k); else on.add(k);
             st.on = [...on];
-            drawLines(k); pipe.run();
-            const now = drawCrowd(true), fit = now.filter(isJob).length, right = now.filter((x, i) => x.said === facts(PEOPLE[i]).job).length, n = [0, 1, 2].filter((x) => on.has(x)).length;
+            drawLines(k); go();
+            const now = drawCrowd(true), fit = now.filter(isJob).length, right = now.filter((x, i) => x.said === facts(ORDER[i]).job).length, n = [0, 1, 2].filter((x) => on.has(x)).length;
             tally(ctx, "shot.all", `${fit}/8人`);
             if (fit === 8) { ctx.done("all"); return ctx.result(h("i", `例${n}つ`), "で、全員分が仕事の名前になりました。ただし、正しいのは", h("b", `${right}人分`), "です。"); }
             if (on.has(3)) { if (k === 3) ctx.done("back"); return ctx.result(k === 3 ? "すぐ上の行が" : "すぐ上の行は、まだ", h("i", "問いの形"), k === 3 ? "になると、" : "です。", "全員分が", h("b", "「何」"), k === 3 ? "に戻りました。" : "のままです。"); }
             ctx.result(n ? [h("i", `例${n}つ`), "で、", h("b", `${fit}人分`), "が仕事の名前になりました。"] : ["例がないと、仕事の名前になるのは", h("b", `${fit}人分`), "だけです。"]);
           };
+          /** 矢印をなぞり直す (豆LLMが計算した、という合図) */
+          const go = () => { if (M.calm()) return; main.classList.remove("draw"); void main.offsetWidth; main.classList.add("draw"); };
           return {
             el,
             to(i) {
@@ -434,22 +508,20 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
               if (i === 3) { if (!sum.firstChild) put(sum, h("span"), h("span"), F.cap("仕事の名前になった数", "shu"), h("span"), sumRow("例なし", 0, NONE), sumRow("例を3つ", 3, new Set([0, 1, 2])), sumRow("＋問いの形", 3, new Set([0, 1, 2, 3]))); return; }
               const guessed = ctx.guess("one") != null;
               on = new Set(i === 2 ? st.on || [] : i === 1 && guessed ? [0] : []);
-              was = i === 1 && guessed ? calc(NONE).get("次郎") : null;
-              odds.hidden = i === 2; crowd.hidden = i !== 2;
-              main.classList.toggle("l-prompt-tight", i === 2); pipe.box.sub(i === 2 ? "" : "小さな本物のLLM");
+              main.classList.toggle("l-prompt-tight", i === 2);
               drawLines();
-              if (i === 2) { drawLast(); tally(ctx, "shot.all", `${drawCrowd().filter(isJob).length}/8人`); return; }
-              drawLast(calc(on).get("次郎").end); drawBars();
+              const now = drawCrowd(false, i === 1 && guessed ? NONE : null);
+              wire();
+              if (i === 2) tally(ctx, "shot.all", `${now.filter(isJob).length}/8人`);
               if (i === 1 && guessed) tell();
             },
             async pick() {
               const me = ++run, gone = () => me !== run || ctx.signal.aborted;
-              was = calc(NONE).get("次郎"); on = new Set([0]);
-              drawLines(0); drawLast(); pipe.busy(true);
+              on = new Set([0]);
+              drawLines(0); wire(); go();
               if (!M.calm()) await M.sleep(480);
-              pipe.busy(false);
               if (gone()) return;
-              pipe.run(); drawLast(calc(on).get("次郎").end); drawBars(); tell();
+              drawCrowd(true, NONE); tell();
             },
           };
         },
@@ -462,14 +534,14 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
         title: "決まった形を、仕組みで守らせる",
         figure: "選べるトークンを絞る",
         cards: [
-          { kind: "see", say: "名簿の「好きな食べ物」の欄を埋めます。でも、1位は食べ物ではなく「何」です。" },
+          { kind: "see", say: "名簿の「食べ物」の欄に、1位の札を入れます。でも「何」は、形が合いません。" },
           { kind: "touch", say: "食べ物ではない札を押して、選べなくしてください。", goals: [{ id: "mask", t: "食べ物だけを残す" }] },
           { kind: "guess", key: "right", say: "同じ仕組みで、8人の名簿を埋めました。32マスのうち、正しいのはいくつでしょう。", options: ["32個", "25個", "16個"] },
           { kind: "touch", say: "名前を押すと、その人の紹介文を渡せます。2人分だけで、全部を丸にしてください。", goals: [{ id: "fill", t: "2人分で、全部を丸にする" }] },
-          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", sub: "形に合わないトークンを、選べなくしています。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、元の資料と見比べます。" },
+          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、元の資料と見比べます。" },
         ],
         async scene(ctx) {
-          const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, ATTRS = V.attrs, NAME = { job: "仕事", food: "好物", pet: "動物", home: "家の近く" };
+          const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, ATTRS = V.attrs, NAME = { job: "仕事", food: "食べ物", pet: "動物", home: "家の近く" };
           const HEAD = { job: "の仕事は", food: "の好きな食べ物は", pet: "が飼っている動物は", home: "の家は" }, READ = [1000, 100, 10, 0];
           const reader = () => ctx.model("sft"); // 紹介文を読んで答えるのは、資料を読む練習もした豆LLM
           reader().catch(() => {}); // 先に読み込んでおく
@@ -477,34 +549,42 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           /** 選べるトークンを keep だけに絞り、合計が100%になるように伸ばす */
           const narrow = (p, keep) => { let sum = 0; p.forEach((x, i) => { if (keep(i)) sum += x; }); return p.map((x, i) => (keep(i) ? x / sum : 0)); };
 
-          /* 前半の図: 和子の欄と、候補の棒。棒を押すと、選べなくなる */
+          /* 前半の図: 型はめ。札の形も、名簿の穴の形も、種類ごとに違う。1位の札が、食べ物の穴に入る。札を押すと、選べなくなる */
+          const SHAPE = {
+            job: "M2 3L98 2L97 98L3 97Z", food: "M14 3L86 2L99 50L86 98L14 97L1 50Z", home: "M50 1L98 32L97 98L3 97L2 33Z",
+            pet: "M22 3L78 2C93 2 99 24 99 50C99 76 93 98 78 98L22 97C7 97 1 76 1 50C1 24 7 3 22 3Z",
+            none: "M4 15L16 4L29 16L43 3L57 15L70 3L83 16L97 6L90 29L99 50L90 72L97 95L83 85L70 98L56 86L42 98L29 85L15 97L3 86L10 63L1 41L9 28Z",
+          };
+          const kind = (id) => ATTRS.find((a) => ok[a].has(id)) || "none", shape = (k) => s("svg.l-prompt-shape", { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: SHAPE[k] }));
+          const down = (...t) => h("p.l-prompt-down", M.sketch(20, 25, {}, M.stroke(M.pen("down" + t.length).arrow(10, 1, 10, 23, 7))), h("span", t));
           const ASK = "和子" + HEAD.food, raw = M.softmax(model.run([tok.bos, ...tok.encode(ASK)]).logits), SHOW = M.top(raw, 6).map((x) => x.id), BAD = SHOW.filter((id) => !ok.food.has(id));
-          const out = h("b"), field = h("div.l-prompt-paper.l-prompt-field", { role: "img" }, h("p.l-prompt-name", F.tag("渡す"), "名簿の、和子の欄"), h("div.l-prompt-line.now", ASK, out));
-          const bars = F.bars({ tok, n: 6, onPick: (id) => cut(id), label: "欄に入る候補の確率" });
-          bars.el.classList.add("l-prompt-bars");
-          const sieve = F.scene("prompt-sieve", field, F.part([F.tag("返る"), "欄に入る候補の確率"], bars));
+          const chips = new Map(SHOW.map((id) => [id, h("button.l-prompt-chip", { type: "button", onclick: () => cut(id) }, shape(kind(id)), h("b", tok.vocab[id]), h("small"))]));
+          const inside = h("span.l-prompt-chip.top"), row = h("div.l-prompt-row", { role: "img" }, h("span.l-prompt-name", "名簿"), h("b", "和子"), ATTRS.map((a) => h("span.l-prompt-gap", { class: a === "food" && "now" }, shape(a), a === "food" && inside)), ATTRS.map((a, k) => h("span.top", { style: { "grid-column": k + 2 } }, NAME[a])));
+          const sieve = F.scene("prompt-sieve", h("div.l-prompt-paper.l-prompt-field", h("p.l-prompt-name", F.tag("渡す"), "プロンプト"), h("p", ASK)), down(M.bean(), "豆LLM"), h("div.l-prompt-back.l-prompt-cand", { role: "group", "aria-label": "続きの候補" }, h("p.l-prompt-name", F.tag("返る"), "続きの候補"), [...chips.values()]), down("1位の札を入れる"), row);
           const gone = () => st.cut || [];
-          const drawBars = (lock) => {
-            const g = gone(), all = BAD.every((id) => g.includes(id)), p = narrow(raw, (i) => (all ? ok.food.has(i) : !g.includes(i))), top = M.argmax(p);
-            bars.update(p, { ids: SHOW, hot: top, lock });
-            for (const id of SHOW) {
-              const row = bars.row(id), off = g.includes(id);
-              row.classList.toggle("cut", off);
-              row.querySelector(".l-prompt-cutline")?.remove();
-              if (off) { row.querySelector(".f-bar-val").textContent = "選べない"; row.append(s("svg.l-prompt-cutline", { viewBox: "0 0 100 14", preserveAspectRatio: "none", "aria-hidden": "true" }, s("path", { d: M.pen("cut" + id).line(0, 7, 76, 7) }))); }
-              row.setAttribute("aria-pressed", off); row.setAttribute("aria-label", `${tok.vocab[id]} ${off ? "選べない" : fmt.pct(p[id])}`);
+          let last = null; // 穴に入っている札
+          const drawChips = (lock, move) => {
+            const g = gone(), all = BAD.every((id) => g.includes(id)), p = narrow(raw, (i) => (all ? ok.food.has(i) : !g.includes(i))), top = M.argmax(p), word = tok.vocab[top], fits = kind(top) === "food";
+            for (const [id, e] of chips) {
+              const off = g.includes(id), hot = id === top;
+              e.disabled = !!lock; e.classList.toggle("cut", off); e.classList.toggle("top", hot);
+              e.lastChild.textContent = off ? "選べない" : (hot ? "1位 " : "") + fmt.pct(p[id]);
+              e.setAttribute("aria-pressed", off); e.setAttribute("aria-label", `${tok.vocab[id]} ${off ? "選べない" : fmt.pct(p[id])}`);
             }
-            out.textContent = tok.vocab[top]; field.setAttribute("aria-label", `${ASK}「${tok.vocab[top]}」`);
+            put(inside, shape(kind(top)), h("b", word)); inside.classList.toggle("odd", !fits);
+            row.setAttribute("aria-label", `名簿の、和子の行。食べ物の欄に「${word}」。${fits ? "形が合う" : "形が合わない"}`);
+            if (move && last !== top) F.fly(chips.get(top), inside, { ms: 460 });
+            last = top;
             return { p, top, all };
           };
           const cut = (id) => {
             const name = `「${tok.vocab[id]}」`;
             if (ok.food.has(id)) return ctx.result(h("i", name), "は食べ物なので、残します。食べ物ではない札を探してください。");
             st.cut = gone().includes(id) ? gone().filter((x) => x !== id) : [...gone(), id];
-            const { p, top, all } = drawBars();
+            const { p, top, all } = drawChips(false, true);
             tally(ctx, "narrow.mask", `${gone().length}/${BAD.length}`);
             if (all) { ctx.done("mask"); return ctx.result("食べ物だけが残りました。見えていない候補も外して、", h("b", `「${tok.vocab[top]}」は${fmt.pct(p[top])}`), "です。"); }
-            ctx.result(h("i", name), gone().includes(id) ? "を外すと、残りの棒が合計100%に伸びて、1位は" : "を戻しました。1位は", h("b", `「${tok.vocab[top]}」${fmt.pct(p[top])}`), "です。");
+            ctx.result(h("i", name), gone().includes(id) ? "を選べなくすると、1位は" : "を戻すと、1位は", h("b", `「${tok.vocab[top]}」${fmt.pct(p[top])}`), "です。");
           };
 
           /* 後半の図: 8人の名簿。1マスずつ、同じ仕組みで埋める */
@@ -521,7 +601,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           const frame = (press) => {
             if (hand === press) return;
             hand = press;
-            put(list, h("span.top", "学習に出た回数"), ATTRS.map((a) => h("span.top", NAME[a])), PEOPLE.map((w, i) => [i % 2 === 0 && h("span.l-prompt-read", { style: { "grid-row": `${i + 2} / span 2` } }, fmt.int(READ[i / 2]) + "回"), h(press ? "button.f-tk.l-prompt-who" : "span.f-tk.l-prompt-who", { type: press ? "button" : null, style: { "grid-row": i + 2, "grid-column": 2 }, onclick: press ? () => give(w) : null }, w), ATTRS.map((a, k) => { const e = cells[w][a]; e.style.gridRow = i + 2; e.style.gridColumn = k + 3; return e; })]));
+            put(list, h("span.top", "学習に出た回数"), ATTRS.map((a) => h("span.top", NAME[a], shape(a))), PEOPLE.map((w, i) => [i % 2 === 0 && h("span.l-prompt-read", { style: { "grid-row": `${i + 2} / span 2` } }, fmt.int(READ[i / 2]) + "回"), h(press ? "button.f-tk.l-prompt-who" : "span.f-tk.l-prompt-who", { type: press ? "button" : null, style: { "grid-row": i + 2, "grid-column": 2 }, onclick: press ? () => give(w) : null }, w), ATTRS.map((a, k) => { const e = cells[w][a]; e.style.gridRow = i + 2; e.style.gridColumn = k + 3; return e; })]));
           };
           /** 名簿を描く。upto は埋まっているマスの数、marks は丸とばつの数 (32なら全部) */
           const drawList = (upto = 32, marks = 0, fresh) => {
@@ -565,7 +645,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
               const me = ++run, stop = () => me !== run || ctx.signal.aborted;
               plain = i === 2;
               sieve.hidden = i > 1; list.hidden = i < 2 || i === 4; sum.hidden = i !== 4;
-              if (i <= 1) { if (i === 0) { const keep = st.cut; st.cut = []; drawBars(true); st.cut = keep; } else { drawBars(); tally(ctx, "narrow.mask", `${gone().length}/${BAD.length}`); } return; }
+              if (i <= 1) { if (i === 0) { const keep = st.cut; st.cut = []; drawChips(true); st.cut = keep; } else { drawChips(); tally(ctx, "narrow.mask", `${gone().length}/${BAD.length}`); } return; }
               if (i === 4) {
                 if (!sum.firstChild) put(sum, h("div", F.cap("形がそろった"), grid("形がそろったのは32マス", () => ({ v: 0.4, tone: "ink" })), h("b", "32/32")), h("div", F.cap("中身が正しい", "shu"), grid("中身が正しいのは25マス", (k) => { const w = PEOPLE[k % 8], a = ATTRS[Math.floor(k / 8)], yes = fill(w, a) === facts(w)[a]; return yes ? { v: 1 } : { v: 0, mark: false }; }), h("b", `${PEOPLE.reduce((n, w) => n + ATTRS.filter((a) => fill(w, a) === facts(w)[a]).length, 0)}/32`)));
                 return;
@@ -596,7 +676,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "see", say: "「お話を書いてください。」とだけ頼み、8本書かせました。3つの段とも、ばらばらです。" },
           { kind: "guess", key: "who", say: "プロンプトに「次郎の」を書き足します。8本でそろうのは、どの段でしょう。", options: ["主人公だけ", "行き先も", "3つとも"] },
           { kind: "touch", say: "藍色の札を押して、行き先の段も、そろえてください。", goals: [{ id: "line", t: "2つの段をそろえる" }, { id: "loose", t: "そろわない段を見つけて押す" }] },
-          { kind: "got", say: "プロンプトに<mark>書いていないことは、モデルが決めます</mark>。", sub: "相手の段もそろえたいときは、相手も書きます。その頼み方は、豆LLMが習っていないので、ここでは試せません。", big: { as: "same", t: "書いていない所を、聞き返さずに埋めることがあります。文が自然なので、気づきにくくなります。" }, work: "読む人・長さ・使い道のうち、変わると困ることから書きます。" },
+          { kind: "got", say: "プロンプトに<mark>書いていないことは、モデルが決めます</mark>。", big: { as: "same", t: "書いていない所を、聞き返さずに埋めることがあります。文が自然なので、気づきにくくなります。" }, work: "読む人・長さ・使い道のうち、変わると困ることから書きます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, st = ctx.state, V = M.village;
@@ -652,7 +732,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             const x = now[sel];
             tale.style.setProperty("--k", sel); tale.style.visibility = x ? "" : "hidden";
             if (!x) return;
-            const lines = x.text.match(/[^。]+。/g) || [x.text], meet = lines.findIndex((l, i) => i && l.includes(x.meet + "に会いました")), mark = (text, words) => { const out = []; let rest = text; for (const [id, w] of words) { const at = rest.indexOf(w); if (at < 0) continue; out.push(rest.slice(0, at), h("mark", { class: [o[id] && "set", id === look && "on"].filter(Boolean).join(" ") || null }, w)); rest = rest.slice(at + w.length); } return [...out, rest]; };
+            const lines = x.text.match(/[^。]+。/g) || [x.text], meet = lines.findIndex((l, i) => i && l.includes(x.meet + "に会いました")), mark = (text, words) => { const out = []; let rest = text; for (const [id, w] of words) { const at = rest.indexOf(w); if (at < 0) continue; out.push(rest.slice(0, at), h("mark", { class: ["keep", o[id] && "set", id === look && "on"].filter(Boolean).join(" ") }, w)); rest = rest.slice(at + w.length); } return [...out, rest]; };
             put(tale, h("i", { "aria-hidden": "true" }), h("span", mark(lines[0], [["who", x.who], ["place", x.place]]), meet > 0 ? [meet > 1 && "…", mark(lines[meet], [["meet", x.meet]]), "…"] : [lines[1], "…"]));
             tale.setAttribute("aria-label", `${sel + 1}本目の話。押すと全文が開きます：${lines.slice(0, 2).join("")}`);
           };
@@ -714,7 +794,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             },
           };
         },
-        more: { title: "書き忘れを、同僚に見つけてもらう", html: `<p>Anthropicの公式文書は、プロンプトの確かめ方として、事情を知らない同僚に読んでもらう方法を挙げています。同僚が迷う所は、モデルも迷う所です。</p><p>頼む側は、自分には当たり前のことほど、書き忘れやすいものです。「だれが読むのか」「どれくらいの長さか」「何に使うのか」が書いてあるかを、1つずつ確かめます。</p>` },
+        more: { title: "書き忘れを、同僚に見つけてもらう", html: `<p>Anthropicの公式文書は、プロンプトの確かめ方として、事情を知らない同僚に読んでもらう方法を挙げています。同僚が迷う所は、モデルも迷う所です。</p><p>頼む側は、自分には当たり前のことほど、書き忘れやすいものです。「だれが読むのか」「どれくらいの長さか」「何に使うのか」が書いてあるかを、1つずつ確かめます。</p><p>「相手」の段も、書けばそろえられます。この節に札がないのは、豆LLMがその頼み方を習っていないからです。</p>` },
       },
 
       /* ---------------------------------------------------------------- 4節 */
@@ -727,7 +807,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "guess", key: "push", say: "「絶対に間違えないで」と念を押します。消える返事は、どれでしょう。", options: ["なし", "どれか1つ", "ねらい以外"] },
           { kind: "touch", say: "プロンプトの部品を足して、ねらいの返事だけにしてください。", goals: [{ id: "only", t: "「返品」だけを残す" }, { id: "idle", t: "外しても変わらない部品を探す" }] },
           { kind: "touch", say: "どの分け方にも当てはまらないメールです。「商品」に入るのを防いでください。", goals: [{ id: "else", t: "「その他」に届かせる" }] },
-          { kind: "got", say: "部品ごとに、<mark>防げる失敗が違います</mark>。念押しには、仕分けの手がかりがありません。", sub: "読む範囲を書くと、文中の頼みごとに従う失敗は減ります。悪意があると、防ぎきれません（[[ch:agent]]）。", big: { as: "partly", t: "これは模型です。本物では、返事は出にくくなるだけで、念押しで少し変わることもあります。" }, work: "長い資料を先頭と終わりのどちらに置くかは、AIの会社で助言が違います。両方を試します。" },
+          { kind: "got", say: "部品ごとに、<mark>防げる失敗が違います</mark>。", big: { as: "partly", t: "これは模型です。本物では、返事は出にくくなるだけで、念押しで少し変わることもあります。" }, work: "届いた文を読ませるときは、読む範囲も書きます。悪意のある文は、防ぎきれません（[[no:agent]]）。" },
         ],
         async scene(ctx) {
           const st = ctx.state;
@@ -833,7 +913,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "guess", key: "fit", say: "例は、3つとも「よい」の感想です。何を書き足すと、直るでしょう。", options: ["「よい」の例", "公平に", "ほかの例"] },
           { kind: "touch", say: "ほかの3つも直します。下の札を1枚選び、プロンプトの穴にはめてください。", goals: [{ id: "fix", t: "3つとも直す" }] },
           { kind: "touch", say: "自分のプロンプトを書いてください。足りない行は、藍色の札で足せます。", goals: [{ id: "mine", t: "自分のプロンプトで試す" }] },
-          { kind: "got", say: "うまくいかないときは、<mark>足りない情報を書き足します</mark>。", sub: "条件・例・形・知識のどれが足りないかを探します。直したら、前の答えと比べます（[[ch:eval]]）。", big: { as: "partly", t: "これは模型です。本物では、1か所で直るとは限りません。1つずつ足して確かめます。" }, work: "言葉を強める前に、何が書かれていないかを探します。" },
+          { kind: "got", say: "うまくいかないときは、<mark>足りない情報を書き足します</mark>。", big: { as: "partly", t: "これは模型です。本物では、1か所で直るとは限りません。1つずつ足して確かめます。" }, work: "言葉を強める前に、4つのどれが足りないかを探します。直したら、前の答えと比べます（[[no:eval]]）。" },
         ],
         async scene(ctx) {
           const st = ctx.state, IDS = ["memo", "chair", "order"];
@@ -844,7 +924,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           const pics = Object.fromEntries(Object.keys(FIXES).map((id) => [id, picture(id)])), seal = h("div.l-prompt-seal"), back = h("div.l-prompt-back", h("p.l-prompt-name", F.tag("返る"), "返事", h("span.l-prompt-model", "模型")), seal, Object.values(pics).map((x) => x.el));
           const bits = [0, 1, 2].map((k) => h("button.l-prompt-bit", { type: "button", onclick: () => put1(k) })), row = h("div.l-prompt-bits", { role: "group", "aria-label": "穴にはめる札" }, bits);
           // 自分のプロンプト
-          const own = h("textarea.l-prompt-own", { rows: 3, maxlength: 600, "aria-label": "自分のプロンプト", placeholder: "例：来週の会議の案内メールを書いて。", oninput: () => { st.mine = own.value; paintAdds(); } });
+          const own = h("textarea.l-prompt-own", { rows: 3, maxlength: 600, "aria-label": "自分のプロンプト", placeholder: "例：来週の会議の案内メールを書いて。", oninput: () => { st.mine = own.value; paintAdds(); sample(); } });
           const adds = ADDS.map(([t, line]) => h("button.l-prompt-add", { type: "button", onclick: () => addLine(line) }, F.icon("plus"), t)), asks = h("div.l-prompt-asks", { role: "status" }), eg = h("span.l-prompt-model", "例");
           const mine = h("div.f-scene", h("div.l-prompt-paper.l-prompt-fix", h("p.l-prompt-name", F.tag("渡す"), "プロンプト"), h("span.l-prompt-model.l-prompt-care", "社外秘・個人情報は不可"), own, h("div.l-prompt-adds", { role: "group", "aria-label": "足りない行を足す" }, adds)), h("div.l-prompt-back", h("p.l-prompt-name", F.tag("返る"), "迷う所", eg), asks));
           // まとめの図: 4つの札と、直った返事
@@ -890,11 +970,25 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           const paintAdds = () => adds.forEach((e, i) => e.setAttribute("aria-pressed", own.value.includes(ADDS[i][1])));
           const addLine = (line) => {
             const at = own.value.indexOf(line);
-            if (at < 0) { own.value = own.value.replace(/\s*$/, "") + (own.value.trim() ? "\n" : "") + line; st.mine = own.value; paintAdds(); }
+            if (at < 0) { own.value = own.value.replace(/\s*$/, "") + (own.value.trim() ? "\n" : "") + line; st.mine = own.value; paintAdds(); sample(); }
             const end = at < 0 ? own.value.length : at + line.length;
             own.focus({ preventScroll: true }); own.setSelectionRange(end, end); own.scrollTop = own.scrollHeight;
           };
-          const sample = () => { const got = st.reply; asks.className = "l-prompt-asks" + (got ? "" : " eg"); eg.hidden = !!got; mine.classList.toggle("l-prompt-asked", !!got); put(asks, got || ["だれに送るメールですか。", "いつ、どこで開く会議ですか。", "どれくらいの長さで書きますか。"].map((t) => h("span", t))); };
+          /** 聞いた文 a の、となり合う2字の半分より多くが、いまの文 b に残っているか。残っていなければ、別の文に書きかえたと見る */
+          const kin = (a, b) => { const [p, q] = [a, b].map((t) => t.replace(/\s/g, "")); let n = 0; for (let i = 1; i < p.length; i++) n += q.includes(p.slice(i - 1, i + 1)); return q.includes(p) || n * 2 > p.length - 1; };
+          /** 朱の枠の中身。欄が空なら質問の例、書き始めたら返事を待つ破線の枠、返事が来たらその質問 (別の文に書きかえたら、また破線)。聞いているあいだは、届く文を消さない */
+          const sample = () => {
+            if (stop) return;
+            const blank = !own.value.trim();
+            if (blank) st.reply = null;
+            const got = st.reply && kin(st.asked, own.value) ? st.reply : null;
+            if (!got && mine.classList.contains("l-prompt-asked")) ctx.result(); // 「聞かれた所が、…」の文も、質問といっしょに消す
+            const now = got || (blank ? "例" : live1 ? "AIの質問が、ここに返ります" : "コピーしてAIに貼ると、質問が返ります");
+            eg.hidden = !blank; mine.classList.toggle("l-prompt-asked", !!got);
+            if (asks.dataset.now === now) return; // 1字ごとに書き直すと、読み上げがくり返される
+            asks.dataset.now = now; asks.className = "l-prompt-asks" + (blank ? " eg" : got ? "" : " yet");
+            put(asks, blank ? ["だれに送るメールですか。", "いつ、どこで開く会議ですか。", "どれくらいの長さで書きますか。"].map((t) => h("span", t)) : got ? got : h("p", now));
+          };
           /** まだ頼みごとが書かれていないか (札で足した行だけでも、書かれていないと見る) */
           const need = () => { if (ADDS.reduce((t, [, line]) => t.replace(line, ""), own.value).trim()) return false; ctx.result("先に、ふだんAIに頼んでいる文を書いてください。"); own.focus({ preventScroll: true }); return true; };
           const copy = async () => {
@@ -908,15 +1002,15 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
             if (need() || stop) return;
             const mineRun = (stop = new AbortController()), off = () => mineRun.abort();
             ctx.signal.addEventListener("abort", off, { once: true });
-            btn.setAttribute("aria-disabled", "true"); asks.className = "l-prompt-asks"; eg.hidden = true; mine.classList.add("l-prompt-asked"); ctx.result();
-            const r = await M.ask.run(review(own.value.trim()), asks, mineRun.signal);
+            btn.setAttribute("aria-disabled", "true"); asks.className = "l-prompt-asks"; delete asks.dataset.now; eg.hidden = true; mine.classList.add("l-prompt-asked"); ctx.result();
+            const asked = own.value, r = await M.ask.run(review(asked.trim()), asks, mineRun.signal);
             ctx.signal.removeEventListener("abort", off);
             if (stop === mineRun) stop = null;
             btn.removeAttribute("aria-disabled");
             if (mineRun.signal.aborted || ctx.signal.aborted) return;
-            if (r.ok) { st.reply = asks.textContent; ctx.done("mine"); ctx.result("聞かれた所が、", h("b", "足りない情報"), "です。プロンプトに書き足してください。"); }
+            if (r.ok) { st.asked = asked; st.reply = asks.dataset.now = asks.textContent; ctx.done("mine"); ctx.result("聞かれた所が、", h("b", "足りない情報"), "です。プロンプトに書き足してください。"); }
           };
-          M.ask?.ready.then((ok) => { live1 = ok; if (ok && mode === 3 && !ctx.signal.aborted) tools(); });
+          M.ask?.ready.then((ok) => { live1 = ok; if (ok && mode === 3 && !ctx.signal.aborted) { tools(); sample(); } });
           const tools = () => { if (!live1) return ctx.tools(F.push("AIに聞く文をコピー", copy, { fill: true, icon: "list" })); const go = F.push("迷う所をClaudeに聞く", () => put2(go), { fill: true, icon: "play" }); ctx.tools(go, F.push("コピー", copy, { quiet: true })); };
           return {
             el,
@@ -945,7 +1039,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
       { id: "line", type: "tap", layout: "col", q: "「次郎の仕事は」の続きが、「何」でした。どの行を外すと、豆LLMは仕事の名前で答えるでしょう。", note: "プロンプトの中の1行を押してください。", parts: [
         ...[["太郎", "農家"], ["花子", "画家"], ["大輔", "本屋"]].map(([w, job]) => ({ name: `${w}の仕事は${job}です。`, fig: () => h("span.l-prompt-line", h("span", w + "の仕事は"), h("span", job + "です。")), why: "言い切りの形の例です。この行を外しても、続きは「何」が99.9%のままです。" })),
         { name: "直子の仕事は何ですか。", ok: true, fig: () => h("span.l-prompt-line", h("span", "直子の仕事は"), h("span", "何ですか。")), why: "すぐ上の行が問いの形なので、続きも問いの形になっていました。外すと、「大工」が79.1%で1位になります。" },
-        { name: "次郎の仕事は", fig: () => h("span.l-prompt-line.now", "次郎の仕事は", h("b", "何")), why: "続きを書かせたい行です。外すと、次郎のことを聞けなくなります。" },
+        { name: "次郎の仕事は", fig: () => h("span.l-prompt-last", h("span.l-prompt-line", "次郎の仕事は"), F.arrow({ dir: "right", len: 26 }), h("b", "何")), why: "続きを書かせたい行です。外すと、次郎のことを聞けなくなります。" },
       ] },
       { id: "schema", type: "multi", q: "注文のメールから、品名・個数・届け先を、構造化出力で取り出します。それでも、人が確かめるのはどれですか。", options: [
         { t: "個数が、メールに書かれた数と同じか", ok: true, why: "形が合っていても、値は間違うことがあります。元のメールと見比べます。" },
