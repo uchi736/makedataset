@@ -599,7 +599,7 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
                 if ((await work(k == null ? 0 : 1, alive)) && k != null) SAY.one(k);
                 return;
               }
-              if (i === 2) { drawCols({ live: true, sel: st.k }); if (await work(st.k, alive)) { drawCols({ live: true, sel: st.k }); goals(); } return; }
+              if (i === 2) { if (!st.tried[1] && ctx.guess("one") != null) st.k = 1; /* 予想の答えを待たずに進んだ人にも、1枚の結果をここで見せる */ drawCols({ live: true, sel: st.k }); if (await work(st.k, alive)) { drawCols({ live: true, sel: st.k }); goals(); } return; }
               if (i === 3) { const got = await work(16, alive); if (got && ctx.guess("pull") != null) { pulled(got); SAY.pull(ctx.guess("pull"), got); } return; }
               board.style.display = secret.style.display = "none";
               drawCols({ known: true, sel: 16 });
