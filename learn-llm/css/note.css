@@ -66,10 +66,12 @@ svg.ink.ai path { stroke: var(--ai); stroke-width: 3; }
 svg.ink.shu path { stroke: var(--shu); stroke-width: 2.2; }
 .pen-svg { display: block; overflow: visible; }
 .pen-svg path { fill: none; stroke: var(--pencil); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.pen-svg .ai { stroke: var(--ai); }
-.pen-svg .shu { stroke: var(--shu); }
+/* 色の名は線にだけ効かせる。字に線が付くと、太くつぶれる */
+:where(.pen-svg text) { stroke: none; }
+.pen-svg .ai:where(:not(text, tspan)) { stroke: var(--ai); }
+.pen-svg .shu:where(:not(text, tspan)) { stroke: var(--shu); }
 .pen-svg .thin { stroke-width: 1.2; }
-.pen-svg .soft { stroke: var(--pencil2); }
+.pen-svg .soft:where(:not(text, tspan)) { stroke: var(--pencil2); }
 .pen-svg text { font: 600 var(--fs-note) var(--head); fill: var(--ink); }
 .pen-svg text.num { font: 400 var(--fs-tick) var(--mono); fill: var(--ink2); }
 .pen-svg text.shu { fill: var(--shu-ink); }

@@ -222,6 +222,28 @@
   /** 決まった値の、確率の棒。確認テストの図や、もとの値を写した図に使う (計算はしない)。例: fig.rows([["川", 0.176], ["山", 0.152]]) */
   fig.rows = (list) => h("div.f-bars.sm", { role: "list" }, list.map(([t, p]) => h("div.f-bar", { role: "listitem", "aria-label": `${t} ${fmt.pct(p)}` }, fig.tk(t, "sm"), h("span.f-bar-track", h("i", { style: { width: p * 100 + "%" } })), h("span.f-bar-val", fmt.pct(p)))));
 
+  /* ------------------------------------------------ 図の上をなぞる */
+
+  /** 図の上を、指やマウスでなぞる。マウスなら押した所からすぐ、指なら、横へ動くか、動かずに離れたときに go(イベント) を呼ぶ
+      (画面を縦に送ろうとして触れただけで、値が変わったり、めあてが済んだりしないように。box には touch-action: pan-y を付けておく)
+        const d = fig.drag(box, go, { can, start, end });   can(イベント) が偽なら受けない / start() 触れたとき / end() 動かしたあと、離れたとき
+        d.stop()                                            途中でもやめる */
+  fig.drag = (box, go, { can = () => true, start, end } = {}) => {
+    let held = false, wait = null; // wait = 横へ動くのを待っている、指の置き始めの所
+    const stop = () => { held = false; wait = null; }, leave = () => { const moved = held && !wait; stop(); if (moved) end?.(); };
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button || !can(e)) return;
+      held = true; start?.();
+      try { box.setPointerCapture(e.pointerId); } catch { /* 試験の作った指には、番号がない */ }
+      wait = e.pointerType === "touch" ? [e.clientX, e.clientY] : null;
+      if (!wait) go(e);
+    });
+    box.addEventListener("pointermove", (e) => { if (!held || !can(e) || (wait && Math.abs(e.clientX - wait[0]) < 6)) return; wait = null; go(e); });
+    box.addEventListener("pointerup", (e) => { if (held && wait && can(e) && Math.abs(e.clientY - wait[1]) < 10) { wait = null; go(e); } leave(); });
+    box.addEventListener("pointercancel", leave);
+    return { stop };
+  };
+
   /* ------------------------------------------------ 語彙の方眼 */
 
   /** 語彙の方眼。語彙のすべてのトークンを1マスずつ並べ、確率を朱の濃さで塗る (濃さは10倍ごとに1段。100%がいちばん濃い)。

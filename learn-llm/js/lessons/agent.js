@@ -972,7 +972,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const P = M.pen("pict-" + k), kids = {
       mail: () => [M.stroke(P.rect(6, 7, 52, 36)), M.stroke(P.through([[7, 9], [24, 22], [32, 27], [40, 22], [57, 9]]))],
       model: () => [M.stroke(P.hatch(5, 6, 54, 38, 6), "thin soft"), M.stroke(P.rect(5, 6, 54, 38))],
-      exit: () => [M.stroke(P.line(8, 6, 40, 6) + P.line(8, 6, 8, 44) + P.line(8, 44, 40, 44), "ai"), M.stroke(P.line(40, 6, 40, 15) + P.line(40, 35, 40, 44), "ai"), M.stroke(P.arrow(20, 25, 58, 25, 9), "ai")],
+      exit: () => [M.stroke(P.line(8, 6, 40, 6) + P.line(8, 6, 8, 44) + P.line(8, 44, 40, 44)), M.stroke(P.line(40, 6, 40, 15) + P.line(40, 35, 40, 44)), M.stroke(P.arrow(20, 25, 58, 25, 9))],
       other: () => [M.stroke("M32 7c5 0 8 3.400 8 8.200s-3.400 9-8 9-8-4.200-8-9S27 7 32 7zM15 44c.8-9 7-14 17-14s16.200 5 17 14")],
     }[k]();
     return h("span.l-agent-part", M.sketch(64, 50, { cls: "l-agent-pict", label: "" }, kids), h("b", name));

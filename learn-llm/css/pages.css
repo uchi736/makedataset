@@ -229,7 +229,7 @@ a.road-line:hover > b { color: var(--ai); }
 /* Tab で移った先（解説の中の言葉など）が、貼り付いた帯の下に隠れないようにする */
 :root:has(.question.settled) { scroll-padding-bottom: 170px; }
 .q-foot > .btn, .q-foot > .f-push { min-height: 50px; justify-content: center; }
-.verdict { display: grid; gap: 3px; font-size: var(--fs-note); line-height: 1.7; max-height: 38vh; overflow-y: auto; }
+.verdict { display: grid; gap: 3px; font-size: var(--fs-note); line-height: 1.7; max-height: 42vh; overflow-y: auto; }
 .verdict:empty { display: none; }
 .verdict-head { display: flex; align-items: center; gap: 9px; font: 600 var(--fs-lead)/1.3 var(--head); color: var(--shu-ink); }
 .verdict-head.ng { color: var(--ink); }

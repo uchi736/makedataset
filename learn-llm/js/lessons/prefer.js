@@ -89,16 +89,14 @@
   /** box の幅を n 等分し、指の下の番号を on(番号) で知らせる。離したとき end(番号)。キーボードと読み上げには、重ねた input が応える。
       const sl = slide(box, { n, pad: 左右の余白の割合, label, say: (i) => "読み上げの字", on, end });  sl.set(i) 番号だけを変える (知らせない) / sl.lock(true) 動かせなくする */
   const slide = (box, { n, label, say, on, end, pad = 0 }) => {
-    let held = false, off = false;
+    let off = false;
     const input = h("input.l-prefer-slide", { type: "range", min: 0, max: n - 1, step: 1, value: 0, "aria-label": label, oninput: () => { tell(); on(+input.value); }, onchange: () => end?.(+input.value) });
     const tell = () => input.setAttribute("aria-valuetext", say(+input.value));
     const go = (e) => { const r = box.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((((e.clientX - r.left) / r.width - pad) / (1 - pad * 2)) * n))); if (i !== +input.value) { input.value = i; tell(); on(i); } };
-    box.addEventListener("pointerdown", (e) => { if (off || e.button) return; held = true; try { box.setPointerCapture(e.pointerId); } catch {} go(e); });
-    box.addEventListener("pointermove", (e) => { if (held) go(e); });
-    for (const k of ["pointerup", "pointercancel"]) box.addEventListener(k, () => { if (held) { held = false; end?.(+input.value); } });
+    const drag = M.fig.drag(box, go, { can: () => !off, end: () => end?.(+input.value) });
     box.classList.add("l-prefer-drag");
     box.append(input);
-    return { input, set(i) { input.value = i; tell(); }, lock(v) { off = v; held = false; input.disabled = v; box.classList.toggle("still", v); } };
+    return { input, set(i) { input.value = i; tell(); }, lock(v) { off = v; drag.stop(); input.disabled = v; box.classList.toggle("still", v); } };
   };
   /* ------------------------------------------------ 3節の部品: 崖のある道。横 = 物差しの点 (右ほど高い)、地面の高さ = つじつまの合う話の割合 */
 
@@ -854,8 +852,8 @@ button.l-prefer-way:hover .l-prefer-gate { background: var(--ai-wash); }
         { t: "高評価の多い返事を手本にして、まねさせる", why: "その高評価が当てになるかが、まだ分かっていません。話を合わせる癖が、さらに広がるおそれもあります。" },
         { t: "評価を5段階に増やし、その平均を上げる", why: "細かくしても、点を目標にすることは同じです。何が崩れているかは、見えません。" },
       ], why: "2025年4月、GPT-4oの更新は、人に調子を合わせすぎるとして、前の版へ戻されました。OpenAIの初期の分析では、高評価と低評価を使う報酬を加えたことなどが重なったためだろう、とされています。" },
-      { id: "ways", type: "sort", q: "伝えたいことに合う道を、選んでください。", bins: ["手本", "比べる", "規則", "文章"], items: [
-        { t: "議事録を、いつもの書式で書かせたい", bin: 0, why: "よい議事録を見せれば、書式が伝わります。" },
+      { id: "ways", type: "sort", q: "AIを育てます。合う伝え方を、選んでください。", bins: ["手本", "比べる", "規則", "文章"], items: [
+        { t: "よい議事録10本と、同じ書式で書かせたい", bin: 0, why: "見本がもうあるので、見せれば書式が伝わります。" },
         { t: "自分では書けないが、心地よい語り口にしたい", bin: 1, why: "手本を書けない好みも、2つを見比べて選べば伝わります。" },
         { t: "書いたプログラムを、用意した試験に通したい", bin: 2, why: "動かせば、通ったかが決まります。そのまま点にできます。" },
         { t: "手引きにない苦情にも、同じ考え方で答えさせたい", bin: 3, why: "考え方と理由を書いて読ませると、初めての場面にも当てはめやすくなります。" },
