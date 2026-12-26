@@ -515,7 +515,7 @@
     const P = M.pen("lens"), rows = [["3層目", "りんご", 0.82, "var(--shu)"], ["2層目", "木の実", 0.27, "var(--oudo)"], ["1層目", "石", 0.37, "var(--pencil2)"]];
     return h("div.l-layers-lens", M.sketch(300, 112, { label: "層ごとの1位。1層目は石37%、2層目は木の実27%、3層目はりんご82%" },
       s("path", { d: P.line(12, 108, 12, 8) + P.head(12, 6, 0, -1, 9) }),
-      rows.map(([l, w, p, c], i) => { const y = 6 + i * 35; return [s("text", { x: 24, y: y + 20 }, l), s("rect", { x: 72, y, width: 270 * p, height: 28, rx: 3, style: `fill:color-mix(in srgb, ${c} 45%, var(--sheet));stroke:${c}` }), s("text", { class: "mid", x: 81, y: y + 20 }, w), s("text", { class: "num", x: 72 + 270 * p - (p > 0.5 ? 40 : -8), y: y + 19 }, pc(p))]; })));
+      rows.map(([l, w, p, c], i) => { const y = 6 + i * 35; return [s("text", { x: 24, y: y + 20 }, l), s("rect", { x: 72, y, width: 270 * p, height: 28, rx: 3, style: `fill:color-mix(in srgb, ${c} 45%, var(--sheet));stroke:${c}` }), s("text", { class: "mid", x: 81, y: y + 20 }, w), s("text", { class: "num", x: 72 + 270 * p - (p > 0.5 ? 40 : -8), y: y + 19, style: p > 0.5 ? "fill:var(--ink)" : null }, pc(p))]; })));
   };
   /** 閉じた棚1つと、それが後押しする4つの言葉 */
   const wordRing = (words) => { const P = M.pen("w" + words[0]); return h("div.l-layers-lens", M.sketch(280, 46, {}, s("rect", { class: "shut", x: 3, y: 15, width: 22, height: 16, rx: 3 }), s("path", { d: P.line(26, 23, 41, 23) }), s("path", { class: "ring", d: P.ring(160, 23, 118, 20) }), s("text", { class: "mid", x: 160, y: 29, "text-anchor": "middle" }, words.join(" ")))); };
