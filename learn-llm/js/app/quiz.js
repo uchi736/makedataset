@@ -145,6 +145,7 @@
 
   let open = null;
   const left = new Map(); // ほかの画面へ移ったときの答案 (このページを開いているあいだだけ)。戻ったら続きから出す
+  M.store.wiped(() => left.clear());
   M.leftSheet = (keep) => left.get(keep);
   /** 残してある答案を捨てる。初めから解き直すときに呼ぶ */
   M.forgetSheet = (keep) => left.delete(keep);

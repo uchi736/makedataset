@@ -43,6 +43,7 @@
   const BIG = { same: "同じ", partly: "傾向は同じ、程度が違う", mame: "豆LLMだけ" }, REAL = "実際のサービスでは";
   M.deck = { KIND, BIG };
   const kept = new Map(); // 節ごとの途中の状態。画面を行き来しても残す
+  store.wiped(() => kept.clear());
 
   /* ------------------------------------------------ 文の中の印 */
 

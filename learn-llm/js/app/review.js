@@ -9,9 +9,8 @@
     const ids = [...new Set(cards.map((c) => c.split("/")[0]))].filter((id) => M.meta(id));
     const defs = Object.fromEntries((await Promise.all(ids.map((id) => M.lessonDef(id).then((d) => [id, d], () => null)))).filter(Boolean));
     return cards.map((card) => {
-      const [id, k] = card.split("/"), q = defs[id]?.quiz.find((x) => x.id === k), m = M.meta(id);
-      if (!q && (defs[id] || !m)) store.drop(card); // 章は読めたのに問題がない: 教材から消えた問題
-      return q && { card, q, from: `${M.no(id)}章 ${m.title}` };
+      const [id, k] = card.split("/"), q = defs[id]?.quiz.find((x) => x.id === k);
+      return q && { card, q, from: `${M.no(id)}章 ${M.meta(id).title}` };
     }).filter(Boolean);
   }
 
@@ -32,15 +31,15 @@
     /** 間隔の箱。続けて正解した問題ほど、右の箱へ移る。1枚の札が1問 */
     const boxes = () => {
       const at = store.gaps.map(() => 0);
-      for (const c of Object.values(store.state.cards)) at[Math.min(at.length - 1, c.box)]++;
+      for (const [, c] of store.cards()) at[c.box]++;
       return h("figure.rev", h("p.rev-name", { "aria-hidden": "true" }, "次に出るまで"), h("div.rev-boxes", { role: "img", "aria-label": `次に出すまでの間隔ごとの、問題の数。${store.gaps.map((d, i) => `${d}日後が${at[i]}問`).join("、")}` },
         store.gaps.map((d, i) => h("div.rev-box", h("div.rev-cards", Array.from({ length: Math.min(at[i], 10) }, () => h("i"))), h("b", at[i]), h("span", `${d}日後`)))),
         h("figcaption", M.phrase("復習の日に正解すると、右の箱へ移ります。"), M.phrase("間違えると、左端に戻ります。")));
     };
     const pool = async (done) => { const all = []; for (const l of done) for (const q of (await M.lessonDef(l.id).catch(() => null))?.quiz || []) all.push(`${l.id}/${q.id}`); return shuffle(all).slice(0, 10); };
     const menu = () => {
-      if (!Object.keys(store.state.cards).length) return h("div.stack", boxes(), h("p", "章の終わりの確認テストを解くと、問題がここにたまります。"), h("div", h("a.f-push.fill", { href: M.linkTo((M.openLesson() || M.flat[0]).id) }, h("span", store.lesson("next").at ? "章に戻る" : "1章から始める"), M.arrow())));
       const due = store.due(), miss = store.missed(), done = M.flat.filter((l) => store.lesson(l.id).done), next = store.next();
+      if (!store.cards().length && !done.length) return h("div.stack", boxes(), h("p", "章の終わりの確認テストを解くと、問題がここにたまります。"), h("div", h("a.f-push.fill", { href: M.linkTo((M.openLesson() || M.flat[0]).id) }, h("span", store.lesson("next").at ? "章に戻る" : "1章から始める"), M.arrow())));
       return h("div.menu", boxes(),
         row("きょうの復習", due.length ? "忘れかけたころの問題です。" : next ? `次は${M.fmt.date(next)}に出ます。` : "", count(Math.min(due.length, 20)), () => begin("きょうの復習", due.slice(0, 20))),
         row("間違えた問題", "続けて正解すると、ここから消えます。", count(Math.min(miss.length, 20)), () => begin("間違えた問題", miss.slice(0, 20))),

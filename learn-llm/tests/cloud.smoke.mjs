@@ -1,5 +1,5 @@
 // 使い方: node learn-llm/tests/cloud.smoke.mjs [試験の名前の一部…]
-// 読み直しても続きから使える仕組み (解きかけの答案、打ちかけの文、質問のやり取り) と、
+// 読み直しても、画面を行き来しても続きから使える仕組み (解きかけの答案、打ちかけの文、質問のやり取り)、キーボードの操作、
 // claude.ai で公開したときだけ働く部分 (本人の保存場所、Claude への質問、新しい版への引き継ぎ、共有ボタン) を、
 // 説明書どおりに振る舞うまがい物の上で確かめる。本物の保存場所や Claude にはつながない。
 // 名前の一部を渡すと、その言葉を含む試験だけを動かす。
@@ -143,9 +143,9 @@ const TESTS = {
       await b.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home"));
       await a.evaluate(() => Mame.store.finish("next", 4, 4));
       await b.waitForFunction(() => document.querySelector(".progress").textContent.includes("1章を終えました"), null, { timeout: 5000 });
-      await b.evaluate(() => { Mame.store.finish("token", 3, 4); Mame.store.answer("token/count", false); });
+      await b.evaluate(() => { Mame.store.finish("token", 3, 4); Mame.store.answer("token/price", false); });
       await a.evaluate(() => Mame.store.task("embed", "x"));
-      for (const p of [a, b]) { await p.reload(); await p.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home")); assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.lesson("embed").tasks, Mame.store.missed()]), [2, { x: 1 }, ["token/count"]]); }
+      for (const p of [a, b]) { await p.reload(); await p.waitForFunction(() => globalThis.Mame?.store && document.querySelector(".home")); assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.lesson("embed").tasks, Mame.store.missed()]), [2, { x: 1 }, ["token/price"]]); }
       await b.evaluate(() => Mame.store.reset());
       await a.waitForFunction(() => document.querySelector(".progress").textContent.includes("好きな道から"), null, { timeout: 5000 });
       await a.evaluate(() => Mame.store.task("attn", "y"));
@@ -219,9 +219,9 @@ const TESTS = {
       await p.reload(); await ready(p);
       assert.deepEqual(await p.evaluate(count), [0, 0]);
       // 2時間進んだ時計で消し、時計を直してから進めた記録は残る
-      await p.evaluate(`(${shifted})(2 * 36e5, () => Mame.store.reset()); Mame.store.finish("token", 3, 4); Mame.store.answer("token/count", true); Mame.store.answer("token/count", false);`);
+      await p.evaluate(`(${shifted})(2 * 36e5, () => Mame.store.reset()); Mame.store.finish("token", 3, 4); Mame.store.answer("token/price", true); Mame.store.answer("token/price", false);`);
       await p.reload(); await ready(p);
-      assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.state.cards["token/count"].seen, Mame.store.missed()]), [1, 2, ["token/count"]]);
+      assert.deepEqual(await p.evaluate(() => [Mame.store.done(), Mame.store.state.cards["token/price"].seen, Mame.store.missed()]), [1, 2, ["token/price"]]);
     });
   },
 
@@ -762,6 +762,37 @@ const TESTS = {
       await p.keyboard.press("Enter");
       assert.deepEqual(await p.evaluate(() => [document.activeElement.textContent, Mame.store.done()]), ["記録をすべて消す", 1]);
     }, { view: { width: 390, height: 664 } });
+  },
+  async "記録をすべて消すと、選んだ予想も解いた答案も、初めに戻る"() {
+    await on("l-next-1-2", null, async (p) => {
+      const picked = () => p.locator('.f-pick[aria-pressed="true"]').count();
+      await p.locator(".f-pick").nth(1).click();
+      await p.locator(".card-result").filter({ hasText: "豆LLM" }).waitFor();
+      await go(p, "l-next-test"); await solve(p, 2);
+      await p.evaluate(() => { location.hash = "l-next-1-2"; }); await p.locator(".f-pick").first().waitFor();
+      assert.equal(await picked(), 1); // 消す前は、画面を移っても残っている
+      await p.evaluate(() => { location.hash = "record"; });
+      await press(p, "記録をすべて消す"); await press(p, "消す");
+      await p.evaluate(() => { location.hash = "l-next-1-2"; }); await p.locator(".f-pick").first().waitFor();
+      assert.deepEqual([await picked(), await p.locator(".f-pick").first().isEnabled()], [0, true]);
+      await go(p, "l-next-test");
+      assert.equal(await marks(p), 0);
+    });
+  },
+  async "前の版にだけあった問題は、復習の数に入らない"() {
+    const at = Date.now() - 5 * 864e5, card = (due) => ({ box: 1, seen: 1, ok: 1, run: 1, miss: 0, due, at }), lesson = { step: 5, tasks: {}, done: at, score: 4, total: 4, now: 5, at, from: at };
+    await on("review", null, async (p) => {
+      assert.deepEqual([await p.locator(".site-top .count").isVisible(), await p.getByRole("button", { name: /問を解く/ }).allTextContents()], [true, ["1問を解く", "4問を解く"]]); // きょうの復習と、ふりかえり
+      assert.equal(await p.locator(".site-top .count").textContent(), "1");
+    }, { local: { v: 1, lessons: { next: lesson }, cards: { "next/output": card(at), "next/前の版の問題": card(at), "zzz/a": card(at) }, last: "next", at } });
+  },
+  async "記録を残せないブラウザーでは、そのことを伝える"() {
+    await on("record", null, async (p) => {
+      assert.match(await p.locator(".page").textContent(), /いま使っているブラウザーの中だけ/);
+      await p.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("使えない設定"); } }));
+      await p.reload(); await ready(p);
+      assert.match(await p.locator(".page").textContent(), /記録を残せないので、ページを閉じると消えます/);
+    });
   },
   async "Claudeの講評と模範解答は、どちらも残る"() {
     await on("l-next-test", {}, async (p) => {

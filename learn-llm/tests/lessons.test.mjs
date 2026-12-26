@@ -125,6 +125,7 @@ for (const { id, title } of M.flat) {
     assert.equal(d.quiz.length, 4, "確認テストは4問");
     assert.ok(d.quiz.some((q) => q.type === "tap" || q.fig), "図を見て答える問題 (type: \"tap\" か fig) が1問もない");
     uniq(d.quiz.map((q) => q.id), "問題の id");
+    assert.deepEqual(M.meta(id).quiz, d.quiz.map((q) => q.id), "course.js の問題の名前と、章の問題の名前が違う");
     assert.ok(new Set(d.quiz.map((q) => q.type || "choice")).size >= 2, "問題の型が1種類しかない");
     for (const q of d.quiz) {
       const type = q.type || "choice", at = `問題 ${q.id}: `;
@@ -169,7 +170,7 @@ test("用語集のどの言葉にも、詳しく扱う章の中に、説明を�
 const KEY = "sawatte-llm-v1", DAY = 864e5, storeSrc = readFileSync(join(js, "app/store.js"), "utf8");
 /** 端末を1台ぶん作り、その記録の道具を返す。disk=ブラウザーに残っている中身 / clock.now=その端末の時計 */
 function device(disk, clock) {
-  const ctx = vm.createContext({ clock, console, atob, btoa, escape, unescape, encodeURIComponent, decodeURIComponent, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, localStorage: { getItem: (k) => disk[k] ?? null, setItem: (k, v) => { disk[k] = v; } }, Mame: { flat: M.flat } });
+  const ctx = vm.createContext({ clock, console, atob, btoa, escape, unescape, encodeURIComponent, decodeURIComponent, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, localStorage: { getItem: (k) => disk[k] ?? null, setItem: (k, v) => { if (disk.full) throw new Error("いっぱい"); disk[k] = v; } }, Mame: { flat: M.flat, knows: (card) => !card.endsWith("/gone") } });
   vm.runInContext("Date.now = () => clock.now;" + storeSrc, ctx);
   return ctx.Mame.store;
 }
@@ -263,4 +264,32 @@ test("記録: 項目の足りない記録や壊れた記録が残っていても
     s.visit("next", 1); s.task("next", "guess.pick"); s.answer("next/output", true); s.finish("token", 3, 4);
     assert.deepEqual([s.state.last, plain(s.lesson("next").tasks), Object.keys(s.state.cards), !!s.lesson("token").done, saved(disk).v], ["next", { "guess.pick": 1 }, ["next/output"], true, 1], text);
   }
+  // 数のはずの項目が数でない記録も、数として読める
+  const s = device({ [KEY]: JSON.stringify({ v: 1, lessons: { next: { step: "x", at: "きのう", score: null } }, cards: { "next/a": {}, "next/b": { box: -3, seen: "2", at: 1 }, "next/c": { box: 99, seen: 1, ok: 1, due: 1, at: 1 } } }) }, { now: 1.7e12 });
+  const nums = (o, keys) => keys.map((k) => o[k]);
+  assert.deepEqual(nums(s.lesson("next"), ["step", "at", "score", "done", "total"]), [0, 0, -1, 0, 0]);
+  assert.deepEqual(plain(s.cards()).map(([k, c]) => [k, ...nums(c, ["box", "seen", "ok", "due"])]), [["next/a", 0, 0, 0, 0], ["next/b", 0, 0, 0, 0], ["next/c", 5, 1, 1, 1]]);
+});
+
+test("記録: 前の版にだけあった問題は、復習の数に入れない", () => {
+  const clock = { now: 1.7e12 }, s = device({}, clock);
+  for (const card of ["next/output", "next/gone", "token/gone"]) s.answer(card, false);
+  clock.now += 2 * DAY;
+  assert.deepEqual(plain([s.due(), s.missed(), s.cards().map(([k]) => k)]), [["next/output"], ["next/output"], ["next/output"]]);
+  s.answer("next/output", true);
+  assert.equal(s.next(), s.state.cards["next/output"].due);
+});
+
+test("記録: 残せないブラウザーを見分ける。すべて消すと、覚えているほかのものも忘れる", () => {
+  const clock = { now: 1.7e12 }, disk = {}, s = device(disk, clock);
+  let n = 0;
+  s.wiped(() => n++);
+  s.finish("next", 4, 4);
+  assert.equal(s.held(), true);
+  disk.full = true;
+  assert.equal(s.held(), false);
+  s.visit("token", 1); // 書けなくても、開いているあいだは覚えている
+  assert.deepEqual([s.done(), s.lesson("token").step], [1, 1]);
+  s.reset();
+  assert.deepEqual([n, s.done()], [1, 0]);
 });

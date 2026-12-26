@@ -7,14 +7,18 @@
   let st = blank(), remote = null, busy = false, dirty = false;
   let sure = false; // 保存場所に、自分の記録が本当に書けている
   let stop = null; // 保存場所からの知らせを止める
-  const subs = new Set();
+  const subs = new Set(), wipes = new Set();
   const read = (text) => { try { const s = JSON.parse(text ?? localStorage.getItem(KEY)); return s?.v === 1 ? s : null; } catch { return null; } };
-  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  /** ブラウザーに書く。書けたら true。書けない設定や、いっぱいのときは false */
+  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch { return false; } };
 
   /** 章の記録を始めた時刻。この項目のない古い記録では、最後に触った時刻で代える */
   const born = (x) => x.from ?? x.at ?? 0;
   /** 記録の中の、章や問題の並び。壊れた項目は飛ばす */
   const rows = (o) => Object.entries(o || {}).filter(([, x]) => x && typeof x === "object");
+  /** 写しを取り、数のはずの項目が数でなければ、代わりの値にする (壊れた記録で「NaN問」と出ないように) */
+  const sound = (x, base) => { const y = { ...x }; for (const k in base) if (!Number.isFinite(y[k])) y[k] = base[k]; return y; };
+  const LESSON = { step: 0, done: 0, score: -1, total: 0, at: 0 }, CARD = { box: 0, seen: 0, ok: 0, due: 0, at: 0 };
   /** 2つの記録を合わせる。進んでいる方、新しい方を残す。「すべて消す」より前に始めた章と、前に答えた問題は捨てる */
   function merge(a, b) {
     const out = { ...blank(), last: (a.at || 0) >= (b.at || 0) ? a.last : b.last, at: Math.max(a.at || 0, b.at || 0), reset: Math.max(a.reset || 0, b.reset || 0) };
@@ -23,9 +27,9 @@
         if (born(x) < out.reset) continue; // 消す前に始めた章は、あとで開いただけでは戻さない
         const y = out.lessons[k];
         // db から読んだ記録は書きかえられないので、中の tasks まで写しを取る
-        out.lessons[k] = !y ? { ...x, tasks: { ...x.tasks }, from: born(x) } : { step: Math.max(x.step || 0, y.step || 0), tasks: { ...y.tasks, ...x.tasks }, done: Math.min(x.done || y.done || 0, y.done || x.done || 0), score: Math.max(x.score ?? -1, y.score ?? -1), total: Math.max(x.total || 0, y.total || 0), now: ((x.at || 0) > (y.at || 0) ? x : y).now, at: Math.max(x.at || 0, y.at || 0), from: Math.min(born(x), born(y)) };
+        out.lessons[k] = !y ? { ...sound(x, LESSON), tasks: { ...x.tasks }, from: born(x) } : { step: Math.max(x.step || 0, y.step || 0), tasks: { ...y.tasks, ...x.tasks }, done: Math.min(x.done || y.done || 0, y.done || x.done || 0), score: Math.max(x.score ?? -1, y.score ?? -1), total: Math.max(x.total || 0, y.total || 0), now: ((x.at || 0) > (y.at || 0) ? x : y).now, at: Math.max(x.at || 0, y.at || 0), from: Math.min(born(x), born(y)) };
       }
-      for (const [k, x] of rows(src.cards)) if ((x.at || 0) >= out.reset && (!out.cards[k] || x.at > out.cards[k].at)) out.cards[k] = { ...x };
+      for (const [k, x] of rows(src.cards)) if ((x.at || 0) >= out.reset && (!out.cards[k] || x.at > out.cards[k].at)) { const c = (out.cards[k] = sound(x, CARD)); c.box = Math.max(0, Math.min(GAP.length - 1, Math.floor(c.box))); }
     }
     if (!out.lessons[out.last]) out.last = null; // 「続きから」の章が消えていれば、忘れる
     return out;
@@ -36,8 +40,9 @@
   /** よそで進めた記録を合わせる。新しいことがあれば true */
   function take(theirs) {
     if (!theirs) return false;
-    const before = canon(st);
+    const before = canon(st), reset = st.reset || 0;
     st = merge(st, theirs);
+    if ((st.reset || 0) > reset) wipes.forEach((f) => f()); // よそで「すべて消す」が押されていた
     return canon(st) !== before;
   }
   const tell = () => subs.forEach((f) => f());
@@ -111,16 +116,20 @@
       st.cards[card] = { box, seen: c.seen + 1, ok: c.ok + (ok ? 1 : 0), run, miss: ok ? (c.miss && run < 2 ? 1 : 0) : 1, due: early ? c.due : day.getTime(), at: clock(c.at) };
       save();
     },
-    due(now = Date.now()) { return Object.entries(st.cards).filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([k]) => k); },
-    /** 教材から消えた問題の記録を捨てる */
-    drop(card) { if (st.cards[card]) { delete st.cards[card]; write(); push(); } },
+    /** 解いた問題の [名前, 記録] の並び。前の版にだけあった問題は、出せないので入れない */
+    cards: () => Object.entries(st.cards).filter(([k]) => M.knows(k)),
+    due(now = Date.now()) { return this.cards().filter(([, c]) => c.due <= now).sort((a, b) => a[1].due - b[1].due).map(([k]) => k); },
     /** 正解を続けたときに、次に出すまでの日数。左の箱から右の箱へ移る */
     gaps: GAP,
-    missed: () => Object.entries(st.cards).filter(([, c]) => c.miss).sort((a, b) => b[1].at - a[1].at).map(([k]) => k),
-    next(now = Date.now()) { const t = Object.values(st.cards).map((c) => c.due).filter((d) => d > now); return t.length ? Math.min(...t) : null; },
+    missed() { return this.cards().filter(([, c]) => c.miss).sort((a, b) => b[1].at - a[1].at).map(([k]) => k); },
+    next(now = Date.now()) { const t = this.cards().map(([, c]) => c.due).filter((d) => d > now); return t.length ? Math.min(...t) : null; },
     done: () => M.flat.filter((l) => st.lessons[l.id]?.done).length,
     /** すべて消す。消した時刻は、残っているどの記録よりも後にする (時計が進んでいた間の記録も消えるように) */
-    reset() { const all = [st, ...Object.values(st.lessons), ...Object.values(st.cards)]; st = { ...blank(), reset: Math.max(Date.now(), st.reset || 0, ...all.map((x) => (x.at || 0) + 1)) }; save(); },
+    reset() { const all = [st, ...Object.values(st.lessons), ...Object.values(st.cards)]; st = { ...blank(), reset: Math.max(Date.now(), st.reset || 0, ...all.map((x) => (x.at || 0) + 1)) }; wipes.forEach((f) => f()); save(); },
+    /** すべて消したときに f を呼ぶ (ほかの端末やタブで消したと分かったときも)。記録とは別に覚えているものを、いっしょに忘れるために使う */
+    wiped(f) { wipes.add(f); },
+    /** このブラウザーに記録を残せるか。残せなければ、ページを閉じると消える */
+    held() { take(read()); return write(); },
     export: () => btoa(unescape(encodeURIComponent(JSON.stringify(st)))),
     import(text) { const s = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); if (!s || s.v !== 1) throw new Error("形式が違います"); const up = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, x]) => [k, { ...x, at: Math.max(x.at || 0, st.reset || 0), ...(x.from != null && { from: Math.max(x.from, st.reset || 0) }) }])); st = merge(st, { ...s, lessons: up(s.lessons), cards: up(s.cards), reset: 0 }); save(); },
     /** 保存場所とつながったときと、ほかの端末やタブの記録が届いたときに f を呼ぶ。signal で止める */
