@@ -94,16 +94,13 @@
 .l-window-line p b { display: flex; align-items: center; height: 100%; padding: 0 3px; font-weight: inherit; transition: opacity .25s; }
 .l-window-line p i { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border: 0 solid var(--shu); background: var(--hatch-shu), color-mix(in srgb, var(--shu-wash) 80%, var(--sheet)); opacity: 0; transition: width .45s var(--ease), opacity .2s; }
 .l-window-line[aria-selected="true"] p { border-bottom-color: var(--ai); background: var(--ai-wash); box-shadow: inset 0 0 0 1.8px var(--ai); border-radius: 4px; font-weight: 700; color: var(--ai); }
-.l-window-line[data-ok="false"] p { background: var(--hatch-ink) padding-box; }
-.l-window-line[data-ok="false"] p b { background: var(--sheet); color: var(--ink2); }
-.l-window-line[data-ok="false"][aria-selected="true"] p { background: var(--hatch-ink) padding-box, var(--ai-wash); }
-.l-window-line[data-cut="true"] { opacity: .5; }
-.l-window-line[data-cut="true"] p b { text-decoration: line-through; }
+.l-window-line[data-ok="false"]:not([aria-selected="true"]) p { color: var(--ink2); } /* 渡したのに、読み落とした行。字を薄くして、右の×で示す */
+.l-window-line[data-cut="true"] p { border-bottom-style: dashed; background: var(--hatch-ink) padding-box; color: var(--ink2); } /* 枠の外の、渡していない行。1節と同じ、鉛筆の斜線 */
+.l-window-line[data-cut="true"] p b { background: var(--sheet); text-decoration: line-through; text-decoration-color: var(--pencil2); }
 .l-window-mark { display: grid; place-items: center; }
 .l-window-mark .maru { width: 21px; height: 21px; }
 .l-window-mark small { font: 700 var(--fs-tick)/1 var(--mono); font-variant-numeric: tabular-nums; }
 .l-window-paper[data-view="bars"], .l-window-paper[data-lock="true"] { cursor: default; }
-.l-window-paper[data-view="bars"] .l-window-line p { background: none; }
 .l-window-paper[data-view="bars"] .l-window-line p b { opacity: 0; }
 .l-window-paper[data-view="bars"] .l-window-line p i { opacity: 1; border-width: 1.3px; }
 .l-window-paper[data-view="bars"] .l-window-line[data-hot="true"] p i { background: var(--shu); }
@@ -139,7 +136,6 @@
 .l-window-cell small { font: 600 var(--fs-tick)/1.25 var(--head); color: var(--ai); }
 .l-window-cell b { font: 600 var(--fs-tick)/1.25 var(--head); word-break: keep-all; }
 .l-window-cell[data-s="ok"], .l-window-cell[data-s="ng"] { border: 1.8px solid var(--shu); background: color-mix(in srgb, var(--shu-wash) 70%, var(--sheet)); animation: f-in .3s var(--ease); }
-.l-window-cell[data-s="ng"] { border-color: var(--pencil2); background: color-mix(in srgb, var(--pencil2) 16%, var(--sheet)); }
 .l-window-cell .maru { position: absolute; right: -8px; top: -11px; width: 22px; height: 22px; }
 .l-window-tiny i { display: grid; place-items: center; height: calc(17 * var(--m)); border: 1.2px dashed var(--pencil2); border-radius: 4px; font: 600 var(--fs-tick)/1 var(--head); font-style: normal; color: var(--ink2); }
 .l-window-tiny .l-window-mine { border: 1.8px solid var(--ai); background: var(--ai); color: var(--on-ai); }
@@ -306,7 +302,7 @@
         if (at >= 0) el.setAttribute("aria-activedescendant", "l-window-line-" + at); else el.removeAttribute("aria-activedescendant");
       },
       /** i 行目の丸つけ (ok: 読めた / 読み落とした / null は消す) */
-      mark(i, ok) { const x = rows[i]; x.el.dataset.ok = ok ?? ""; put(x.mark, ok == null ? null : M.maru(ok)); x.el.setAttribute("aria-label", `${i + 1}行目 ${facts[i].text}${ok == null ? "" : ok ? " 読めた" : " 読み落とした"}`); },
+      mark(i, ok) { const x = rows[i]; x.el.dataset.ok = ok ?? ""; put(x.mark, ok == null ? null : M.maru(ok)); x.el.setAttribute("aria-label", `${i + 1}行目 ${facts[i].text}${ok == null ? (x.el.dataset.cut === "true" ? " 渡していない" : "") : ok ? " 読めた" : " 読み落とした"}`); },
       /** i 行目の棒 (v: 読めた割合) */
       bar(i, v) { const x = rows[i]; x.bar.style.width = v * 100 + "%"; put(x.mark, h("small", fmt.pct(v, 0))); x.el.setAttribute("aria-label", `${i + 1}行目 読めた割合 ${fmt.pct(v, 0)}`); },
       /** 注目する行 (from 行目から to 行目の手前まで。棒を、べた塗りにする) */

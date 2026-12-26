@@ -1,5 +1,5 @@
 /* rag RAGで資料を使わせる (第2版)
-   1節 見に行った言葉へ伸びる線 / 2節 語句の一致の並びと、意味の近さの的 / 3節 64マスを積んだ列と、1問の中身 / 4節 資料から答えまで下りる、5本の赤い糸。
+   1節 見に行った言葉へ伸びる線 / 2節 語句の一致の並びと、意味の近さの的。最後に、3つの順位をつなぐ線 / 3節 64マスを積んだ列と、1問の中身 / 4節 資料から答えまで下りる、5本の赤い糸。
    どの節も、朱のべた塗り1つが「答えの書いてある文」。答えと、見た量 (注意の重み) は、豆LLMがその場で計算する。
    3節の列の数だけは、64問×10通り×2つの並べ方を先に解かせた値 (COUNTS の説明を参照)。 */
 (function (M) {
@@ -76,10 +76,7 @@
 .l-rag-hit.right > span { border-bottom: 2px solid var(--shu); font-weight: 700; }
 .l-rag-hit.drop { position: relative; z-index: 1; background: var(--sheet); }
 .l-rag-hit.blank > span { height: 20px; border: 1px dashed var(--pencil2); border-radius: 3px; }
-.l-rag-hit small { font: 400 var(--fs-tick)/1.4 var(--mono); color: var(--ink2); white-space: nowrap; letter-spacing: 0; }
-.wide .l-rag-hit, .l-rag-both .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px; min-height: 28px; font-size: var(--fs-note); letter-spacing: 0; }
-.l-rag-both .l-rag-hit { min-height: 25px; }
-.l-rag-both .l-rag-hit > span { text-overflow: ellipsis; }
+.wide .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px; min-height: 28px; font-size: var(--fs-note); letter-spacing: 0; }
 .l-rag-score { width: 58px; height: 11px; }
 .l-rag-score::before { content: ""; display: block; width: calc(var(--v) * 100%); height: 100%; border: 1.2px solid var(--pencil2); border-radius: 2px; background: var(--hatch-ink); }
 .l-rag-skip { height: 13px; padding-left: 5px; font: 700 var(--fs-tick)/13px var(--mono); color: var(--ink2); }
@@ -88,15 +85,32 @@
 .l-rag-aimed > span { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 4px; font: 600 var(--fs-tick)/1 var(--head); color: var(--ai); }
 .l-rag-aimed > span i { width: 13px; height: 13px; border: 2px solid var(--ai); border-radius: 50%; background: var(--ai-wash); }
 .l-rag-aim { display: block; width: 100%; height: auto; max-height: 172px; overflow: visible; }
-.l-rag-two.low .l-rag-aim { max-height: 104px; }
-@container stage (max-width: 345px) { .l-rag-two.low .l-rag-aim { max-height: 90px; } }
 .l-rag-aim .ring { fill: none; stroke: var(--line); stroke-width: 1; }
 .l-rag-aim .ask { fill: var(--ai-wash); stroke: var(--ai); stroke-width: 2; }
 .l-rag-aim .d { transition: transform .55s var(--ease); }
 .l-rag-aim .d circle { r: 2.3px; fill: var(--sheet); stroke: var(--pencil2); stroke-width: 1.2; transition: r .2s; }
 .l-rag-aim .d.top circle { r: 4.4px; fill: var(--pencil); stroke: var(--sheet); }
 .l-rag-aim .d.right circle { r: 5px; fill: var(--shu); stroke: var(--sheet); }
-.l-rag-both { padding-top: 6px; border-top: 1.6px solid var(--pencil); }
+/* 5枚目: 3つの順位。赤い札が、答えの文の順位。鉛筆の札は、答えの文を抜いて1位になった文 */
+.l-rag-race { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.l-rag-race .l-rag-hit { grid-template-columns: auto minmax(0, 1fr); gap: 7px; min-height: 30px; font-size: var(--fs-note); letter-spacing: 0; }
+.l-rag-race .l-rag-hit > i { padding: 1px 7px 2px; font-family: var(--head); }
+.l-rag-race .heads { position: relative; display: grid; grid-template-columns: 30.5% minmax(0, 1fr) 30.5%; justify-items: center; margin-bottom: -4px; }
+.l-rag-race .f-cap { font-size: var(--fs-tick); color: var(--ink); white-space: nowrap; }
+.l-rag-race .heads::before, .l-rag-race .heads::after { content: "＋"; position: absolute; left: 33.6%; transform: translateX(-50%); font: 700 var(--fs-tick)/1.4 var(--head); color: var(--ink2); }
+.l-rag-race .heads::after { content: "＝"; left: 67.4%; }
+.l-rag-race .heads, .l-rag-ranks { justify-self: center; width: 100%; max-width: 440px; }
+.l-rag-ranks { display: block; width: 100%; height: auto; overflow: visible; }
+.l-rag-ranks .b { fill: none; stroke: var(--pencil2); stroke-width: 2.4; stroke-linecap: round; opacity: .5; }
+.l-rag-ranks .l { fill: none; stroke: var(--shu); stroke-width: 3; stroke-linecap: round; }
+.l-rag-ranks rect { fill: var(--shu); }
+.l-rag-ranks text { font: 700 var(--fs-note) var(--mono); fill: var(--sheet); text-anchor: middle; }
+.l-rag-ranks .foe .l { stroke: var(--pencil); stroke-width: 2; }
+.l-rag-ranks .foe rect { fill: var(--sheet); stroke: var(--pencil); stroke-width: 1.6; }
+.l-rag-ranks .foe text { font: 600 var(--fs-note) var(--head); fill: var(--ink); }
+.l-rag-ranks .foe.new { animation: l-rag-fade .4s ease-in; }
+.l-rag-ranks.go .l { stroke-dasharray: 1; animation: l-rag-go .8s ease-in-out; } /* 左の札から、真ん中を通って、右の札へ */
+.l-rag-ranks.go .t:last-child { animation: l-rag-fade .3s .55s ease-in backwards; }
 .l-rag-ladders { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 15px 6px; align-items: center; }
 .l-rag-ladders .heads { margin-bottom: -8px; }
 .l-rag-ladders .heads { grid-column: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; }
@@ -105,7 +119,7 @@
 .l-rag-ladder .b { stroke: var(--pencil2); stroke-width: 2.4; stroke-linecap: round; opacity: .6; }
 .l-rag-ladder .r { fill: var(--shu); }
 .l-rag-ladder text { font: 700 var(--fs-note) var(--mono); fill: var(--sheet); text-anchor: middle; }
-.l-rag-ladder .l { fill: none; stroke: var(--shu); stroke-width: 1.8; stroke-dasharray: 4 3; }
+.l-rag-ladder .l { fill: none; stroke: var(--shu); stroke-width: 2.2; stroke-linecap: round; }
 /* 3節 64マスを積んだ列10本と、1問の中身 */
 .l-rag-cols { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .l-rag-cols.live { cursor: pointer; }
@@ -122,7 +136,8 @@
 .l-rag-cells rect { fill: var(--shu); stroke: var(--shu); stroke-width: .7; transition: fill .35s, stroke .35s; }
 .l-rag-cells rect.m { fill: var(--sheet); stroke: var(--pencil); }
 .l-rag-cells rect.l { fill: var(--sheet); stroke: var(--pencil2); opacity: .5; }
-.l-rag-cells path { fill: none; stroke: var(--pencil); stroke-width: 1.25; }
+.l-rag-cells path { fill: none; stroke: var(--pencil); stroke-width: 1.25; stroke-linecap: round; }
+.l-rag-cells path.out { stroke: var(--pencil2); stroke-width: .9; }
 .l-rag-cells .none { fill: none; stroke: var(--pencil2); stroke-width: .9; stroke-dasharray: 3 3; opacity: 1; }
 .l-rag-cells.new { animation: f-in .34s var(--ease) backwards; }
 .l-rag-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; margin-top: -4px; font: 600 var(--fs-tick)/1.5 var(--head); color: var(--ink2); }
@@ -206,15 +221,17 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
 .l-rag-grid { display: block; width: min(82px, (100vw - 142px) / 3); padding-top: 5px; }
 .l-rag-grid .l-rag-cells { width: 100%; }
 @media (max-width: 375px) { .l-rag-pack > span { font-size: var(--fs-tick); } }
-@container stage (min-width: 345px) { .l-rag-lanes { --k: 1.08; } }
-@container stage (min-width: 480px) { .l-rag-lanes { --k: 1.3; } .l-rag-tell { font-size: var(--fs-lead); } .l-rag-two .l-rag-hit { min-height: 29px; font-size: var(--fs-note); grid-template-columns: 20px minmax(0, 1fr); gap: 5px; } .l-rag-two.wide .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; } .l-rag-q button.f-tk { font-size: var(--fs-lead); } }
+@container stage (min-width: 345px) { .l-rag-lanes { --k: 1.08; } .l-rag-ladders { row-gap: 27px; } }
+@container stage (min-width: 480px) { .l-rag-lanes { --k: 1.3; } .l-rag-tell { font-size: var(--fs-lead); } .l-rag-two .l-rag-hit { min-height: 29px; font-size: var(--fs-note); grid-template-columns: 20px minmax(0, 1fr); gap: 5px; } .l-rag-two.wide .l-rag-hit { grid-template-columns: 24px minmax(0, 1fr) auto; } .l-rag-q button.f-tk { font-size: var(--fs-lead); }
+  .l-rag-race { gap: 13px; } .l-rag-race .l-rag-hit { font-size: var(--fs-body); } .l-rag-race .f-cap, .l-rag-race .heads::before, .l-rag-race .heads::after { font-size: var(--fs-note); }
+}
 @media (min-height: 700px) { @container stage (min-width: 480px) { /* パソコンの広い図では、絵も大きくする */
   .l-rag-air { height: 146px; } .l-rag-art { width: 100%; max-width: 166px; height: auto; } .l-rag-ways { row-gap: 12px; }
-  .l-rag-aim { max-height: 236px; } .l-rag-two.low .l-rag-aim { max-height: 176px; }
+  .l-rag-aim { max-height: 236px; }
   .l-rag-pages { height: 146px; } .l-rag-page { flex-basis: 30px; } .l-rag-page > i { height: calc(var(--v) * 108px); } .l-rag-page > svg { height: 29px; } .l-rag-one { gap: 10px 8px; padding-top: 12px; }
   .l-rag-lanes, .l-rag-cuts { --k: 1.45; }
 } }
-@media (prefers-reduced-motion: reduce) { .l-rag-aim .d, .l-rag-thread * { transition: none; } .l-rag-thread .line.go { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .l-rag-aim .d, .l-rag-thread * { transition: none; } .l-rag-thread .line.go, .l-rag-ranks .foe.new, .l-rag-ranks.go .l, .l-rag-ranks.go .t:last-child { animation: none; } }
 `);
 
   /* ------------------------------------------------ この章で使う計算 */
@@ -272,17 +289,18 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
 
   /* ------------------------------------------------ この章で使う小さな絵 */
 
-  /** 64マス。下から、正解 (べた塗り)・読み落とし (斜線)・入らなかった (空き)。cols: 横に並べる数。null を渡すと、まだ決まっていない枠 */
+  /** 64マス。下から、正解 (朱のべた塗り)・読み落とし (×)・入らなかった (鉛筆の斜線。3章の「渡していない行」と同じ印)。cols: 横に並べる数。null を渡すと、まだ決まっていない枠 */
+  const CROSS = (x, y) => `M${x + 1.7} ${y + 1.7}l4.6 4.6m0 -4.6l-4.6 4.6`, SLASH = (x, y) => `M${x + 1} ${y + 7}l6 -6`; // 1マス (8×8) の左上から
   const cells = (cols) => {
-    const C = 8, rows = 64 / cols, box = Array.from({ length: 64 }, (_, i) => s("rect", { x: (i % cols) * C + 0.7, y: (rows - 1 - Math.floor(i / cols)) * C + 0.7, width: C - 1.4, height: C - 1.4, rx: 1 })), slash = s("path"), none = s("rect.none", { x: 1, y: 1, width: cols * C - 2, height: rows * C - 2, rx: 2 });
-    const el = s("svg.l-rag-cells", { viewBox: `0 0 ${cols * C} ${rows * C}`, "aria-hidden": "true", focusable: "false" }, box, slash, none);
+    const C = 8, rows = 64 / cols, box = Array.from({ length: 64 }, (_, i) => s("rect", { x: (i % cols) * C + 0.7, y: (rows - 1 - Math.floor(i / cols)) * C + 0.7, width: C - 1.4, height: C - 1.4, rx: 1 })), cross = s("path"), slash = s("path.out"), none = s("rect.none", { x: 1, y: 1, width: cols * C - 2, height: rows * C - 2, rx: 2 });
+    const el = s("svg.l-rag-cells", { viewBox: `0 0 ${cols * C} ${rows * C}`, "aria-hidden": "true", focusable: "false" }, box, cross, slash, none);
     return { el, set(x) {
-      for (const e of [...box, slash]) e.style.display = x ? "" : "none";
+      for (const e of [...box, cross, slash]) e.style.display = x ? "" : "none";
       none.style.display = x ? "none" : "";
       if (!x) return;
-      const [ok, miss] = x;
+      const [ok, miss] = x, draw = (path, mark, from, to) => path.setAttribute("d", Array.from({ length: to - from }, (_, j) => mark(((from + j) % cols) * C, (rows - 1 - Math.floor((from + j) / cols)) * C)).join(""));
       box.forEach((e, i) => e.setAttribute("class", i < ok ? "o" : i < ok + miss ? "m" : "l"));
-      slash.setAttribute("d", Array.from({ length: miss }, (_, j) => { const i = ok + j, x0 = (i % cols) * C, y0 = (rows - 1 - Math.floor(i / cols)) * C; return `M${x0 + 1.4} ${y0 + 6.6}L${x0 + 6.6} ${y0 + 1.4}`; }).join(""));
+      draw(cross, CROSS, ok, ok + miss); draw(slash, SLASH, ok + miss, 64);
     } };
   };
   const page = () => s("svg", { viewBox: "0 0 19 20", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" }, s("path", { d: "M1.500 1h12l4 4v14h-16z" }));
@@ -318,6 +336,39 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         for (const x of hits.slice(0, 2).reverse()) el.append(dots[x.it.i]);
         el.append(dots[right.i]);
         el.setAttribute("aria-label", `的の図。真ん中の質問にいちばん近いのは「${hits[0].it.text}」。正しい文は${rankOf(hits, right)}番目に近い`);
+      },
+    };
+  };
+  /** 3つの順位の絵。左からキーワード検索・ベクトル検索・合わせた順位で、短い線の並びが、上から1〜9位の文 (この節で選べる質問では、どの札もここに収まる)。
+      me: 答えの文 (赤い札に、順位) / foe: 答えの文を抜いて1位になった文 (鉛筆の札に、名前)。いなければ描かない */
+  const ranks = () => {
+    const X = [53.5, 175.5, 297.5], W = 23, y = (r) => 12 + (r - 1) * 24, bars = s("path.b", { d: X.map((x) => Array.from({ length: 9 }, (_, i) => `M${x - W} ${y(i + 1)}h${W * 2}`).join("")).join("") });
+    const road = (cls) => { const line = s("path.l", { pathLength: 1 }), tags = X.map((x) => { const t = s("text", { x, y: 5.8 }); return { t, g: s("g.t", s("rect", { x: x - W, y: -11, width: W * 2, height: 22, rx: 3 }), t) }; }); return { el: s("g", { class: cls }, line, tags.map((a) => a.g)), line, tags, at: null }; };
+    const foe = road("foe"), me = road("me"), el = s("svg.l-rag-ranks", { viewBox: `0 0 351 ${y(9) + 12}`, role: "img" }, bars, foe.el, me.el);
+    /** 札と線を、順位 at (3つ。動いている途中は、間の値) の高さに置く */
+    const lay = (r, at) => {
+      r.at = at;
+      at.forEach((v, k) => { r.tags[k].g.setAttribute("transform", `translate(0 ${y(v).toFixed(1)})`); if (r === me) r.tags[k].t.textContent = Math.round(v) + "位"; });
+      const h = at.map((v) => y(v).toFixed(1));
+      r.line.setAttribute("d", `M${X[0]} ${h[0]}` + [1, 2].map((k) => { const a = X[k - 1] + W, b = X[k] - W; return `H${a}C${a + 32} ${h[k - 1]} ${b - 32} ${h[k]} ${b} ${h[k]}`; }).join("") + `H${X[2]}`); // 札の後ろを通る、1本の線
+    };
+    let turn = 0;
+    return {
+      el,
+      /** mine・its: 3つの順位 / name: 追い抜いた文の名前 / how: "go" 左から順に描く・"slide" 前の順位から動かす・"set" すぐ置く */
+      set({ mine, its, name, label }, how) {
+        const now = ++turn, slide = how === "slide" && me.at && !M.calm(), from = [me.at, foe.at];
+        foe.tags.forEach((a) => { a.t.textContent = name || ""; });
+        el.setAttribute("aria-label", label); el.classList.toggle("go", how === "go"); foe.el.style.display = its ? "" : "none"; foe.el.classList.toggle("new", !!(its && !foe.at && slide));
+        if (!its) foe.at = null; else if (!foe.at || !slide) lay(foe, its);
+        if (!slide) return lay(me, mine);
+        const t0 = performance.now(), tick = () => {
+          if (now !== turn || !el.isConnected) return;
+          const k = Math.min(1, (performance.now() - t0) / 380), e = 1 - (1 - k) ** 3, mix = (a, b) => b.map((v, i) => a[i] + (v - a[i]) * e);
+          lay(me, mix(from[0], mine)); if (its && from[1]) lay(foe, mix(from[1], its));
+          if (k < 1) requestAnimationFrame(tick);
+        };
+        tick();
       },
     };
   };
@@ -478,48 +529,55 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
       {
         id: "find",
         title: "必要な文を、2つの方法で探す",
-        figure: "キーワード検索の並びと、ベクトル検索の的",
+        figure: "キーワード検索の並びと、ベクトル検索の的と、2つを合わせた順位",
         cards: [
           { kind: "see", say: "72文から探します。キーワード検索は、質問と同じ語句の多い順に並べます。" },
           { kind: "guess", key: "place", say: "次は健太の仕事です。答えの書いてある赤い札は、上から何番目でしょう。", options: ["1番目", "2〜5番目", "6番目以下"] },
           { kind: "see", say: "右はベクトル検索です。意味の近い文ほど、真ん中の質問に近づきます。" },
           { kind: "touch", say: "名前と、聞くことを変えてください。右は、いつも正しいでしょうか。", goals: [{ id: "twin", t: "右で1位にならない質問を探す" }] },
           { kind: "touch", say: "2つの順位を合わせました。これで、いつも1位になるでしょうか。", goals: [{ id: "second", t: "合わせても1位でない質問を探す" }] },
-          { kind: "got", say: "キーワード検索とベクトル検索の<mark>両方を使い、上から何件か</mark>を渡します。", sub: "[[bm25|キーワード検索（BM25）]]は名前や型番に、[[vectorsearch|ベクトル検索]]は言いかえに強い方法です。", big: { as: "partly", t: "この検索は、語順を見ず、山本と本山を間違えます。実際のベクトル検索も、型番を見落とすことがあります。" }, work: "見つからないときは、資料に出てくる言葉や型番で、聞き直します。" },
+          { kind: "got", say: "名前や型番は[[bm25|キーワード検索]]、言いかえは[[vectorsearch|ベクトル検索]]が強いので、<mark>両方を使います</mark>。", big: { as: "partly", t: "この検索は、語順を見ず、山本と本山を間違えます。実際のベクトル検索も、型番を見落とすことがあります。" }, work: "見つからないときは、資料に出てくる言葉で聞き直します。" },
         ],
         async scene(ctx) {
           const st = ctx.state, V = M.village, list = book(), find = await searcher(list), WHO = ["健太", "花子", "太郎", "山本", "本山"], of = (who, attr) => list.find((x) => x.who === who && x.attr === attr);
           st.who ??= WHO[0]; st.attr ??= V.attrs[0];
-          const ask = h("div.l-rag-q"), left = h("div.l-rag-rows"), right = h("div.l-rag-rows"), both = h("div.l-rag-rows"), aim = target(list), wait = h("p.l-rag-card");
-          const paneR = h("section.l-rag-pane", F.cap("ベクトル検索"), h("div.l-rag-aimed", aim.el, h("span", h("i"), "質問")), right), two = h("div.l-rag-two", h("section.l-rag-pane", F.cap("キーワード検索"), left), paneR), paneB = h("section.l-rag-pane.l-rag-both", F.cap("2つを合わせた順位"), both);
-          const play = h("div.f-scene", ask, wait, two, paneB), sum = ladders(), el = F.scene("rag-find", play, sum);
+          const ask = h("div.l-rag-q"), left = h("div.l-rag-rows"), right = h("div.l-rag-rows"), aim = target(list), wait = h("p.l-rag-card"), chart = ranks(), truth = h("div.l-rag-hit.right");
+          const paneR = h("section.l-rag-pane", F.cap("ベクトル検索"), h("div.l-rag-aimed", aim.el, h("span", h("i"), "質問")), right), two = h("div.l-rag-two", h("section.l-rag-pane", F.cap("キーワード検索"), left), paneR);
+          const race = h("div.l-rag-race", truth, h("div.heads", F.cap("キーワード検索"), F.cap("ベクトル検索"), F.cap("合わせた順位")), chart.el);
+          const play = h("div.f-scene", ask, wait, two, race), sum = ladders(), el = F.scene("rag-find", play, sum);
 
           /** 並びの1行 */
           const row = (no, x, it, { q, fit, extra } = {}) => h("div.l-rag-hit", { class: x.it === it ? "right" : null, "data-id": x.it.i }, h("i", no), h("span", marked(x.it.text, q, fit)), extra);
-          /** 図の状態を作る。it: 正しい文 / wide: キーワード検索だけを、大きく見せる / hide: 並びを伏せる / live: 質問が押せる / fuse: 合わせた順位も出す */
-          const show = (it, { wide = false, hide = false, live = false, fuse = false } = {}) => {
-            const q = it.q, fit = two.clientWidth > 460 ? 14 : 11, W = find.words(q), N = find.near(q), B = find.both(q), w = rankOf(W, it), top = fuse ? 3 : 4; // top: 左の並びに出す、上からの件数
-            two.classList.toggle("wide", wide); two.classList.toggle("low", fuse); ask.classList.toggle("live", live); paneR.hidden = wide; paneB.hidden = !fuse; wait.hidden = !hide; wait.textContent = it.text;
+          /** 図の状態を作る。it: 答えの文 / wide: キーワード検索だけを、大きく見せる / hide: 並びを伏せる / live: 質問が押せる / fuse: 文の並びをやめて、3つの順位だけにする (値は、ranks の how) */
+          const show = (it, { wide = false, hide = false, live = false, fuse = "" } = {}) => {
+            const q = it.q, W = find.words(q), N = find.near(q), B = find.both(q), at = (x) => [W, N, B].map((hits) => rankOf(hits, x)), [w, n, b] = at(it), foe = b > 1 ? B[0].it : n > 1 ? N[0].it : null, r = { w, n, b, foe, first: N[0].it };
+            two.hidden = !!fuse; race.hidden = !fuse; two.classList.toggle("wide", wide); ask.classList.toggle("live", live); paneR.hidden = wide; wait.hidden = !hide; wait.textContent = it.text;
             if (!live || !ask.querySelector("button")) put(ask, live ? [["who", "名前"], ["attr", "聞くこと"]].map(([k, name]) => h("button.f-tk.press", { type: "button", "data-k": k, "data-name": name, onclick: () => turn(k) }, h("span"), swap())) : [h("small", "質問"), q]);
             if (live) ask.querySelectorAll("button").forEach((b, i) => { const t = i ? q.slice(it.who.length) : it.who; b.firstChild.textContent = t; b.setAttribute("aria-label", `${b.dataset.name}：${t}。押すと変わります`); });
+            if (fuse) {
+              put(truth, h("i", "答え"), h("span", marked(it.text, q)));
+              const say = (x) => { const [i, j, k] = at(x); return `キーワード検索で${i}位、ベクトル検索で${j}位、合わせると${k}位`; };
+              chart.set({ mine: [w, n, b], its: foe && at(foe), name: foe?.who, label: `順位の図。答えの文は、${say(it)}。${foe ? `${foe.who}の文は、${say(foe)}。` : ""}` }, fuse);
+              return r;
+            }
+            const fit = two.clientWidth > 460 ? 14 : 11, top = 4; // top: 左の並びに出す、上からの件数
             slide(left, () => put(left, hide ? Array.from({ length: 7 }, (_, i) => h("div.l-rag-hit.blank", h("i", i + 1), h("span"))) : wide ? W.slice(0, 7).map((x, i) => row(i + 1, x, it, { q, extra: h("b.l-rag-score", { style: { "--v": x.score / 28 } }) })) : [W.slice(0, w <= top + 1 ? top + 1 : top).map((x, i) => row(i + 1, x, it, { q, fit })), w > top + 1 && [h("div.l-rag-skip", "⋮"), row(w, W[w - 1], it, { q, fit })]]));
             aim.set(N, it);
             slide(right, () => put(right, N.slice(0, 2).map((x, i) => row(i + 1, x, it, { fit }))));
-            slide(both, () => put(both, B.slice(0, 3).map((x, i) => row(i + 1, x, it, { extra: h("small", `左${rankOf(W, x.it)} 右${rankOf(N, x.it)}`) }))));
-            return { w, n: rankOf(N, it), b: rankOf(B, it), first: N[0].it };
+            return r;
           };
           /** 質問の名前か、聞くことを、次に変える */
           const turn = (k) => {
             const all = k === "who" ? WHO : V.attrs;
             st[k] = all[(all.indexOf(st[k]) + 1) % all.length];
-            tell(show(of(st.who, st.attr), { live: true, fuse: ctx.at === 4 }));
+            tell(show(of(st.who, st.attr), { live: true, fuse: ctx.at === 4 && "slide" }));
           };
           /** いまの絵を、めあてと結果の文に写す。探しているあいだは、次の手も添える */
           const tell = (r) => {
             const next = (g) => (got("find." + g) ? "" : "ほかの名前でも、試してください。");
             if (ctx.at === 4) {
-              if (r.b > 1) ctx.done("second");
-              return ctx.result(`左は${r.w}位、右は${r.n}位。合わせると`, num(`${r.b}位`), r.b > 1 ? "です。1位とは限りません。" : "です。" + next("second"));
+              if (r.b > 1) { ctx.done("second"); return ctx.result("合わせると", num(`${r.b}位`), `です。1位は、どちらでも上のほうにいた、${r.foe.who}の文です。`); }
+              return ctx.result("合わせると", num("1位"), "です。", next("second") || (r.w > 1 ? `キーワード検索だけなら、${r.w}位でした。` : r.n > 1 ? `ベクトル検索だけなら、${r.n}位でした。` : "どちらの検索でも、1位でした。"));
             }
             if (r.n > 1) { ctx.done("twin"); return ctx.result("右の1位は、", h("b", r.first.who), "の文です。よく似た名前を、取り違えました。"); }
             ctx.result(...(r.w === 1 ? ["左も右も、正しい文が", num("1位"), "です。"] : [`左では${r.w}位でした。右は、言い方が違っても`, num("1位"), "です。"]), next("twin"));
@@ -527,12 +585,12 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           const SAY = () => { const it = of("健太", "job"), w = rankOf(find.words(it.q), it), same = marked(it.text, it.q)[0].filter((x) => x.nodeType).flatMap((x, i) => [i ? "と" : "", word(x.textContent)]); ctx.result(lead(ctx.guess("place"), w === 1 ? 0 : w < 6 ? 1 : 2, ["1番目ではなく、", "もっと下の、", "もっと上の、"]), num(`${w}番目`), "です。質問と同じ語句が、", ...same, "くらいしかありません。"); };
           return {
             el,
-            to(i) {
+            to(i, { from } = {}) {
               play.hidden = i === 5; sum.hidden = i !== 5;
               if (i === 0) show(of("花子", "job"), { wide: true });
               else if (i === 1) { const a = ctx.guess("place") != null; show(of("健太", "job"), { wide: true, hide: !a }); if (a) SAY(); }
               else if (i === 2) show(of("健太", "job"));
-              else if (i < 5) { const r = show(of(st.who, st.attr), { live: true, fuse: i === 4 }); if ((i === 3 ? r.n : r.b) > 1) tell(r); } // 前のカードで選んだ質問が、もう当てはまるとき
+              else if (i < 5) { const r = show(of(st.who, st.attr), { live: true, fuse: i === 4 && (from === 3 ? "go" : "set") }); if ((i === 3 ? r.n : r.b) > 1) tell(r); } // 前のカードで選んだ質問が、もう当てはまるとき
             },
             pick() { // 待っていた札が、並びの中の場所へ下りる
               const a = wait.getBoundingClientRect();
@@ -558,14 +616,14 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           { kind: "guess", key: "ten", say: "豆LLMの練習は、5件まででした。10件渡すと、正解は何問でしょう。", options: ["64問", "60問くらい", "40問くらい"] },
           { kind: "touch", say: "列を押すと、下の例の中身が変わります。棒の高さは、その文を見た量です。", goals: [{ id: "turn", t: "読み落としが始まる件数を探す" }, { id: "fall", t: "例の答えが×に変わる件数を探す" }] },
           { kind: "touch", say: "10件のまま、読み落としを減らします。文の並びを押すと、順番が逆になります。", goals: [{ id: "order", t: "10件のまま読み落としを1問に" }] },
-          { kind: "got", say: "渡す文は、少なすぎても多すぎても、正解が減ります。<mark>自分の資料で測って</mark>決めます。", sub: "渡した中に正しい文が入る割合が[[recall|再現率]]です。読み落としは、文を置く場所でも変わります。", big: { as: "partly", t: "豆LLMは、練習の2倍の長さで崩れました。2025年の報告では、大きなモデルも長いほど不安定でした。" }, work: "入りきって、あまり変わらない資料は、丸ごと渡します。多いか、よく変わるなら、絞ります。" },
+          { kind: "got", say: "渡す文は、少なすぎても多すぎても正解が減るので、<mark>測って決めます</mark>。", sub: "渡した中に正しい文が入る割合が[[recall|再現率]]です。", big: { as: "partly", t: "豆LLMは、練習の2倍の長さで崩れました。2025年の報告では、大きなモデルも長いほど不安定でした。" }, work: "答えの分かっている質問をいくつか用意し、正解を数えます。" },
         ],
         async scene(ctx) {
           const st = ctx.state, model = await ctx.model("sft"), list = book(), find = await searcher(list), ask = asker(model), it = list.find((x) => x.who === "幸子" && x.attr === "home"), hits = find.both(it.q).map((x) => x.it);
           let k = 3, order = "first", till = 3, live = false;
           const cols = COUNTS.first.map((_, i) => { const c = cells(4), n = h("span"); return { c, n, el: h("div.l-rag-col", h("b", n, h("small", "問")), c.el, h("span", i + 1, h("small", "件"))) }; });
           const chart = h("div.l-rag-cols", { role: "slider", "aria-label": "渡す件数", "aria-valuemin": 1, "aria-valuemax": 10 }, cols.map((c) => c.el));
-          const mini = (cls) => { const e = s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }, s("rect", { class: cls, x: 0.7, y: 0.7, width: 6.6, height: 6.6, rx: 1 }), cls === "m" && s("path", { d: "M1.400 6.600L6.600 1.400" })); e.classList.add("l-rag-cells"); return e; };
+          const mini = (cls) => { const e = s("svg", { viewBox: "0 0 8 8", "aria-hidden": "true" }, s("rect", { class: cls, x: 0.7, y: 0.7, width: 6.6, height: 6.6, rx: 1 }), cls !== "o" && s("path", { class: cls === "l" && "out", d: (cls === "m" ? CROSS : SLASH)(0, 0) })); e.classList.add("l-rag-cells"); return e; };
           const key = h("p.l-rag-key", h("span", mini("o"), "正解"), h("span", mini("m"), "読み落とし"), h("span", mini("l"), "入らなかった"));
           const spot = h("div"), said = h("div.l-rag-said"), one = h("div.l-rag-one", { role: "group" }, spot, h("div.l-rag-asking", h("small", "例の1問"), h("div.l-rag-asked", "幸子の家は？")), h("div.l-rag-then", F.box({ sub: "" }).el, F.arrow({ dir: "right", len: 18, tone: "shu", seed: "rag-one" }), said));
           spot.style.cssText = "min-width: 0; align-self: end";
@@ -650,7 +708,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             pick() { till = 10; paint(3); draw(true, false); SAY(); },
           };
         },
-        more: { title: "丸ごと渡すか、絞って渡すか", html: "<p>2024年に、Gemini 1.5 ProやGPT-4oなどを、9種類の課題で比べた研究があります。平均では、丸ごと渡すほうが成績がよく、費用は、絞るほうがずっと安くすみました。ただし、モデルと資料の長さによって、優劣が入れかわるという報告（2025年）もあります。</p><p>どちらがよいかは、答えの分かっている質問をいくつか用意し、正解を数えて決めます。文をどこに置くと読み落としにくいかも、モデルで違います。読み落としと、長さと費用の関係は、[[ch:window]]にあります。</p>" },
+        more: { title: "丸ごと渡すか、絞って渡すか", html: "<p>2024年に、Gemini 1.5 ProやGPT-4oなどを、9種類の課題で比べた研究があります。平均では、丸ごと渡すほうが成績がよく、費用は、絞るほうがずっと安くすみました。ただし、モデルと資料の長さによって、優劣が入れかわるという報告（2025年）もあります。</p><p>コンテキストウィンドウに入りきって、あまり変わらない資料は、丸ごと渡します。多いか、よく変わるなら、絞ります。文をどこに置くと読み落としにくいかも、モデルで違います。読み落としと、長さと費用の関係は、[[ch:window]]にあります。</p>" },
       },
       /* ---------------------------------------------------------------- 4節 */
       {
@@ -763,9 +821,9 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         { t: "質問の文を、長くていねいに書く", why: "番号の小さな違いは、意味の近さに出にくいままです。よく似た番号が、上に残ります。" },
         { t: "渡す件数を、できるだけ増やす", why: "よく似た番号の文書も、いっしょに増えます。渡す文が多いと、読み落としや費用も増えやすくなります。" },
       ] },
-      { id: "near", type: "tap", layout: "row", q: "質問に合う文を、質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、斜線は読み落とし、空きは正しい文が入らなかった質問です。1つ押してください。", parts: [
-        { name: "左（正解37問、入らなかった27問）", fig: () => grid(COUNTS.first[0]), why: "空きのマスは、正しい文が渡っていない質問です。順番を変えても、ない文は読めません。渡す件数か、探し方を変えます。" },
-        { name: "真ん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `斜線のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
+      { id: "near", type: "tap", layout: "row", q: "質問に合う文を、質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、×は読み落とし、斜線は正しい文が入らなかった質問です。1つ押してください。", parts: [
+        { name: "左（正解37問、入らなかった27問）", fig: () => grid(COUNTS.first[0]), why: "斜線のマスは、正しい文が渡っていない質問です。順番を変えても、ない文は読めません。渡す件数か、探し方を変えます。" },
+        { name: "真ん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `×のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
         { name: "右（正解55問、入らなかった9問）", fig: () => grid(COUNTS.first[1]), why: "残りの9問は、正しい文が渡っていない質問です。順番を変えるよりも、渡す件数を増やすほうが効きます。" },
       ] },
     ],
@@ -804,7 +862,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
 
   /** 2節のまとめの図: 正しい文の順位の動き。左から、キーワード検索・ベクトル検索・合わせた順位 */
   function ladders() {
-    const art = (at) => { const X = [44, 132, 220], y = (r) => 10 + (r - 1) * 6.4; return s("svg.l-rag-ladder", { viewBox: "0 0 264 59", "aria-hidden": "true", focusable: "false" }, X.map((x, k) => [Array.from({ length: 7 }, (_, i) => s("line.b", { x1: x - 21, x2: x + 21, y1: y(i + 1), y2: y(i + 1) })), s("rect.r", { x: x - 22, y: y(at[k]) - 9.5, width: 44, height: 19, rx: 3 }), s("text", { x, y: y(at[k]) + 5.8 }, at[k] + "位")]), [0, 1].map((k) => s("path.l", { d: `M${X[k] + 27} ${y(at[k])}L${X[k + 1] - 27} ${y(at[k + 1])}` }))); };
+    const art = (at) => { const X = [44, 132, 220], y = (r) => 10 + (r - 1) * 6.4; return s("svg.l-rag-ladder", { viewBox: "0 0 264 59", "aria-hidden": "true", focusable: "false" }, X.map((x, k) => [Array.from({ length: 7 }, (_, i) => s("line.b", { x1: x - 21, x2: x + 21, y1: y(i + 1), y2: y(i + 1) })), s("rect.r", { x: x - 22, y: y(at[k]) - 9.5, width: 44, height: 19, rx: 3 }), s("text", { x, y: y(at[k]) + 5.8 }, at[k] + "位")]), [0, 1].map((k) => { const a = X[k] + 22, b = X[k + 1] - 22, p = y(at[k]), q = y(at[k + 1]); return s("path.l", { d: `M${a} ${p}C${a + 18} ${p} ${b - 18} ${q} ${b} ${q}` }); })); };
     return h("div.l-rag-ladders", { role: "img", "aria-label": "正しい文の順位の図。言い方が違うときは、キーワード検索で7位、ベクトル検索で1位、合わせると1位。名前が似ているときは、キーワード検索で1位、ベクトル検索で2位、合わせると1位" },
       h("div.heads", F.cap("キーワード"), F.cap("ベクトル"), F.cap("合わせる")), h("span.f-cap", "言い方が", h("br"), "違う"), art([7, 1, 1]), h("span.f-cap", "名前が", h("br"), "似ている"), art([1, 2, 1]));
   }
