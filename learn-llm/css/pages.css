@@ -193,6 +193,7 @@ a.road-line:hover > b { color: var(--ai); }
 .option.right { border: 2.6px solid var(--shu); padding: 9px 11px; color: var(--ink); }
 .option.picked { color: var(--ink); }
 .option.picked:not(.right) { border-color: var(--pencil); }
+.question.brief .option:not(.right, .picked) { display: none; }
 .option-tags { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: 2px; }
 .option-tag { padding: 0 7px; border: 1.3px solid var(--pencil); border-radius: var(--wob-s); background: var(--sheet); font: 600 var(--fs-tick)/1.5 var(--head); white-space: nowrap; }
 .option-tag.right { border-color: var(--shu); background: var(--shu); color: var(--on-ai); }
@@ -203,9 +204,9 @@ a.road-line:hover > b { color: var(--ai); }
 /* 図の中を押して答える */
 .q-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 12px; border: 1.6px solid var(--pencil); border-radius: 3px; background-color: var(--sheet); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: var(--sq) var(--sq); }
 .q-parts:not(.flow, .col, .bars) { justify-content: center; }
-.q-parts.flow, .q-parts.col, .q-parts.bars { flex-direction: column; align-items: stretch; }
+.q-parts.flow, .q-parts.col, .q-parts.bars { display: grid; grid-template-columns: minmax(0, 1fr); } /* 縦に積む形は、flex にすると、広げた絵の高さに枠が追いつかない */
 .q-parts.flow { gap: 3px; padding-block: 12px; }
-.q-parts.flow .f-arrow { align-self: center; }
+.q-parts.flow .f-arrow { justify-self: center; }
 .q-part { position: relative; display: grid; gap: 4px; justify-items: center; align-content: center; min-width: 44px; min-height: 48px; padding: 7px 10px; border: 1.8px dashed var(--ai); border-radius: var(--wob-s); background: color-mix(in srgb, var(--sheet) 86%, transparent); color: var(--ink); font: inherit; }
 .q-parts.bars .q-part { display: grid; grid-template-columns: 4.2em minmax(40px, 1fr) 4.4em; align-items: center; justify-items: stretch; gap: 8px; }
 .q-parts.bars .f-tk { justify-self: start; }
@@ -288,7 +289,8 @@ a.road-line:hover > b { color: var(--ai); }
 @media (min-width: 700px) {
   .exam { padding-top: 20px; }
   .question.settled .q-foot { margin: 0; padding: 14px 18px 16px; border: 1.6px solid var(--pencil); border-radius: var(--wob); bottom: 12px; }
-  .q-foot > .btn { justify-self: end; min-width: 13em; }
+  .q-foot > .btn { position: absolute; right: 18px; top: 12px; min-width: 13em; } /* 印と同じ段に置いて、帯を低くする */
+  .verdict-head { min-height: 50px; padding-right: 16em; }
 }
 @media (max-height: 480px) { .question.settled .q-foot, .deck-top { position: static; } }
 
