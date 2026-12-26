@@ -371,7 +371,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .card-result b { font-weight: 700; color: var(--shu-ink); }
 .card-result i { font-style: normal; font-weight: 700; color: var(--ai); }
 .card-result small { font-size: var(--fs-tick); color: var(--ink2); }
-/* 分かる: 要点 + 大きなモデルでは + 仕事では + もう一歩 */
+/* 分かる: 要点 + 仕事では + 大きなモデルでは (札だけ。押すと理由が開く) + もう一歩 (押すと紙が開く)。押せる2つは、破線で区切った行にして下に並べる */
 .card-got { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); word-break: auto-phrase; }
 .got-row { display: grid; gap: 1px; font-size: var(--fs-note); line-height: 1.66; }
 .got-row > b { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font: 600 var(--fs-tick)/1.6 var(--head); color: var(--ink2); }
@@ -381,7 +381,15 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 .got-tag.same i { background: var(--pencil); }
 .got-tag.partly i { background: var(--hatch-ink); }
 .got-tag.mame i { border-style: dashed; }
-.card-more { justify-self: start; display: inline-flex; align-items: center; gap: .4em; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--ai); font-size: var(--fs-note); line-height: 1.4; text-align: left; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.got-fold, .card-more { border: 0; border-top: 1.4px dashed var(--line); }
+.got-fold + .card-more { margin-top: -7px; }
+.got-fold summary, .card-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; position: relative; width: 100%; min-height: 46px; padding: 5px 26px 5px 0; background: none; color: var(--ai); font: 400 var(--fs-note)/1.45 var(--text); text-align: left; text-underline-offset: 4px; list-style: none; cursor: pointer; }
+.got-fold summary::-webkit-details-marker { display: none; }
+.got-fold summary::after, .card-more::after { content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px; border: solid var(--ai); border-width: 0 2.2px 2.2px 0; transform: translateY(-70%) rotate(45deg); }
+.got-fold[open] summary::after { transform: translateY(-20%) rotate(225deg); }
+.card-more::after { transform: translateY(-50%) rotate(-45deg); }
+.got-fold summary:hover, .card-more:hover { text-decoration: underline; }
+.got-fold > p { margin-top: -2px; padding-bottom: 10px; font-size: var(--fs-note); line-height: 1.66; }
 .card-in { animation: card-in .26s var(--ease); }
 @keyframes card-in { from { opacity: 0; transform: translateX(var(--from, 16px)); } }
 
@@ -429,9 +437,9 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
   .deck-map { font-size: 0; gap: 0; padding: 0 12px; }
   /* 左に舞台、右にカード。舞台の大きさは変えず、図はその中で形を変える */
   .deck-main { grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); grid-template-rows: auto; grid-template-areas: "stage side"; gap: 0 16px; align-items: start; width: 100%; max-width: 1080px; margin: 0 auto; padding: 14px 16px 20px; }
-  .deck-stage { padding: 0; min-height: min(calc(100dvh - 96px), 560px); }
-  .deck[data-kind="got"] .deck-stage { min-height: 0; } /* まとめの図は小さいので、紙も図の大きさに合わせる */
-  .stage-sheet { padding: 22px 16px 20px; }
+  .deck-stage { padding: 0; min-height: calc(var(--card-h, 250px) + var(--acts-h, 80px)); } /* 紙は図の高さに合わせる。図が低いときは、下の線を横のカードとそろえ、図を真ん中に置く */
+  .deck[data-kind="got"] .deck-stage { min-height: 0; } /* まとめの図は小さいので、いつも図の高さに合わせる */
+  .stage-sheet { align-content: center; padding: 22px 16px 20px; }
   /* カードとボタンは、同じ縦の列に重ねて置き、いっしょに貼り付く。ボタンは、カードの高さだけ下へずらす。カードが長くて入りきらないときは、画面の下で止める (--end は .deck-main の下の余白と同じ) */
   .deck-card { grid-area: side; margin-bottom: var(--acts-h, 80px); position: sticky; top: 72px; min-height: 250px; padding: 18px 18px 12px; border: 1.6px solid var(--pencil); border-bottom: 0; border-radius: 9px 5px 0 0 / 5px 10px 0 0; box-shadow: none; }
   .deck-nav { --end: 20px; grid-area: side; position: sticky; top: 72px; bottom: auto; transform: translateY(min(var(--card-h, 250px), calc(100dvh - 72px - var(--acts-h, 80px) - var(--end)))); padding: 10px 18px 18px; border: 1.6px solid var(--pencil); border-top: 0; border-radius: 0 0 10px 4px / 0 0 4px 9px; }
@@ -454,7 +462,7 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 @media (min-width: 1100px) {
   .deck-top { grid-template-columns: 44px minmax(0, 1fr) auto; padding-inline: 26px; }
   .deck-steps, .deck-map { display: none; }
-  .deck-main { grid-template-columns: 216px minmax(0, 1fr) 384px; grid-template-areas: "rail stage side"; gap: 0 26px; max-width: 1380px; padding: 16px 30px 28px; }
+  .deck-main { grid-template-columns: 216px minmax(0, 1fr) 384px; grid-template-areas: "rail stage side"; gap: 0 26px; max-width: 1380px; padding: clamp(16px, calc((100dvh - 752px) / 3), 88px) 30px 28px; } /* 縦に長い画面では、少し下げて、下だけが空かないようにする */
   .stage-sheet { padding: 28px 28px 26px; }
   .deck-card { min-height: 300px; padding: 22px 22px 14px; }
   .deck-nav { --end: 28px; padding: 12px 22px 22px; }
@@ -481,7 +489,6 @@ button.f-win-name:hover { background: color-mix(in srgb, var(--ai) 86%, var(--in
 }
 /* 高さのないノートパソコンの画面では、左の目次を画面に収め、入りきらない分は目次の中で送る */
 @media (min-width: 1100px) and (max-height: 779px) {
-  .deck-stage { min-height: min(calc(100dvh - 106px), 560px); }
   .deck-rail { gap: 9px; max-height: calc(100dvh - 104px); margin-inline: -10px; padding: 4px 10px 6px; overflow-y: auto; scrollbar-width: thin; }
 }
 .deck-keys { display: flex; flex-wrap: wrap; gap: 4px 5px; }

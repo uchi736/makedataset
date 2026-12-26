@@ -561,7 +561,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
           const tell = () => {
             const w = look(who, k), top = M.argmax(w), name = h("i", `「${ASK[k][0]}」`);
             if (w[top] >= 0.5) ctx.result(name, "に合う見出しは、1段だけです。", b(top, w), "受け取ります。");
-            else ctx.result(name, "は、どの段も少しずつです。いちばん開いた段でも", h("b", fmt.pct(w[top])), "。中身は混ざって届きます。");
+            else ctx.result(name, "は、どの段も少しずつ。最大でも", h("b", fmt.pct(w[top])), "で、中身は混ざります。");
           };
           const mark = () => { const w = look(who, k), top = M.argmax(w); if (top === SEA && w[top] >= 0.5) ctx.done("sea"); if (w[top] < 0.5) ctx.done("few"); };
           const ask = async (n) => {

@@ -223,19 +223,19 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
 .l-care-ev.sum svg.l-care-chair { margin: 0; }
 .l-care-none { justify-self: center; font: 600 var(--fs-lead)/1 var(--head); color: var(--ink2); }
 /* 4枚目: AIの案、決める人、本人 */
-.l-care-judge { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr) 30px minmax(0, 1fr); align-items: start; gap: 0 2px; padding-top: 14px; }
-.l-care-judge > .f-arrow { margin-top: 42px; }
+.l-care-judge { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1fr); align-content: center; align-items: start; min-height: 300px; }
+.l-care-judge > .f-arrow { margin-top: 56px; }
 .l-care-node { display: grid; justify-items: center; gap: 7px; font: 600 var(--fs-note)/1.3 var(--head); white-space: nowrap; }
-.l-care-node > svg, .l-care-node > b, .l-care-plan { width: 88px; height: 106px; }
+.l-care-node > svg, .l-care-node > b, .l-care-plan { width: 100px; height: 126px; }
 .l-care-node > b { display: grid; place-items: center; border: 2px dashed var(--pencil2); border-radius: var(--wob); font-size: var(--fs-lead); color: var(--ink2); }
 .l-care-node > svg { padding: 6px 2px 0; fill: none; stroke: var(--pencil); stroke-width: 1.3; stroke-linecap: round; }
 .l-care-node.man { color: var(--ai); }
 .l-care-node.man > svg { stroke: var(--ai); }
 .l-care-node.man > svg.new { animation: f-in .32s var(--ease); }
-.l-care-plan { display: grid; align-content: center; justify-items: center; gap: 4px; background: var(--sheet); }
+.l-care-plan { display: grid; align-content: center; justify-items: center; gap: 6px; background: var(--sheet); font-size: var(--fs-body); }
 .l-care-plan .c { position: relative; display: inline-block; }
 .l-care-node .shu { color: var(--shu-ink); }
-.l-care-tell { grid-column: 3 / -1; justify-self: center; margin-top: 10px; padding: 2px 9px; border: 1.3px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ai); font: 600 var(--fs-tick)/1.5 var(--head); }
+.l-care-tell { grid-column: 3 / -1; justify-self: center; margin-top: 14px; padding: 3px 12px; border: 1.3px solid var(--ai); border-radius: var(--wob-s); background: var(--sheet); color: var(--ai); font: 600 var(--fs-note)/1.5 var(--head); }
 /* 確認テストの関所。上の余白は、丸つけの札 (上のふちに、2段まで重なる) の分 */
 .l-care-qgate { --gate: 88px; display: grid; justify-items: center; width: 100%; min-width: 0; padding-top: 14px; font: 600 var(--fs-tick)/1.35 var(--head); }
 .l-care-qgate .l-care-fact { margin-top: 6px; }
@@ -868,8 +868,8 @@ button.l-care-line.seen { border-color: var(--pencil2); border-style: dashed; }
             const no = h("span.c", "不採用"), one = done ? man() : h("b", "？");
             if (done) red(no, "cut", fresh);
             if (done && fresh) one.classList.add("new");
-            put(judge, h("div.l-care-node", M.ink(h("div.l-care-plan", h("span", "Bさんは"), no), { seed: "care-plan", k: 0.8 }), h("span.shu", "AIの案")), F.arrow({ dir: "right", len: 30, seed: "care-j1" }),
-              h("div.l-care-node", { class: done ? "man" : null }, one, h("span", done ? "人が決める" : "何が要る？")), F.arrow({ dir: "right", len: 30, seed: "care-j2" }), h("div.l-care-node", man(), h("span", "Bさん")), done && h("p.l-care-tell", "AIの使用も伝える"));
+            put(judge, h("div.l-care-node", M.ink(h("div.l-care-plan", h("span", "Bさんは"), no), { seed: "care-plan", k: 0.8 }), h("span.shu", "AIの案")), F.arrow({ dir: "right", len: 22, seed: "care-j1" }),
+              h("div.l-care-node", { class: done ? "man" : null }, one, h("span", done ? "人が決める" : "何が要る？")), F.arrow({ dir: "right", len: 22, seed: "care-j2" }), h("div.l-care-node", man(), h("span", "Bさん")), done && h("p.l-care-tell", "AIの使用も伝える"));
             el.setAttribute("aria-label", `AIの案「Bさんは不採用」が、Bさんに届くまで。あいだに${done ? "人が入って決め、AIを使ったことも伝える" : "要るものは、まだ決まっていない"}`);
           };
 

@@ -448,7 +448,7 @@
     const rub = s("g", { transform: "translate(318 212) rotate(-28)" }, s("rect", { class: "paper", x: -20, y: -10, width: 40, height: 20, rx: 3 }), s("rect", { class: "shade", x: -4, y: -10, width: 24, height: 20, rx: 2 }), one("", P.rect(-20, -10, 40, 20), P.line(-4, -10, -4, 10)));
     return M.sketch(351, 286, { label: `美咲は、市場のそばの家から引っこした。でも豆LLMは、「美咲の家は」の続きを「市場」${pc(p)}と答える` },
       one("", P.line(2, G + 1, 349, G + 1)), stall, word(46, G + 20, "市場", "small"), house(98, "old"), cart, word(222, G - 64, "美咲"), one("", P.through([[136, G - 74], [174, G - 101], [222, G - 108], [268, G - 101], [300, G - 78]]), P.head(303, G - 75, 0.68, 0.73, 10)), house(286),
-      s("rect", { class: "given", x: 3, y: 231, width: 104, height: 42, rx: 5 }), word(55, 258, "美咲の家は", "ai"), one("", P.line(110, 252, 128, 252), P.head(130, 252, 1, 0, 8)), M.stroke(P.rect(136, 231, 62, 42), "shu"), word(167, 257, "豆LLM", "small"), one("", P.line(201, 252, 217, 252), P.head(219, 252, 1, 0, 8)),
+      s("rect", { class: "given", x: 3, y: 231, width: 104, height: 42, rx: 5 }), word(55, 258, "美咲の家は", "ai"), one("", P.line(110, 252, 128, 252), P.head(130, 252, 1, 0, 8)), M.stroke(P.hatch(134, 230, 65, 44, 6.5), "thin soft"), s("rect", { class: "paper", x: 139, y: 235, width: 55, height: 34, rx: 4 }), M.stroke(P.rect(134, 230, 65, 44)), s("g.bean", { transform: "translate(157 236)" }, [...M.bean().childNodes]), word(166.5, 264, "豆LLM", "small"), one("", P.line(202, 252, 217, 252), P.head(219, 252, 1, 0, 8)),
       s("rect", { class: "said", x: 226, y: 229, width: 122, height: 46, rx: 5 }), s("rect", { class: "amount", x: 227.4, y: 230.4, width: 119 * p, height: 43.2, rx: 4 }), word(238, 259, "市場", "big", "start"), word(338, 258, pc(p), "num", "end"), rub);
   };
 

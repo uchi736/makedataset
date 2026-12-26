@@ -740,7 +740,7 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       const cells = WHEN.map(() => { const num = h("b"), fill = h("i.fill"); return { num, el: h("span.cell", fill, num) }; });
       return { cells, el: h(small ? "div.l-train-row" : "button.l-train-row", { type: small ? null : "button", onclick: onRow && (() => onRow(t)) }, h("span.who", `${fmt.int(a)}文`, h("i", { style: { "--w": a / 1000, "--m": a ? "2px" : "0" } })), cells.map((c) => c.el)) };
     });
-    const el = h("div.l-train-log", { class: small ? "small" : null }, top, h("div.l-train-rows", { role: "group", "aria-label": "教えた文の数ごとの、正解の数" }, !small && h("p.l-train-head", h("span", "教えた文"), h("b", `正解（${FULL}問中）`)), rows.map((r) => r.el)));
+    const el = h("div.l-train-log", { class: small ? "small" : null }, top, h("div.l-train-rows", { role: "group", "aria-label": "教えた文の数ごとの、正解の数" }, h("p.l-train-head", h("span", "教えた文"), h("b", `正解（${FULL}問中）`)), rows.map((r) => r.el)));
     return {
       el, rows: el.lastChild,
       /** 光らせる塔 (なければ -1) と、押せるかどうか */
