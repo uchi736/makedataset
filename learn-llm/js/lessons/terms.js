@@ -111,5 +111,5 @@
   interval: { t: "信頼区間", en: "confidence interval", as: ["誤差", "ぶれ"], d: "測った正答率に付く、ぶれの幅。問題の数が少ないほど広くなる。2つの幅が重なっているだけでは、差があるともないとも言えない。", l: "eval", see: ["benchmark"] },
   contamination: { t: "データの汚染", en: "contamination", as: ["問題のもれ"], d: "テストの問題が、学習データに混ざっていること。実力より高い点が出る。", l: "eval", see: ["benchmark", "overfit"] },
   judge: { t: "LLMによる採点", en: "LLM as a judge", as: ["審判", "自動評価"], d: "別のLLMに、答えの良し悪しを判定させる方法。速くて安いが、順番や長さなどに左右される癖がある。", l: "eval", see: ["benchmark"] },
-  deprecation: { t: "モデルの提供終了", en: "deprecation / retirement", as: ["廃止", "非推奨"], d: "提供元が、古いモデルを使えなくすること。予告が出たら新しいモデルへ移り、自分の問題集で測り直す。", l: "eval", see: ["benchmark"] },
+  deprecation: { t: "モデルの提供終了", en: "deprecation / retirement", as: ["廃止", "非推奨"], d: "提供元が、古いモデルを使えなくすること。予告が出たら、新しいモデルを自分の問題集で測ってから移る。", l: "eval", see: ["benchmark"] },
 };
