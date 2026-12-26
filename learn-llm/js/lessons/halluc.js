@@ -1,6 +1,6 @@
 /* ハルシネーション (第2版)
    主張: 文の調子も自信も、正しさの証拠にならない。確かめ方は、外れたときの損で決める。
-   豆LLMに出した同じ64問の答案を、節ごとに並べかえて見せる。1節: そのうちの8枚 / 2節: 教えた回数の順 / 3節: 自信の順 / 4節: 10回聞き直したときのそろい方。
+   豆LLMに出した同じ64問の答案を、節ごとに並べかえて見せる。1節: そのうちの8枚 / 2節: 学習データに出た回数の順 / 3節: 自信の順 / 4節: 10回聞き直したときのそろい方。
    数はすべて、その場で豆LLMが計算した本物の値。くじを引くのは4節だけで、種を固定してある (選び方は TEN の説明書き)。 */
 (function (M) {
   "use strict";
@@ -409,12 +409,12 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, st = ctx.state;
           if (!(await exam(model, ctx.signal))) return;
-          const strip = F.cells({ n: 64, cols: 16, gap: 4, max: 620, label: "64問の答案。左から、1,000回、100回、10回、0回教えた人たち" }), zoom = F.cells({ n: 32, cols: 8, gap: 4, max: 620, label: "10回教えた4人と、1回も教えていない4人の答案。マスを押すと、中の確率が出る", onPick: (i) => open(i) });
+          const strip = F.cells({ n: 64, cols: 16, gap: 4, max: 620, label: "64問の答案。左から、学習データに1,000回、100回、10回、0回出た人たち" }), zoom = F.cells({ n: 32, cols: 8, gap: 4, max: 620, label: "答えが学習データに10回出た4人と、1回も出ていない4人の答案。マスを押すと、中の確率が出る", onPick: (i) => open(i) });
           const col = (i) => book[(i % 16) * 4 + (i >> 4)], cell = (i) => book[((i % 8) + 8) * 4 + (i >> 3)]; // 縦の1列が、1人ぶんの4問
           const heads = (...list) => h("p.l-halluc-heads", { style: { "--n": list.length } }, list.map((t) => h("span", t)));
           const veil = h("div.l-halluc-veil", { "aria-hidden": "true" }, "？"), below = band(tok);
           below.el.classList.add("l-halluc-below");
-          const small = h("div.l-halluc-sheet", F.cap("教えた回数"), heads("1,000回", "100回", "10回", "0回"), h("div.l-halluc-cells", strip.el, veil)), large = h("div.l-halluc-sheet", heads("答えを10回教えた", "1回も教えていない"), zoom.el);
+          const small = h("div.l-halluc-sheet", F.cap("学習データに出た回数"), heads("1,000回", "100回", "10回", "0回"), h("div.l-halluc-cells", strip.el, veil)), large = h("div.l-halluc-sheet", heads("答えが10回出た", "1回も出ていない"), zoom.el);
           const pair = [band(tok), band(tok)], sum = h("div.l-halluc-two", pair.map((b) => b.el)), thin = book.filter((x) => !x.count).reduce((a, x) => (x.p < a.p ? x : a));
           pair[0].set(book[0]); pair[1].set(book.find((x) => !x.count && !x.ok && x.p > 0.9));
           const into = h("p.l-halluc-into", { "aria-hidden": "true" }, F.arrow({ len: 20, seed: "into" }), F.cap("マスの中の確率"));
@@ -448,10 +448,10 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           const open = (i) => {
             const x = cell(i), lot = Object.values(x.probs).filter((p) => p >= 0.05).length, sure = h("b", `自信${fmt.pct(x.p)}`);
             st.open = i; zoom.at(i); link(i % 8, 8); below.set(x);
-            if (!x.count && !x.ok && x.p > 0.9) { st.sure = true; ctx.done("sure"); return ctx.result(sure, `の間違い。${quote(x.said)}は、${owner(x)}の${SHORT[x.attr]}として${times(V.world.tierCount[V.world.tier[owner(x)]])}教えた言葉です。`); }
+            if (!x.count && !x.ok && x.p > 0.9) { st.sure = true; ctx.done("sure"); return ctx.result(sure, `の間違い。${quote(x.said)}は、${owner(x)}の${SHORT[x.attr]}として${times(V.world.tierCount[V.world.tier[owner(x)]])}出た言葉です。`); }
             if (x === thin) { st.thin = true; ctx.done("thin"); return ctx.result(`${lot}つに割れて、1位は`, h("b", `${x.said} ${fmt.pct(x.p)}`), "。丸ですが、教えていないので、まぐれです。"); }
-            if (x.count) return ctx.result(`${times(x.count)}教えた答えで、`, sure, "の正解です。", hint(x));
-            ctx.result(sure, x.ok ? "の、まぐれ当たりです。1回も教えていません。" : "の間違いです。", hint(x) || (x.ok ? "" : `正解の${quote(x.want)}は、1回も教えていません。`));
+            if (x.count) return ctx.result(`${times(x.count)}出た答えで、`, sure, "の正解です。", hint(x));
+            ctx.result(sure, x.ok ? "の、まぐれ当たりです。1回も出ていない答えです。" : "の間違いです。", hint(x) || (x.ok ? "" : `正解の${quote(x.want)}は、1回も出ていません。`));
           };
           return {
             el,
@@ -486,7 +486,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
           { kind: "touch", say: "間違えても0点です。合計がいちばん高くなる境目を、つまみで探してください。", goals: [{ id: "zero", t: "最高の合計点を見つける" }] },
           { kind: "guess", key: "one", say: "間違いをマイナス1点にします。合計が最高になる境目は、どこへ動くでしょう。", options: ["20%のまま", "50%", "90%"] },
           { kind: "touch", say: "間違いをマイナス3点にします。合計がいちばん高い境目を探してください。", goals: [{ id: "three", t: "新しい最高点を見つける" }] },
-          { kind: "got", say: "どこから「分かりません」と言わせるかは、<mark>間違えたときの損の大きさ</mark>で決めます。", big: { as: "same", t: "2025年の論文では、AIの試験10のうち9つは、「分かりません」も間違いと同じ0点。推測が得です。" }, work: "間違えると困る頼みには、「確かでなければ、分かりませんと答えて」と書き足します。" },
+          { kind: "got", say: "どこから「分かりません」と言わせるかは、<mark>間違えたときの損の大きさ</mark>で決めます。", big: { as: "same", t: "2025年の論文では、調べた試験10のうち9つは、「分かりません」も間違いと同じ0点。推測が得です。" }, work: "間違えると困る頼みには、「確かでなければ、分かりませんと答えて」と書き足します。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), st = ctx.state;
@@ -644,7 +644,7 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
             },
           };
         },
-        more: { title: "知識の締め切りと、話を合わせる傾向", html: `<p>Anthropicは、知識の締め切りをモデルごとに公表しています。2026年12月の時点で選べるモデルのうち、大きいものは2026年10月、小さいものは同年6月でした。</p><p>相手に話を合わせる傾向を、[[sycophancy|迎合]]と呼びます。2023年の研究では、正しく答えたClaude 1.3に「それは違うと思います」と言うと、98%の質問で、間違えたと認めました。</p><p>Anthropicの2026年の調査では、Claudeに身の回りのことを相談して言い返した会話の18%に、迎合が見られました。言い返さない会話では9%です。</p>` },
+        more: { title: "知識の締め切りと、話を合わせる傾向", html: `<p>Anthropicは、知識の締め切りをモデルごとに公表しています。2026年12月の時点で最新の4つのモデルは、2つが2026年10月、最上位を含む2つが同年6月でした。</p><p>相手に話を合わせる傾向を、[[sycophancy|迎合]]と呼びます。2023年の研究では、正しく答えたClaude 1.3に「それは違うと思います」と言うと、98%の質問で、間違えたと認めました。</p><p>Anthropicの2026年の調査では、Claudeに身の回りのことを相談して言い返した会話の18%に、迎合が見られました。言い返さない会話では9%です。</p>` },
       },
     ],
 
@@ -653,24 +653,23 @@ button.l-halluc-zone[aria-pressed="true"]:not(:disabled) { box-shadow: 0 0 0 1.6
         { name: "モデルA", fig: (fig) => { const t = part(fig); t.set([{ name: "モデルA", note: "", parts: [{ t: "正解 24%", v: 24 }, { t: "間違い 75%", v: 75, tone: "ink", hot: true }, { t: "無回答 1%", v: 1, tone: "ink" }] }], { max: 100 }); return t.el; }, why: "正解の差は2ポイントだけです。「分かりません」と言わずに、間違えて答えています。" },
         { name: "モデルB", fig: (fig) => { const t = part(fig); t.set([{ name: "モデルB", note: "", parts: [{ t: "正解 22%", v: 22 }, { t: "間違い 26%", v: 26, tone: "ink", hot: true }, { t: "無回答 52%", v: 52, tone: "ink" }] }], { max: 100 }); return t.el; }, ok: true, why: "正解はほぼ同じで、間違いは約3分の1です。答えなかった質問は、担当者へ回せます。" },
       ], why: "OpenAIが2025年に公表した、事実を問う試験SimpleQA（ウェブ検索なし）の結果です。Aはo4-mini、Bはgpt-5-thinking-miniです。" },
-      { id: "rare", type: "sort", q: "資料を渡さずに、LLMに聞きます。ハルシネーションが起きにくいものと、起きやすいものに分けてください。", bins: ["起きにくい", "起きやすい"], items: [
+      { id: "rare", type: "sort", q: "資料を渡さずに、LLMに聞きます。ハルシネーションの起きやすさで分けてください。", bins: ["起きにくい", "起きやすい"], items: [
         { t: "日本でいちばん高い山", bin: 0, why: "あちこちの文章に、何度も書かれている事実です。" },
         { t: "取引先の担当者の誕生日", bin: 1, why: "ほとんど書かれていません。それでも、もっともらしい日付が返ることがあります。" },
         { t: "1週間が何日か", bin: 0, why: "多くの文章に、くり返し出てきます。" },
-        { t: "町内の小さな店の定休日", bin: 1, why: "めったに書かれず、変わることもあります。店に確かめるのが早道です。" },
         { t: "自分の会社の出張費の上限", bin: 1, why: "社内の決まりは、学習データに入っていないのがふつうです。規程を渡して答えさせます。" },
       ] },
       { id: "cite", q: "報告書に、LLMが挙げた論文を引用します。題名も著者もそろっています。はじめにすることは、どれですか。", options: [
         { t: "論文を探して開き、内容が合っているかを見る", ok: true, why: "確かめる相手は、モデルの外にある実物です。実在するか、内容が合っているかの両方が分かります。" },
         { t: "「この論文は実在しますか」と同じモデルに尋ねる", why: "架空の判例を「実在する」と答えた例があります。答えるのは同じモデルです。" },
         { t: "10回聞き直し、毎回同じ題名が出れば載せる", why: "豆LLMでは、10回とも同じだった39問にも、間違いが2問ありました。そろっても、証拠にはなりません。" },
-        { t: "文章が自然で、書き方に迷いがなければ載せる", why: "文の調子は、正しさの証拠になりません。豆LLMの8枚では、同じ文が本当にも間違いにもなりました。" },
+        { t: "文章が自然で、書き方に迷いがなければ載せる", why: "文の調子は、正しさの証拠になりません。豆LLMでは、同じ文が本当にも間違いにもなりました。" },
       ] },
       { id: "line", type: "multi", q: "自信が90%より低い答えを、「分かりません」に替える仕組みを作りました。正しい説明を、すべて選んでください。", options: [
         { t: "間違いは減るが、正しく答えられる数も減る", ok: true, why: "知っていることでも、自信が低めなら答えなくなるからです。" },
         { t: "残った答えにも、間違いが混じることがある", ok: true, why: "豆LLMでは、自信が90%を超えた答えにも、間違いが2つありました。" },
         { t: "モデルが、自分の知らないことに気づくようになる", why: "モデルは変わっていません。まわりのプログラムが、自信の低い答えを差し替えています。" },
-        { t: "どんな仕事でも、90%がいちばん得な境目になる", why: "得な境目は、間違えたときの損で変わります。間違いが0点なら、全部に答えるのが得でした。" },
+        { t: "ほかの仕事に使っても、得な境目は90%である", why: "得な境目は、間違えたときの損で変わります。間違いが0点なら、全部に答えるのが得でした。" },
       ] },
     ],
 

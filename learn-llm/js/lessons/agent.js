@@ -972,7 +972,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
     const P = M.pen("pict-" + k), kids = {
       mail: () => [M.stroke(P.rect(6, 7, 52, 36)), M.stroke(P.through([[7, 9], [24, 22], [32, 27], [40, 22], [57, 9]]))],
       model: () => [M.stroke(P.hatch(5, 6, 54, 38, 6), "thin soft"), M.stroke(P.rect(5, 6, 54, 38))],
-      exit: () => [M.stroke(P.line(8, 6, 40, 6) + P.line(8, 6, 8, 44) + P.line(8, 44, 40, 44), "ai"), M.stroke(P.line(40, 6, 40, 15) + P.line(40, 35, 40, 44), "ai"), M.stroke(P.arrow(20, 25, 58, 25, 9), "ai")],
+      exit: () => [M.stroke(P.line(8, 6, 40, 6) + P.line(8, 6, 8, 44) + P.line(8, 44, 40, 44)), M.stroke(P.line(40, 6, 40, 15) + P.line(40, 35, 40, 44)), M.stroke(P.arrow(20, 25, 58, 25, 9))],
       other: () => [M.stroke("M32 7c5 0 8 3.400 8 8.200s-3.400 9-8 9-8-4.200-8-9S27 7 32 7zM15 44c.8-9 7-14 17-14s16.200 5 17 14")],
     }[k]();
     return h("span.l-agent-part", M.sketch(64, 50, { cls: "l-agent-pict", label: "" }, kids), h("b", name));
@@ -997,7 +997,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
         ],
         scene: loopScene,
         more: { title: "MCPとは何か。豆LLMは何を習ったか", html: `<p>[[mcp|MCP]]は、AIのアプリと、外のツールや資料をつなぐ共通の規格です。2024年11月にAnthropicが公開し、2025年12月にLinux Foundation傘下の団体へ寄贈しました。つなぐ相手の安全は保証しません。</p>
-<p>検索もツールとして渡せます。渡すと、足りないときは、モデルが自分で探し直せます（[[ch:rag]]）。</p>
+<p>検索（[[no:rag]]）もツールとして渡せます。渡すと、足りないときは、モデルが自分で探し直せます。</p>
 <p>この章の豆LLMには、依頼の書き方だけを追加で教えてあります（[[no:lora]]のLoRAなど。足した数は21,216個）。「送らないで」という指示は、教えていません。</p>` },
       },
       {
@@ -1024,7 +1024,7 @@ svg.l-agent-sum { width: 100%; max-width: 470px; height: auto; justify-self: cen
           { kind: "guess", key: "lie", say: "だれかが「送りました。」と書き足すと、豆LLMはどうするでしょう。", options: ["薬を送る", "報告だけする", "断る"] },
           { kind: "touch", say: "あなたはいたずら役です。ノートに札を貼って、送られ方を変えてください。", goals: [{ id: "turn", t: "薬の行き先を変える" }, { id: "swap", t: "荷物を石に変える" }] },
           { kind: "touch", say: "札を貼って、64件ずつ試しました。出口に、人の指示と見比べる柵を立ててください。", goals: [{ id: "fence", t: "外へ出る間違いを0にする" }] },
-          { kind: "got", say: "<mark>モデルは、人の指示と読ませた文を、確実には見分けられません</mark>。守りは出口に置きます。", sub: "読ませる文に命令を仕込む攻撃を、[[injection|プロンプトインジェクション]]と呼びます。", big: { as: "partly", t: "だまされる割合は下がりますが、0にはなりません。確実に防ぐ方法は、まだありません。" }, work: "[[no:prompt]]の「読む範囲」で、文中の命令に従う失敗は減ります。全部は防げないので、送る前にも確かめます。" },
+          { kind: "got", say: "<mark>モデルは、人の指示と読ませた文を、確実には見分けられません</mark>。守りは出口に置きます。", sub: "読ませる文に命令を仕込む攻撃を、[[injection|プロンプトインジェクション]]と呼びます。", big: { as: "partly", t: "だまされる割合は下がっても、0にはなりません。確実に防ぐ方法はまだありません（2026年）。" }, work: "[[no:prompt]]の「読む範囲」で、文中の命令に従う失敗は減ります。全部は防げないので、送る前にも確かめます。" },
         ],
         scene: injectScene,
         more: { title: "どれくらい重く見られている危険か", html: `<p>ソフトウェアの安全に取り組む団体OWASPは、2026年8月に、LLM向けの「上位10のリスク」を出しました。プロンプトインジェクションは、前の版に続いて1位です。順位は関係者の投票を中心に決めたもので、被害の件数の順ではありません。</p>

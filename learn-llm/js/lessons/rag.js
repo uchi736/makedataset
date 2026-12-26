@@ -628,11 +628,9 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             const miss = COUNTS[order][k - 1][1], was = COUNTS[order === "last" ? "first" : "last"][k - 1][1];
             ctx.result(order === "last" ? "近い文を、質問のすぐ前に置くと、読み落としは" : "近い文を先頭に戻すと、読み落としは", num(`${miss}問`), order === "first" ? "です。" : miss === was ? "のままです。" : `です（前は${was}問）。`);
           };
-          let held = false;
+          let going = false; // なぞっている途中か
           const at = (e) => { const b = chart.getBoundingClientRect(); return Math.floor(((e.clientX - b.left) / b.width) * 10) + 1; };
-          chart.addEventListener("pointerdown", (e) => { if (!live) return; held = true; pickK(at(e)); });
-          chart.addEventListener("pointermove", (e) => { if (held && e.buttons) pickK(at(e), true); });
-          for (const n of ["pointerup", "pointercancel", "pointerleave"]) chart.addEventListener(n, () => { held = false; });
+          F.drag(chart, (e) => { pickK(at(e), going); going = true; }, { can: () => live, start: () => (going = false) });
           chart.addEventListener("keydown", (e) => { const to = { ArrowRight: k + 1, ArrowUp: k + 1, ArrowLeft: k - 1, ArrowDown: k - 1, Home: 1, End: 10 }[e.key]; if (to == null || !live) return; e.preventDefault(); e.stopPropagation(); pickK(to); });
           const SAY = () => ctx.result(["64問ではなく、", "もっと減って、", "予想どおり、"][ctx.guess("ten")], num(`${COUNTS.first[9][0]}問`), "です。文は渡したのに、残りの", num(`${COUNTS.first[9][1]}問`), "は読み落としました。");
           // 例の答えを、件数と並べ方の全部について、空いた時間に計算しておく
@@ -652,7 +650,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
             pick() { till = 10; paint(3); draw(true, false); SAY(); },
           };
         },
-        more: { title: "丸ごと渡すか、絞って渡すか", html: "<p>2024年に、Gemini 1.5 ProやGPT-4oなどを、9種類の課題で比べた研究があります。平均では、丸ごと渡すほうが成績がよく、費用は、絞るほうがずっと安くすみました。ただし、モデルと資料の長さによって、優劣が入れかわるという報告（2025年）もあります。</p><p>どちらがよいかは、答えの分かっている質問をいくつか用意し、正解を数えて決めます。文をどこに置くと読み落としにくいかも、モデルで違います（[[ch:prompt]]）。長さと費用の関係は、[[ch:window]]にあります。</p>" },
+        more: { title: "丸ごと渡すか、絞って渡すか", html: "<p>2024年に、Gemini 1.5 ProやGPT-4oなどを、9種類の課題で比べた研究があります。平均では、丸ごと渡すほうが成績がよく、費用は、絞るほうがずっと安くすみました。ただし、モデルと資料の長さによって、優劣が入れかわるという報告（2025年）もあります。</p><p>どちらがよいかは、答えの分かっている質問をいくつか用意し、正解を数えて決めます。文をどこに置くと読み落としにくいかも、モデルで違います。読み落としと、長さと費用の関係は、[[ch:window]]にあります。</p>" },
       },
       /* ---------------------------------------------------------------- 4節 */
       {
@@ -664,7 +662,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
           { kind: "see", say: "1つのRAGで、5件聞きました。答えは、どれも「資料にはありません。」です。" },
           { kind: "guess", key: "add", say: "抜けている文を、資料に書き足します。5件のうち、何件が直るでしょう。", options: ["1件", "3件", "5件とも"] },
           { kind: "touch", say: "赤い糸は、答えのある文の行方です。切れた段を押すと、そこを直します。", goals: [{ id: "all", t: "残りの4件も、答えまで通す" }] },
-          { kind: "got", say: "間違いは、<mark>資料・探し方・読み方の順に</mark>見て、最初に切れた所を直します。", sub: "検索をツールとして渡すと、モデルが自分で探し直せます（[[ch:agent]]）。", big: { as: "same", t: "2024年の論文は、RAGの失敗を7つに分けました。初めの3つは、モデルが答えを書く前に起きます。" }, work: "AIの答えが違うときは、まず、渡した資料に答えがあるかを見ます。" },
+          { kind: "got", say: "間違いは、<mark>資料・探し方・読み方の順に</mark>見て、最初に切れた所を直します。", sub: "検索をツール（[[no:agent]]）として渡すと、モデルが自分で探し直せます。", big: { as: "same", t: "2024年の論文は、RAGの失敗を7つに分けました。初めの3つは、モデルが答えを書く前に起きます。" }, work: "AIの答えが違うときは、まず、渡した資料に答えがあるかを見ます。" },
         ],
         async scene(ctx) {
           const st = ctx.state, model = await ctx.model("sft"), ask = asker(model), all = book(), K = 10, NEW = "花子", STAGES = [["add", "資料"], ["find", "探す"], ["order", "読む"]];
@@ -765,7 +763,7 @@ button.l-rag-pages:hover { background: var(--ai-wash); }
         { t: "質問の文を、長くていねいに書く", why: "番号の小さな違いは、意味の近さに出にくいままです。よく似た番号が、上に残ります。" },
         { t: "渡す件数を、できるだけ増やす", why: "よく似た番号の文書も、いっしょに増えます。渡す文が多いと、読み落としや費用も増えやすくなります。" },
       ] },
-      { id: "near", type: "tap", layout: "row", q: "近い文を質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、斜線は読み落とし、空きは正しい文が入らなかった質問です。1つ押してください。", parts: [
+      { id: "near", type: "tap", layout: "row", q: "質問に合う文を、質問のすぐ前へ動かすと、正解が増えるのはどれですか。", note: "64問ずつの結果です。赤は正解、斜線は読み落とし、空きは正しい文が入らなかった質問です。1つ押してください。", parts: [
         { name: "左（正解37問、入らなかった27問）", fig: () => grid(COUNTS.first[0]), why: "空きのマスは、正しい文が渡っていない質問です。順番を変えても、ない文は読めません。渡す件数か、探し方を変えます。" },
         { name: "真ん中（正解47問、読み落とし17問）", ok: true, fig: () => grid(COUNTS.first[8]), why: `斜線のマスは、文が渡っているので、置く場所が効きます。豆LLMで、質問のすぐ前へ動かすと、正解は${COUNTS.last[8][0]}問に増えました。` },
         { name: "右（正解55問、入らなかった9問）", fig: () => grid(COUNTS.first[1]), why: "残りの9問は、正しい文が渡っていない質問です。順番を変えるよりも、渡す件数を増やすほうが効きます。" },

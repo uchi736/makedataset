@@ -84,7 +84,7 @@
         send && send.remove();
         settle(ok);
       };
-      body = [many && h("p.note", "当てはまるものをすべて選んでください（1つだけのこともあります）。"), h("div.options", btns), send];
+      body = [many && h("p.note", "当てはまるものは、1つとは限りません。"), h("div.options", btns), send];
     } else if (q.type === "order") {
       const items = shuffle(q.items.map((t, i) => ({ t, i })), r);
       if (items.every((x, i) => x.i === i)) items.reverse();
@@ -93,8 +93,10 @@
       const undo = ui.button("1つ戻す", () => { chosen.pop(); paint(); }, { kind: "ghost" }), send = ui.button("答え合わせ", () => {
         const ok = chosen.every((x, i) => x.i === i);
         undo.remove(); send.remove(); btns.forEach((b) => (b.disabled = true));
-        put(slots, chosen.map((x, i) => h("li", { class: x.i === i ? "right" : "wrong" }, x.t)));
-        settle(ok, ok ? null : h("div", h("p", "正しい順番"), h("ol.order-ans", q.items.map((t) => h("li", t)))));
+        // 間違えたら、上の一覧を正しい順番に並べ直し、ずれた行に「あなたは何番目」の札を付ける。帯には、わけだけを出す (帯の中で、わけが隠れないように)
+        put(slots, (ok ? chosen : items.slice().sort((a, b) => a.i - b.i)).map((x, i) => { const at = chosen.indexOf(x); return h("li", { class: ok ? "right" : "wrong" }, h("span", x.t, at !== i && h("span.option-tags", h("span.option-tag", `あなたは${at + 1}番目`)))); }));
+        if (!ok) slots.previousElementSibling.textContent = "正しい順番";
+        settle(ok, ok ? null : h("p.sr", "正しい順番は、" + q.items.map((t, i) => `${i + 1}、${t}`).join("。")));
       });
       const paint = () => {
         put(slots, chosen.map((x) => h("li", x.t)));

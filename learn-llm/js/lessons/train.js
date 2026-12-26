@@ -29,7 +29,6 @@
       a と b は、いちばん小さい値と大きい値の、横の位置 (box の幅を1とした所)。等間隔でないときは、near(横の位置) で値を決める。on(偽) で、触れなくする */
   const rail = (box, { label, min, max, step, value, a, b, near, say, onInput }) => {
     const input = h("input.l-train-rail", { type: "range", min, max, step, value, "aria-label": label });
-    let held = false;
     const set = (v) => { input.value = v; input.setAttribute("aria-valuetext", say(+input.value)); };
     const tell = () => { set(+input.value); onInput(+input.value); };
     const move = (e) => {
@@ -37,12 +36,10 @@
       if (Math.abs(v - +input.value) > step / 2) { input.value = v; tell(); }
     };
     input.addEventListener("input", tell);
-    box.addEventListener("pointerdown", (e) => { if (input.disabled || e.button) return; held = true; try { box.setPointerCapture(e.pointerId); } catch {} input.focus({ preventScroll: true }); move(e); });
-    box.addEventListener("pointermove", (e) => { if (held && !input.disabled) move(e); });
-    for (const k of ["pointerup", "pointercancel"]) box.addEventListener(k, () => (held = false));
+    const drag = M.fig.drag(box, move, { can: () => !input.disabled, start: () => input.focus({ preventScroll: true }) });
     box.append(input);
     set(value);
-    return { input, set, get value() { return +input.value; }, on(v) { input.disabled = !v; input.hidden = !v; box.classList.toggle("l-train-live", v); if (!v) held = false; } };
+    return { input, set, get value() { return +input.value; }, on(v) { input.disabled = !v; input.hidden = !v; box.classList.toggle("l-train-live", v); if (!v) drag.stop(); } };
   };
   /** 仕事の終わりを待つ。1秒を超えたときだけ、待つわけを結果の所に書く。途中で止まったら、偽を返す */
   const patient = async (ctx, job, ok, why) => { const t = setTimeout(() => { if (ok()) ctx.result(why); }, 1000); try { return !!(await job) && ok(); } finally { clearTimeout(t); } };
@@ -946,10 +943,10 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
         cards: [
           { kind: "see", say: "豆LLMの[[pretraining|事前学習]]の記録です。文章は約7万編、学習は6,000回。" },
           { kind: "touch", say: "塔を押すと、その回の豆LLMが、同じ書き出しで話を書きます。", goals: [{ id: "swap", t: "食い違う話を探す" }, { id: "fit", t: "つながる話を探す" }] },
-          { kind: "see", say: "人の仕事や好物を聞きました。左は、その答えが学習データに出てくる文の数です。" },
-          { kind: "guess", key: "rare", say: "600回から先、塔はほぼ縮みません。10文しか出てこない人の正解数は、どうなるでしょう。", options: ["増えない", "まだ増える", "減る"] },
+          { kind: "see", say: "人の仕事や好物を8択で聞きました。左は、答えが学習データに出る文の数です。" },
+          { kind: "guess", key: "rare", say: "600回から先、塔はほぼ縮みません。答えが10文だけの人の正解数は、どうなるでしょう。", options: ["増えない", "まだ増える", "減る"] },
           { kind: "touch", say: "左の文の数を押して、覚えた早さを比べてください。", goals: [{ id: "late", t: "遅い2つを探す" }, { id: "none", t: "覚えない1つを探す" }] },
-          { kind: "got", say: "<mark>めったに出ない事実は、後から覚えます</mark>。一度も出ない事実は、覚えません。", sub: "約52万文中、10文の人の話は計160文。塔には、ほぼ表れません。", big: { as: "partly", t: "2023年の研究でも、学習データに少ない知識ほど間違えがちでした。" }, work: "有名でない会社や人、社内のことは、資料を渡してから聞きます。" },
+          { kind: "got", say: "<mark>めったに出ない事実は、後から覚えます</mark>。一度も出ない事実は、覚えません。", sub: "約52万文中、10文の人の答えは計160文。塔には、ほぼ表れません。", big: { as: "partly", t: "2023年の研究でも、学習データに少ない知識ほど間違えがちでした。" }, work: "有名でない会社や人、社内のことは、資料を渡してから聞きます。" },
         ],
         scene: recordScene,
         more: { title: "本物の学習は、どれくらいの量か", html: "<p>豆LLMは約7万編をくり返し読み、のべ約4,900万トークンで学習しました。GPT-3（2020年）は3,000億トークン、Llama 3.1の最大のモデル（2024年）は約15.6兆トークンです。</p><p>中身も効きます。2021年に公開された実験では、15億パラメーターのモデルで、学習データから同じ文の重なりを除きました。すると、書き出しを与えずに書かせたときの丸写しが、約10分の1に減りました。</p>" },
@@ -959,14 +956,14 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
     quiz: [
       { id: "rest", type: "tap", layout: "row", q: "学習後の豆LLMが、話の続きを順に当てます。損失の塔が、いちばん高く残る札はどれですか。", parts: [
         { t: "ある日", why: "約1.7段です。話の始まりは「ある日」が多いので、人の名前を当てるよりは易しくなります。" },
+        { t: "、", name: "「、」", why: "ほぼ0段です。「ある日」の次は、「、」にほぼ決まっています。" },
         { t: "花子", ok: true, why: "約4.2段です。だれの話が始まるかは、ここまでの文では決まりません。" },
         { t: "は", why: "ほぼ0段です。人の名前の次は、「は」に決まっています。" },
-        { t: "山", why: "約2.7段です。行き先も決まりませんが、人の名前よりは候補が少なめです。" },
       ] },
-      { id: "cycle", type: "order", q: "学習の1回分を、起こる順に並べてください。", items: ["文を読み、次のトークンの確率を出す", "正解に付けた確率から、損失を測る", "重みごとに、損失の傾きを求める", "すべての重みを、少しだけ動かす"], why: "4つ目が終わると、直した重みで、1つ目に戻ります。" },
+      { id: "cycle", type: "order", q: "学習の1回分を、起こる順に並べてください。", items: ["文を読み、次のトークンの確率を出す", "正解に付けた確率から、損失を測る", "重みごとに、損失の傾きを求める", "すべての重みを、少しだけ動かす"], why: "傾きは、測った損失から求めるので、3つ目です。動かしたら、直した重みで1つ目に戻ります。" },
       { id: "client", q: "AIが、有名な会社は正しく説明し、小さな取引先は間違えました。合う説明はどれですか。", options: [
         { t: "小さな取引先のことは、学習データにほとんど出てこない", ok: true, why: "めったに出ない事実ほど、覚えるのが後になります。資料を渡してから聞くほうが確かです。" },
-        { t: "まだ聞いた回数が少ないので、AIが覚えていない", why: "聞くだけでは、重みは変わりません。重みが変わるのは、学習のときです。" },
+        { t: "質問した回数が少ないので、AIが覚えていない", why: "質問するだけでは、重みは変わりません。変わるのは、学習のときです。" },
         { t: "間違った文は損失が大きいので、学習から外れている", why: "自動では外れません。間違った文も、データに出てくるとおりに覚えます。" },
         { t: "文の形が整っているので、間違いではないはず", why: "文の形は、事実より先に身に付きます。整っていても、正しい証拠にはなりません。" },
       ] },
@@ -988,11 +985,11 @@ button.l-train-row.on:enabled .who i { background: var(--on-ai); }
       { t: "Hugging Face, Perplexity of fixed-length models", u: "https://huggingface.co/docs/transformers/perplexity" },
       { t: "Hoffmann ほか（2022）, Training Compute-Optimal Large Language Models（大きくしても残る損失）", u: "https://arxiv.org/abs/2203.15556" },
       { t: "Rumelhart, Hinton, Williams（1986）, Learning representations by back-propagating errors", u: "https://www.nature.com/articles/323533a0" },
-      { t: "Kingma & Ba, Adam: A Method for Stochastic Optimization", u: "https://arxiv.org/abs/1412.6980" },
+      { t: "Kingma & Ba（2014年公開）, Adam: A Method for Stochastic Optimization", u: "https://arxiv.org/abs/1412.6980" },
       { t: "Liu ほか（2021）, Probing Across Time: What Does RoBERTa Know and When?（身に付く順番。穴埋めで学ぶモデルでの実験）", u: "https://aclanthology.org/2021.findings-emnlp.71/" },
       { t: "Brown ほか（2020）, Language Models are Few-Shot Learners（GPT-3の学習量）", u: "https://arxiv.org/abs/2005.14165" },
       { t: "Meta（2024）, The Llama 3 Herd of Models（Llama 3.1の学習量）", u: "https://arxiv.org/abs/2407.21783" },
-      { t: "Lee ほか, Deduplicating Training Data Makes Language Models Better（重なりを除いた実験）", u: "https://arxiv.org/abs/2107.06499" },
+      { t: "Lee ほか（2021年公開）, Deduplicating Training Data Makes Language Models Better（重なりを除いた実験）", u: "https://arxiv.org/abs/2107.06499" },
       { t: "Kandpal ほか（2023）, Large Language Models Struggle to Learn Long-Tail Knowledge（まれな知識）", u: "https://proceedings.mlr.press/v202/kandpal23a.html" },
     ],
   });

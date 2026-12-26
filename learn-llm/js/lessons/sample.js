@@ -514,7 +514,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           { kind: "guess", key: "again", say: "4枚とも、もう一度書かせます。前とまったく同じ文になる紙は、あるでしょうか。", options: ["1枚だけ", "4枚とも", "1枚もない"] },
           { kind: "touch", say: "温度の札を、合う紙に付けてください。紙は、何度でも書き直せます。", goals: [{ id: "match", t: "札を4枚とも合わせる" }] },
           { kind: "touch", say: "札の下の輪は、1枚ずつ引いたくじです。黄土色のまれな語を押すと、引き直します。", goals: [{ id: "mend", t: "まれな語を無くす" }] },
-          { kind: "got", say: "温度0なら毎回同じ文です。上げると変わり、<mark>上げすぎると、まれな語で崩れます</mark>。", big: { as: "partly", t: "温度0でも、同じとは限りません。公開モデルの<span class='keep'>Qwen3-8B</span>は、1,000回で<span class='keep'>18通り</span>でした。" }, work: "案を広げたいときは「方向の違う案を<span class='keep'>5つ」</span>のように、頼み方で広げます。" },
+          { kind: "got", say: "温度0なら毎回同じ文です。上げると変わり、<mark>上げすぎると、まれな語で崩れます</mark>。", big: { as: "partly", t: "温度0でも、同じとは限りません。<span class='keep'>Qwen3-8B</span>は、1,000回で<span class='keep'>18通り</span>でした（2025年）。" }, work: "案を広げたいときは「方向の違う案を<span class='keep'>5つ」</span>のように、頼み方で広げます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, TEXT = "ある日、太郎は", ORDER = [1, 3, 0, 2]; // 紙の並び (左上から) と、書いたときの温度
@@ -713,7 +713,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
               after: (i, y) => ["決定", "担当", "期限"].map((t, c) => [T(t, SX + 34 + c * 67, y + 22), rule(14 + c * 67, 14 + c * 67 + [40, 26, 34][(c + i) % 3], y + 39), c > 0 && s("path", { class: "soft thin", d: `M${SX + c * 67} ${y + 6}V${y + 48}` })]),
               ok: "どれも「決定・担当・期限」の形になりました。表に、そのまま写せます。", ng: [null, "見本でも近づきます。項目を固定するなら、もっと確かな札があります。", "議事録は、毎回中身が違います。保存した答えは、使い回せません。", "何度聞いても、書き方は毎回ばらばらです。ほかの札を選んでください。"] },
             { name: "口ぶりがばらばら", ask: "お礼を書いて", tool: 1, before: word(["ありがとね", "お礼申し上げます", "助かりました"]), after: word(["ありがとうございます", "ありがとうございます", "ありがとうございます"]),
-              ok: "見本と同じ口ぶりに、そろいました。プロンプトに、例を2つか3つ付けます。", ng: ["項目の並びはそろいます。けれども、口ぶりはばらばらのままです。", null, "お礼の相手は、毎回違います。保存した文は、使い回せません。", "何度聞いても、口ぶりは毎回変わります。ほかの札を選んでください。"] },
+              ok: "見本と同じ口ぶりに、そろいました。プロンプトに、例を3〜5個付けます。", ng: ["項目の並びはそろいます。けれども、口ぶりはばらばらのままです。", null, "お礼の相手は、毎回違います。保存した文は、使い回せません。", "何度聞いても、口ぶりは毎回変わります。ほかの札を選んでください。"] },
             { name: "同じ書類で違う判定", ask: "この経費は対象？", tool: 2, before: word(["対象", "対象外", "対象"]), after: word(["対象", "対象", "対象"]),
               ok: "確かめた判定を保存し、同じ書類にはそれを返します。輪は、もう回しません。", ng: ["答え方の形はそろいます。判定は、まだ毎回くじで決まります。", "見本で近づきますが、必ず同じ判定になるとは限りません。", null, "割れ方は見えますが、判定は、まだ毎回変わります。"] },
             { name: "間違いに気づけない", ask: ASK, tool: 3, before: word([COLS[0], "", ""], SW - 48), after: (i, y) => word(G.three, SW - 48)(i, y),
@@ -806,7 +806,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
       ] },
       { id: "guard", type: "sort", q: "困りごとに合う手を、選んでください。", bins: ["形を決める", "例を見せる", "何度か聞く"], items: [
         { t: "週報を、いつも同じ3項目で受け取りたい", bin: 0, why: "項目の名前と並びを、プロンプトに書きます。" },
-        { t: "商品の紹介文を、店の書き方に合わせたい", bin: 1, why: "これまでの紹介文を、見本として2つか3つ見せます。" },
+        { t: "商品の紹介文を、店の書き方に合わせたい", bin: 1, why: "これまでの紹介文を、見本として3〜5個見せます。" },
         { t: "人名の答えが、あやしくないか知りたい", bin: 2, why: "新しい会話で3回聞きます。割れたら、資料で確かめます。" },
         { t: "領収書の中身を、毎回同じ表に写したい", bin: 0, why: "日付・店名・金額のように、列を決めて頼みます。" },
       ] },
@@ -821,7 +821,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
     sources: [
       { t: "Qwen3 Technical Report（2025。語彙は151,669個）", u: "https://arxiv.org/abs/2505.09388" },
       { t: "Hinton ほか（2015）, Distilling the Knowledge in a Neural Network（温度つきの確率の式）", u: "https://arxiv.org/abs/1503.02531" },
-      { t: "Holtzman ほか（2020）, The Curious Case of Neural Text Degeneration（top-p）", u: "https://arxiv.org/abs/1904.09751" },
+      { t: "Holtzman ほか（2019年公開）, The Curious Case of Neural Text Degeneration（top-p）", u: "https://arxiv.org/abs/1904.09751" },
       { t: "OpenAI, GPT-2 の公式コード（top-k）", u: "https://github.com/openai/gpt-2/blob/master/src/generate_unconditional_samples.py" },
       { t: "vLLM の公式コード（温度0は、いつも1位を選ぶ）", u: "https://github.com/vllm-project/vllm/blob/main/vllm/sampling_params.py" },
       { t: "vLLM の公式文書 Quickstart（作者のおすすめの値を、はじめの値に使う）", u: "https://github.com/vllm-project/vllm/blob/main/docs/getting_started/quickstart.md" },
