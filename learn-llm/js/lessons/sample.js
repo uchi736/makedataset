@@ -245,7 +245,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
   M.lesson("sample", {
     keywords: ["サンプリング", "温度", "ロジット"],
     goals: ["同じ質問で答えが変わる理由を説明できる", "温度を上げ下げしたとき、確率がどう変わるかを言える", "答えをそろえたいときに、困りごとに合う手を選べる"],
-    tomorrow: ["同じ質問でも答えは変わる、と見込んで使う。", "形をそろえたいときは、出力の形と例をプロンプトに書く。", "大事な質問は、新しい会話で3回聞き、割れた所から先に、元の資料で確かめる。"],
+    tomorrow: ["案を広げたいときは、「方向の違う案を5つ」のように頼む。", "形をそろえたいときは、出力の形と例をプロンプトに書く。", "大事な質問は、新しい会話で3回聞き、割れた所から先に、元の資料で確かめる。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -258,7 +258,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           { kind: "guess", key: "up", say: "[[temperature|温度]]という設定を、1から2へ上げます。輪は、どう変わるでしょう。", options: ["差が縮む", "差が開く", "1位が替わる"] },
           { kind: "touch", say: "温度計を動かし、輪を回してください。「ほか」は、1%未満の候補441個です。", goals: [{ id: "low", t: "魚を9割まで広げる" }, { id: "rare", t: "「ほか」の札を出す" }] },
           { kind: "touch", say: "右は「大きな」を足した文です。1つの温度計で、2つの輪を比べてください。", goals: [{ id: "high", t: "右の魚を9割より減らす" }] },
-          { kind: "got", say: "温度を上げると、確率の<mark>差が縮み、下げると1位に集まります</mark>。順番は同じです。", sub: "得点（[[logit|ロジット]]）を温度で割り、確率にします。", big: { as: "same", t: "候補が10万個を超えるモデルもありますが、計算のしかたは同じです。" }, work: "大事な質問は、3回聞いて比べます。" },
+          { kind: "got", say: "温度を上げると、確率の<mark>差が縮み、下げると1位に集まります</mark>。順番は同じです。", sub: "得点（[[logit|ロジット]]）を温度で割り、確率にします。", big: { as: "same", t: "候補が10万個を超えるモデルもありますが、計算のしかたは同じです。" }, work: "温度は、おもにプログラムから使うときの設定です。選べないモデルもあります。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, TEXT = "太郎は川へ行きました。川で太郎は", MORE = "大きな";
@@ -652,7 +652,7 @@ button.l-sample-paper:focus-visible { outline: 3px solid var(--ai); outline-offs
           { kind: "see", say: "豆LLMが知らない勇太の仕事を、20回聞きました。正解は、一度も出ません。" },
           { kind: "guess", key: "zero", say: "温度を0にして、また20回聞きます。答えは、どうなるでしょう。", options: ["正しくそろう", "間違いでそろう", "まだ割れる"] },
           { kind: "touch", say: "使い方で直せます。右の困りごとに合う札を、選んでください。", goals: [{ id: "guard", t: "困りごとを4つ片づける" }] },
-          { kind: "got", say: "<mark>そろっていることと、正しいことは別</mark>です。困りごとに合う手を選びます。", big: { as: "partly", t: "最新のClaudeでは、温度を選べません（2026年12月）。4つの手は使えます。" }, work: "数や名前は、答えがそろっていても、元の資料で確かめます。" },
+          { kind: "got", say: "<mark>そろっていることと、正しいことは別</mark>です。困りごとに合う手を選びます。", big: { as: "partly", t: "最新のClaudeでは、温度を選べません（2026年12月）。4つの手は使えます。" } },
         ],
         async scene(ctx) {
           const model = await ctx.model("sft"), tok = ctx.tok, V = M.village, WHO = "勇太", RIGHT = V.world.facts[WHO].job, ASK = "勇太の仕事は？";

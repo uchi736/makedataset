@@ -753,7 +753,7 @@
     const main = F.scene("lora-choose", lab, desk), sum = h("div.l-lora-fig"), el = h("div", main, sum);
     const said = () => {
       const v = four.get("01"), hit = (ctx.guess("only") === 0) === !v.fact, b = h("b", `「${v.t.replace(/。$/, "")}」`);
-      if (hit) ctx.result("予想どおり、", b, "です。差分が変えたのは、口調だけです。"); else ctx.result("仕事は直らず、", b, "です。差分を足しても、知識は増えません。");
+      if (hit) ctx.result("予想どおり、", b, "です。差分が変えたのは、口調だけです。"); else ctx.result("仕事は直らず、", b, "です。この差分が教えたのは、口調だけです。");
     };
     return {
       el,
@@ -873,7 +873,7 @@
 .l-lora-town .wall { fill: var(--sheet); stroke: none; }
 .l-lora-town .roof { fill: var(--wash); stroke: none; }
 .l-lora-town .board { fill: var(--sheet); stroke: var(--shu); stroke-width: 1.4; transition: fill .15s; }
-.l-lora-town .wrong .board { fill: var(--shu); }
+.l-lora-town .wrong .board { fill: var(--pencil); stroke: var(--pencil); } /* 間違いは、4章・6章と同じ、灰のべた塗り */
 .l-lora-town text.job { font-size: var(--fs-tick); fill: var(--shu-ink); }
 .l-lora-town text.job.tight { letter-spacing: -.05em; }
 .l-lora-town text.job.lead { font-size: var(--fs-lead); }
@@ -981,7 +981,7 @@
           { kind: "guess", key: "town", say: "「正男は大工」とだけ12回教えます。ほかの12軒はどうなるでしょう。", options: ["そのまま", "数軒が大工", "全部大工"] },
           { kind: "touch", say: "回数を戻して、正男だけが直る所を探してください。差分は、押すと外せます。", goals: [{ id: "stop", t: "正男だけが直る回数" }, { id: "off", t: "差分を外して戻す" }] },
           { kind: "guess", key: "review", say: "今度は毎回、12軒の問題も3問ずつ混ぜます。残る明かりは、どれくらいでしょう。", options: ["全部", "ほとんど", "半分くらい"] },
-          { kind: "got", say: "1つだけ教え込むと、ほかを忘れることがあります。<mark>[[forgetting|破滅的忘却]]</mark>と呼びます。", sub: '早めに止めるか、<span class="keep">復習を混ぜると、</span><span class="keep">忘れる量を</span><span class="keep">減らせます。</span>', big: { as: "partly", t: "重み10億〜70億個のモデルでも、忘れることが確かめられています（2023年）。" }, work: "ファインチューニングの前後で、教えていない問題も解かせて比べます。" },
+          { kind: "got", say: "1つだけ教え込むと、<mark>ほかを忘れる</mark>ことがあります。[[forgetting|破滅的忘却]]と呼びます。", sub: '早めに止めるか、<span class="keep">復習を混ぜると、</span><span class="keep">忘れる量を</span><span class="keep">減らせます。</span>', big: { as: "partly", t: "重み10億〜70億個のモデルでも、忘れることが確かめられています（2023年）。" }, work: "ファインチューニングの前後で、教えていない問題も解かせて比べます。" },
         ],
         more: { title: "大きなモデルで確かめた研究", html: "<p>重み約10億〜70億個のモデルに、5つの課題を順に教えた実験があります。すると、元からある知識や読み取りの力が落ちました。重み71億個のBLOOMZでは、知識の試験の点が33.1から25.6に下がりました。</p><p>モデルが知らない事実を教え、資料を見ずに答えさせた2024年の研究では、覚えるにつれて、事実と違うことを言う傾向が強まりました。早めに学習を止めると、害はほとんど見られませんでした。2023年には、悪意のないデータで学習させただけでも、安全のための振る舞いが弱まることがあると報告されました。</p>" },
         scene: forgetScene,
@@ -993,7 +993,7 @@
           { kind: "guess", key: "only", say: "口調の差分だけを足すと、豆LLMは何と答えるでしょう。", options: ["画家でござる", "大工でござる"] },
           { kind: "touch", say: "資料と差分を押して、右上の答えを出し、4つの部屋を見比べてください。", goals: [{ id: "both", t: "右上の答えを出す" }, { id: "tour", t: "4部屋を見比べる" }] },
           { kind: "touch", say: "今度は仕事の相談です。合う手段の部屋を押して、5枚を置き分けてください。", goals: [{ id: "place", t: "5枚を置き分ける" }] },
-          { kind: "got", say: "<mark>変わる知識は資料で渡し（[[rag|RAG]]）、答え方はファインチューニングで変えます</mark>。", sub: "迷ったら、まずプロンプトを直します。", big: { as: "same", t: "MicrosoftやOpenAIの公式文書も、この使い分けを勧めています（2026年12月）。" }, work: "足りないのが知識か答え方かを、先に書き出してから手段を選びます。" },
+          { kind: "got", say: "<mark>変わる知識は資料で渡し</mark>（[[rag|RAG]]）、<mark>答え方はファインチューニングで変えます</mark>。", sub: "迷ったら、まずプロンプトを直します。", big: { as: "same", t: "MicrosoftやOpenAIの公式文書も、この使い分けを勧めています（2026年12月）。" }, work: "足りないのが知識か答え方かを、先に書き出してから手段を選びます。" },
         ],
         more: { title: "資料と追加の学習を、同じ問題で比べた研究", html: "<p>2024年の研究は、文章をそのまま学習させる方法と、検索して渡す方法を比べました。Mistral 7Bに、学習よりあとの出来事を選択式で尋ねると、正答率は、何もしないと48%、追加の学習で50%、資料を渡すと88%でした。質問と答えの組で学習させると資料を渡す方法を上回った、という2026年の報告もありますが、学習には、試験と同じ出来事から作った問いを使っています。</p><p>大きなモデルの答えを手本にして、小さなモデルを育てる方法もあります。[[distillation|蒸留]]と呼びます。</p>" },
         scene: chooseScene,

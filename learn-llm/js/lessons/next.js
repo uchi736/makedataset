@@ -182,7 +182,7 @@
           { kind: "guess", key: "pick", say: "この続きに来るトークンは、どれでしょう。", options: ["大根", "いも", "魚"] },
           { kind: "see", say: "448種類の候補すべてに、確率が付いています。濃いマスほど、高い確率です。" },
           { kind: "touch", say: "棒の札を押すと、そのトークンが続きになります。文章を伸ばしてください。", goals: [{ id: "grow", t: "5トークン伸ばす" }, { id: "odd", t: "1位以外の棒を選ぶ" }] },
-          { kind: "got", say: "[[llm|LLM]]が1回の計算で出すのは、<mark>次のトークンの確率の一覧</mark>です。", big: { as: "same", t: "GPT-2なら、50,257個の候補すべてに確率が付きます。" }, work: "確率が高い答えは「もっともらしい」だけです。正しいかどうかは、別に確かめます。" },
+          { kind: "got", say: "[[llm|LLM]]が1回の計算で出すのは、<mark>次のトークンの確率の一覧</mark>です。", sub: "LLMは、大規模言語モデルの略です。この教材では、短く「モデル」とも呼びます。", big: { as: "same", t: "GPT-2なら、50,257個の候補すべてに確率が付きます。" }, work: "確率が高い答えは「もっともらしい」だけです。正しいかどうかは、別に確かめます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, name = (id) => `「${tok.vocab[id]}」`;
@@ -579,7 +579,7 @@
           { kind: "see", say: "[[parameter|重み（パラメーター）]]は、学習で決まる数です。豆LLMには387,744個あります。" },
           { kind: "guess", key: "gpt3", say: "GPT-3の重みは1,750億個。同じ方眼紙なら、一辺はどれくらいでしょう。", options: ["約6メートル", "約60メートル", "約420メートル"] },
           { kind: "touch", say: "つまみを動かして、4つのモデルを見比べてください。", goals: [{ id: "zoom", t: "いちばん大きな正方形を見る" }] },
-          { kind: "got", say: "豆LLMも大きなモデルも、<mark>計算の骨組みは同じで、重みの数が桁違い</mark>です。", big: { as: "partly", t: "できることは、規模で変わります。[[ch:scale]]で確かめます。" }, work: "大きなモデルは、できることが多めで、時間と費用もかかります。" },
+          { kind: "got", say: "豆LLMも大きなモデルも、<mark>計算の骨組みは同じで、重みの数が桁違い</mark>です。", big: { as: "partly", t: "できることは、規模で変わります。[[ch:scale]]で確かめます。" }, work: "大きなモデルほど時間と費用がかかるので、仕事に合う大きさを選びます（[[no:eval]]）。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), st = ctx.state;
@@ -688,7 +688,7 @@
           { kind: "guess", key: "raw", say: "この豆LLMに、質問をそのまま渡します。何と書くでしょう。", options: ["「農家です。」と答える", "「分かりません。」と書く", "別の質問を書く"] },
           { kind: "see", say: "質問と答えの手本でも練習させると、答えます。これを[[sft|指示学習]]と呼びます。" },
           { kind: "touch", say: "藍色の札で質問を変え、答えの裏側ものぞいてください。", goals: [{ id: "back", t: "裏側の文字列を見る" }, { id: "other", t: "質問を変える" }] },
-          { kind: "got", say: "質問に答えるLLMも、<mark>1本の文字列の続きを書いている</mark>だけです。", sub: "答えの前に書く「考え」も、同じやり方です（[[no:reason]]）。", big: { as: "same", t: "会話のアプリも、裏側では印の付いた1本の文字列を渡しています。" }, work: "会話を続けるほど、裏側で渡す文字列は長くなります。" },
+          { kind: "got", say: "質問に答えるLLMも、<mark>1本の文字列の続きを書いている</mark>だけです。", sub: "答えの前に書く「考え」も、同じやり方です（[[no:reason]]）。", big: { as: "same", t: "会話のアプリも、裏側では印の付いた1本の文字列を渡しています。" }, work: "話題が変わったら、新しい会話で始めます。渡す文字列が短くなるからです（[[no:window]]）。" },
         ],
         async scene(ctx) {
           const [base, sft, rec] = await Promise.all([ctx.model("base"), ctx.model("sft"), ctx.records()]), tok = ctx.tok, st = ctx.state, V = M.village;

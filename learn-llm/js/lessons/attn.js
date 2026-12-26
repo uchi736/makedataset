@@ -402,7 +402,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
   M.lesson("attn", {
     keywords: ["注意機構", "クエリ・キー・バリュー", "ヘッド"],
     goals: ["次のトークンに効いている言葉を、隠して見つけられる", "クエリ・キー・バリューの役目を、引き出しの図で説明できる", "注目の図だけで理由と決めず、抜いて確かめられる"],
-    tomorrow: ["プロンプトのどこが効いているかは、そこを消して答えを比べる。", "文がなめらかでも、名前や場所は、元の資料と見比べる。", "「AIが注目した言葉」は手がかり。理由と言う前に、抜いて確かめる。"],
+    tomorrow: ["プロンプトのどこが効いているかは、そこを消して答えを比べる。", "消しても答えが変わらない言葉は、プロンプトから外す。", "「AIが注目した言葉」は手がかり。理由と言う前に、抜いて確かめる。"],
 
     steps: [
       /* ---------------------------------------------------------------- 1節 */
@@ -508,10 +508,10 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
         title: "見出しで探し、中身を受け取る",
         figure: "引き出しの棚",
         cards: [
-          { kind: "see", say: "続きを当てるため、文末の「。」が「だれ？」を探し、合う段が開きました。" },
+          { kind: "see", say: "次の言葉は、最後の札「。」の所で当てます。「だれ？」を探し、合う段が開きました。" },
           { kind: "guess", key: "swap", say: "「花子」を「太郎」に替えます。「だれ？」で変わるのは、どれでしょう。", options: ["開く段", "出てくる中身", "両方"] },
           { kind: "touch", say: "下の札で、探しものを替えてください。割合は、本物の計算の値です。", goals: [{ id: "sea", t: "「海」の段を大きく開ける" }, { id: "few", t: "少しずつ開く札を見つける" }] },
-          { kind: "got", say: "<mark>クエリとキーが合うほど</mark>、そのトークンのバリューを多く受け取ります。", sub: "[[qkv|クエリ・キー・バリュー]]は、探しもの・見出し・中身にあたる、数の並びです。", big: { as: "same", t: "2017年のTransformerの論文から続く、標準の作りです。" }, work: "「AIが注目した」と書いてあったら、人の注目ではなく、計算で出た割合だと読みかえます。" },
+          { kind: "got", say: "<mark>クエリとキーが合うほど</mark>、そのトークンのバリューを多く受け取ります。", sub: "[[qkv|クエリ・キー・バリュー]]は、探しもの・見出し・中身にあたる、数の並びです。", big: { as: "same", t: "2017年のTransformerの論文から続く、標準の作りです。" } },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state;
@@ -608,7 +608,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
           { kind: "see", say: "前を見る係（[[head|ヘッド]]）が12個あり、探しものが違います。先の札は、まだ見えません。" },
           { kind: "touch", say: "線の先が、見ている所です。同じ言葉を見ているヘッドを、押して集めてください。", goals: [{ id: "who", t: "「花子」を見る2個を見つける" }, { id: "sea", t: "「海」を見る3個を見つける" }] },
           { kind: "guess", key: "move", say: "「ある日、」を消すと「花子」が1番目です。<span class='keep'>ヘッド3-3</span>は、どこを見るでしょう。", options: ["1番目の「花子」", "3番目の「海」", "どこも見ない"] },
-          { kind: "got", say: "ヘッドは、<mark>手分けして前を見ています</mark>。同じ所を見るヘッドもあります。", sub: "見えるのは、自分と前のトークンだけです。後ろを隠す仕掛けを、[[mask|因果マスク]]と呼びます。", big: { as: "partly", t: "小型のGPT-2では、ヘッドの9割以上が、いくつもの役割を兼ねると見積もられました（2024年）。" }, work: "「AIの注目の図」を見たら、ヘッド1個の図か、平均した図かを確かめます。" },
+          { kind: "got", say: "ヘッドは、<mark>手分けして前を見ています</mark>。同じ所を見るヘッドもあります。", sub: "見えるのは、自分と前のトークンだけです。後ろを隠す仕掛けを、[[mask|因果マスク]]と呼びます。", big: { as: "partly", t: "小型のGPT-2では、ヘッドの9割以上が、いくつもの役割を兼ねると見積もられました（2024年）。" } },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state;
@@ -814,7 +814,7 @@ button.l-attn-koma:not(:disabled) { border: 2px solid var(--ai); cursor: pointer
           { kind: "guess", key: "who", say: "「花子」を見る2個を止めて、書き直させます。どんな話になるでしょう。", options: ["花子の話", "別人の話", "でたらめ"] },
           { kind: "touch", say: "文はなめらかでも、つじつまの合わないコマがあります。押して、丸で囲んでください。", goals: [{ id: "odd", t: "おかしいコマを2つ囲む" }] },
           { kind: "touch", say: "こんどは、場所を見る <span class='keep'>3-1</span> を止めました。行き先を替えてください。", goals: [{ id: "place", t: "変な話になる場所を見つける" }] },
-          { kind: "got", say: "注意機構が前のトークンの情報を届けるから、<mark>話のつじつまが合います</mark>。", sub: "ヘッドを止めると、名前や物が食い違いました。", big: { as: "partly", t: "大きなモデルも、前を見て話をそろえます。長い文章では、見落としもあります（[[no:window]]）。" }, work: "名前や数字は、なめらかな文でも、資料と見比べます。" },
+          { kind: "got", say: "注意機構が前のトークンの情報を届けるから、<mark>話のつじつまが合います</mark>。", sub: "ヘッドを止めると、名前や物が食い違いました。", big: { as: "partly", t: "大きなモデルも、前を見て話をそろえます。長い文章では、見落としもあります（[[no:window]]）。" } },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, W = M.data.world;

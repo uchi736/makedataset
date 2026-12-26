@@ -19,15 +19,15 @@
     return h("section.end-box", h("h2", "自分の言葉で説明する"), box.el, row, out);
   }
 
-  /** 次の行き先。1章のあとは、好きな道を選べる。道の終わりと、全部の章の終わりでは、それを知らせる */
+  /** 次の行き先。道の終わり (1章のあとも) では、残りの道を、だれ向けかを添えて並べる。全部の章の終わりでは、それを知らせる */
   function onward(meta, no) {
-    const part = M.course[meta.part], rest = M.flat.filter((l) => !store.lesson(l.id).done), next = M.flat[no];
-    const line = !rest.length ? "全部の章が終わりました。" : part.lessons.every((l) => store.lesson(l.id).done) && part.lessons.length > 1 ? `「${part.title}」の道が終わりました。` : null;
-    const go = !rest.length || !next ? h("a.f-push.fill", { href: rest.length ? M.linkTo(rest[0].id) : "#test" }, h("span", rest.length ? "まだの章へ" : "総合テストへ"), M.arrow()) : null;
+    const part = M.course[meta.part], left = (l) => !store.lesson(l.id).done, rest = M.flat.filter(left), next = M.flat[no], over = !part.lessons.some(left);
+    const ways = M.course.flatMap((p) => { const l = p.lessons.find(left); return l ? [h("li", h("a", { href: M.linkTo(l.id) }, M.thumb(l.id), h("b", p.title), h("span", p.who), h("small", `${M.no(l.id)}章から`)))] : []; });
+    const pick = ways.length > 1 && (over || part.lessons.at(-1).id === meta.id), solo = !rest.length ? null : !next || !left(next) ? rest[0] : next;
     return h("section.end-next",
-      h("h2", line || (no === 1 ? "次は、好きな道から" : "次の章")),
-      no === 1 ? h("ul.end-ways", M.course.slice(1).map((p) => h("li", h("a", { href: M.linkTo(p.lessons[0].id) }, M.thumb(p.lessons[0].id), h("b", p.title), h("span", p.who)))))
-        : go || h("ol.entries", M.entry(next)),
+      h("h2", !rest.length ? "全部の章が終わりました。" : over && part.lessons.length > 1 ? `「${part.title}」の道が終わりました。` : pick ? "次は、好きな道から" : "次の章"),
+      pick && over && part.lessons.length > 1 && h("p", "次は、好きな道を選べます。"),
+      !solo ? h("a.f-push.fill", { href: "#test" }, h("span", "総合テストへ"), M.arrow()) : pick ? h("ul.end-ways", ways) : h("ol.entries", M.entry(solo)),
       M.road());
   }
 

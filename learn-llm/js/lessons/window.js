@@ -369,7 +369,7 @@
             for (const list of [[0, 1], [0, 1, 2]]) { await M.sleep(550); if (!alive()) return; draw(list, list.length, { move: true }); }
           };
           const FULL = [0, 1, 2, 3, 4], OVER = [...FULL, 5];
-          const tell = (k) => ctx.result(["覚えてはいません。話が外へ出ると、", "話が外へ出ると、別の仕事ではなく、", "予想どおり、話が外へ出ると、"][k], h("b", `「${answer(OVER.slice(spill(OVER).from))}」`), k === 1 ? "と答えました。" : "に変わりました。");
+          const tell = (k) => ctx.result(["覚えてはいません。", "", "予想どおりです。"][k], "話が外へ出ると、", h("b", `「${answer(OVER.slice(spill(OVER).from))}」`), "豆LLMは、渡した話を「資料」と呼びます。");
           /** 話を1つ足して、同じ質問をする */
           const say = (i) => {
             const was = spill(st.said).know;
@@ -415,7 +415,7 @@
           { kind: "guess", key: "twice", say: "20回まで続けると、渡す量の合計は、10回のときの何倍になるでしょう。", options: ["約2倍", "約4倍", "約10倍"] },
           { kind: "touch", say: "途中で新しい会話に切りかえると、量が減ります。つまみを動かして、半分にしてください。", goals: [{ id: "half", t: "渡す量を半分にする" }] },
           { kind: "touch", say: "[[promptcache|キャッシュ]]は計算の使い回し、[[compaction|圧縮]]は会話の要約です。量と料金を、半分にしてください。", goals: [{ id: "less", t: "量を半分にする" }, { id: "cheap", t: "料金を半分にする" }] },
-          { kind: "got", say: "前の会話も渡し直すので、回数が2倍になると、渡す量の合計は<mark><span class='keep'>約4倍</span></mark>になります。", sub: "[[iotoken|出力トークン]]の単価は、入力の5倍です（Claude、2026年12月）。", big: { as: "same", t: "Claudeの月ぎめの契約でも、長い会話ほど使える量が早く減ります（2026年）。" }, work: "別の話題は、新しい会話で始めます。" },
+          { kind: "got", say: "前の会話も渡し直すので、回数が2倍になると、渡す量の合計は<mark><span class='keep'>約4倍</span></mark>になります。", sub: "渡した分が[[iotoken|入力トークン]]、書いた分が出力トークンです。数え方は、[[no:token]]で見ます。", big: { as: "same", t: "Claudeの月ぎめの契約でも、長い会話ほど使える量が早く減ります（2026年）。" }, work: "別の話題は、新しい会話で始めます。" },
         ],
         async scene(ctx) {
           const st = ctx.state, TEN = plan(10), ALL = plan(20), EVERY = 5, usd = (v) => v.toFixed(2) + "ドル", part = (v) => fmt.pct(v, 0);

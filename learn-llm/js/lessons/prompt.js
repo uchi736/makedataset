@@ -538,7 +538,7 @@ button.l-prompt-plate:not(:disabled) { cursor: pointer; }
           { kind: "touch", say: "食べ物ではない札を押して、選べなくしてください。", goals: [{ id: "mask", t: "食べ物だけを残す" }] },
           { kind: "guess", key: "right", say: "同じ仕組みで、8人の名簿を埋めました。32マスのうち、正しいのはいくつでしょう。", options: ["32個", "25個", "16個"] },
           { kind: "touch", say: "名前を押すと、その人の紹介文を渡せます。2人分だけで、全部を丸にしてください。", goals: [{ id: "fill", t: "2人分で、全部を丸にする" }] },
-          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、元の資料と見比べます。" },
+          { kind: "got", say: "[[structured|構造化出力]]は、<mark>形を守らせる仕組み</mark>です。中身の正しさは守りません。", sub: "プログラムから使う機能です。チャットで「表で」と頼むだけでは、形は保証されません。", big: { as: "same", t: "選べるトークンを絞る方法は同じです。値の間違いは、大きなモデルでも残ります。" }, work: "形がそろっていても、個数や宛先は、元の資料と見比べます。" },
         ],
         async scene(ctx) {
           const model = await ctx.model("base"), tok = ctx.tok, st = ctx.state, V = M.village, ATTRS = V.attrs, NAME = { job: "仕事", food: "食べ物", pet: "動物", home: "家の近く" };
